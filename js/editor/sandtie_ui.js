@@ -413,12 +413,30 @@ export const BUILTIN_DIAL_COMBOS = [
     { id: "__builtin_dance_flamenco_spotlight_916", label: "💃 Dance MV: Flamenco Spotlight Heel-Stomp & Skirt Whip (9:16)", values: { style: "chiaroscuro_noir_cinema", camera: "cam_handheld_vertical_dance_follow", pose: "dance_flamenco_zapateado_skirt_whip", light: "light_cameo_black_pool", colour: "velvet_crimson_gold", sound_mode: "foley", motion: "brisk", energy: "peak", expression: "theatrical", expr_read: "intense", life: "alive", talk_mode: "silent" } },
     { id: "__builtin_dance_vogue_runway_916", label: "✨ Dance MV: Voguing Runway Face-Frame & Dramatic Dip (9:16)", values: { style: "editorial_vogue_flash_cinema", camera: "cam_handheld_vertical_dance_follow", pose: "dance_vogue_runway_hand_perf_dip", light: "strobe_on_beat_flash", colour: "tokyo_velvet_magenta_gold", music: "club_house_124", sound_mode: "pure_bgm", motion: "brisk", energy: "peak", expression: "theatrical", expr_read: "sly", life: "hyper", talk_mode: "silent" } },
     { id: "__builtin_stage_rooftop_pool_after_hours_169", label: "NSFW 3-Stage Rooftop Pool After Hours: Waterline -> Pool-Edge Oral -> Standing Press (16:9)", values: { style: "glamour_boudoir_8k", camera: "multi_angle_orbit_arc_cut", explicit: "stage_rooftop_pool_after_hours_3cut", place: "plate_rooftop_infinity_pool_skyline", wardrobe: "partial_bikini_top_untied_sliding", light: "neon_rain_window_caustics", colour: "sapphire_moonlight_silver", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
+    // --- Verified High-Energy K-Pop, TikTok, Action & Clean Stage Combos (2026-12-02) ---
+    { id: "__builtin_kpop_whiplash_runway_916", label: "⚡ K-Pop Whiplash: Runway Neck-Snap, LED Stage & Electro-House (9:16)", values: { style: "style_kpop_music_bank_4k_stage", camera: "cam_kpop_fpv_orbit_beat_cut", pose: "dance_kpop_whiplash_neck_snap_runway", place: "plate_led_cube_kpop_stage", wardrobe: "wear_kpop_y2k_cargo_crop_bolero", light: "light_strobe_club_freeze", colour: "colour_douyin_porcelain_neon_cyan", fx: "fx_stage_cryo_co2_plume", fx_timing: "from_start", music: "music_kpop_whiplash_electro_128", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_kpop_supernova_hyperpop_916", label: "💥 K-Pop Supernova: Chest-Hit, Hair-Whip & Cryo Stage Drop (9:16)", values: { style: "style_kpop_music_bank_4k_stage", camera: "cam_kpop_fpv_orbit_beat_cut", pose: "dance_kpop_supernova_chest_hit_hair_whip", place: "plate_led_cube_kpop_stage", wardrobe: "action_cyber_idol_metallic_corset_boots", light: "light_kpop_concert_multi_spot_haze", colour: "colour_kpop_pastel_milk_highlights", fx: "fx_stage_cryo_co2_plume", fx_timing: "from_start", music: "music_kpop_supernova_hyperpop_134", motion: "max", energy: "peak", expression: "vivid", expr_read: "sly", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_tiktok_duet_power_canon_916", label: "👯 TikTok Duet: V-Formation Power Drop & Snap-Rise (9:16)", values: { style: "style_y2k_fisheye_music_video", camera: "cam_kpop_fpv_orbit_beat_cut", pose: "dance_tiktok_duet_power_canon_drop_916", place: "plate_mirror_dance_rehearsal_studio", wardrobe: "wear_kpop_y2k_cargo_crop_bolero", light: "light_beautydish_editorial_key", colour: "colour_kpop_pastel_milk_highlights", ambience: "amb_rehearsal_studio_sneaker_squeak", music: "music_uk_garage_2step_132", motion: "max", energy: "peak", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_tiktok_duet_shuffle_swap_169", label: "⚡ TikTok Duet: Cross-Over Shuffle Swap & Back-to-Back Freeze (16:9)", values: { style: "style_kpop_music_bank_4k_stage", camera: "cam_one_take_steadicam_corridor_follow", pose: "dance_tiktok_duet_side_swap_shuffle_169", place: "plate_led_cube_kpop_stage", wardrobe: "wear_kpop_y2k_cargo_crop_bolero", light: "light_strobe_club_freeze", colour: "colour_synthwave_magenta_cyan", music: "music_kpop_whiplash_electro_128", motion: "max", energy: "peak", expression: "vivid", expr_read: "sly", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_action_rooftop_parkour_169", label: "🏃 Action: Rooftop Rain Parkour Vault -> Sliding Sweep Kick (16:9)", values: { style: "style_cyberpunk_rain_hologram", camera: "track_side", combat: "combat_rooftop_parkour_slide_kick", place: "plate_rooftop_helipad_rain_skyline", wardrobe: "wear_tactical_techwear_parka_rig", light: "light_sodium_streetlamp_rain", lens: "optics_24mm_kinetic_wide", colour: "colour_bleach_bypass_grit", fx: "fx_neon_rain_mist_streaks", fx_timing: "from_start", ambience: "amb_rooftop_wind_distant_traffic", music: "music_phonk_drift_cowbell_138", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_action_neon_corridor_gunfu_169", label: "🔫 Action: Neon Corridor 1-vs-3 Gun-Fu Sweep & Mag Snap (16:9)", values: { style: "john_wick_neon_gunfu", camera: "cam_low_dutch_hero_push", combat: "combat_neon_corridor_1v3_gunfu_sweep", place: "plate_subway_car_midnight_fluorescent", wardrobe: "wear_oversized_leather_biker_hoodie", light: "cyber_dual_gel", lens: "optics_anamorphic_40mm_streak", colour: "crimson_john_wick_gold", fx: "fx_muzzle_sparks_shell_eject", fx_timing: "from_start", ambience: "amb_subway_platform_rumble", music: "john_wick_club_techno_132", motion: "brisk", energy: "peak", expression: "stoic", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_drama_latenight_diner_ots_169", label: "☕ Cinema Drama: Late-Night Espresso Bar OTS Dialogue (16:9)", values: { style: "style_35mm_kodak_indie_drama", camera: "cam_ots_dialogue_reverse_cut", place: "plate_cozy_espresso_bar_booth", wardrobe: "wear_barista_apron_rolled_shirt", light: "light_fluorescent_diner_tube", lens: "optics_black_promist_halation", colour: "colour_velvet_espresso_gold", ambience: "amb_latenight_diner_fridge_clink", motion: "natural", energy: "steady", expression: "natural", expr_read: "warm", life: "natural", talk_mode: "auto" } },
+    { id: "__builtin_stage_clean_bed_straddle_916", label: "NSFW 1-Take Bedroom: Seated Edge Kiss -> Gentle Lap Straddle (9:16)", values: { style: "glamour_boudoir_8k", camera: "portrait_vertical_stack", explicit: "stage_clean_bed_couch_kiss_to_straddle", place: "plate_penthouse_fireplace_lounge", wardrobe: "wear_cozy_oversized_knit_shorts", light: "light_fireplace_ember_flicker", colour: "champagne_honey_glow", ambience: "silk_sheets_skin_breath", motion: "slow", energy: "steady", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
+    { id: "__builtin_stage_clean_window_rear_169", label: "NSFW 2-Cut Window: Warm Rear Embrace -> Slow Hip Grind (16:9)", values: { style: "erotic_thriller_90s_35mm", camera: "coverage_match_on_action", explicit: "stage_clean_window_rear_embrace_2cut", place: "plate_penthouse_fireplace_lounge", wardrobe: "wear_satin_slip_dress_cardigan", light: "penthouse_blue_amber", colour: "champagne_honey_glow", ambience: "intimate_skin_foley", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
     { id: "__builtin_uber_neon_laundromat_onetake_169", label: "⚡ UBER FIGHT (ms): One-Take Neon Laundromat Washer-Vault, Basket Sweep & Dryer Blast (16:9)", values: { style: "h3_astro_cinema", combat: "uber_fight_neon_laundromat_washer_vault_ko", camera: "cam_combat_kinetic_whip_zoom_ultimate", light: "neon_rain_window_caustics", colour: "cyan_rain_cyberpunk", fx: "vfx_plate_glass_explosion", fx_timing: "delayed_mid", music: "john_wick_club_techno_132", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "intense", life: "alive", talk_mode: "silent" } },
     { id: "__builtin_uber_container_yard_rain_onetake_169", label: "⚡ UBER FIGHT (ms): One-Take Rainy Container-Yard Wall-Kick, Crate Smash & Floodlight Blast (16:9)", values: { style: "imax_70mm_epic", combat: "uber_fight_rainy_container_yard_floodlight_ko", camera: "cam_combat_kinetic_whip_zoom_ultimate", light: "rain_neon_puddle_bounce", colour: "teal_orange", fx: "vfx_kinetic_shockwave_dust_ring", fx_timing: "from_start", music: "dark_trap_phonk_135", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "intense", life: "alive", talk_mode: "silent" } },
     { id: "__builtin_uber_tokyo_izakaya_onetake_169", label: "⚡ UBER FIGHT (ms): One-Take Tokyo Izakaya Stool Parry, Bar-Slide Sweep & Shoji Blast (16:9)", values: { style: "john_wick_neon_gunfu", combat: "uber_fight_tokyo_izakaya_counter_shoji_ko", camera: "cam_combat_kinetic_whip_zoom_ultimate", light: "astro_motivated_practical", colour: "crimson_john_wick_gold", fx: "vfx_shockwave_air_ring", fx_timing: "delayed_mid", music: "shamisen_taiko_battle_132", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "intense", life: "alive", talk_mode: "silent" } },
     { id: "__builtin_uber_marble_museum_onetake_169", label: "⚡ UBER FIGHT (ms): One-Take Marble Museum Plinth-Vault, Pillar Counter & Glass-Case Blast (16:9)", values: { style: "h3_astro_cinema", combat: "uber_fight_marble_museum_glass_case_ko", camera: "cam_combat_kinetic_whip_zoom_ultimate", light: "astro_motivated_practical", colour: "emerald_matrix_gunmetal", fx: "vfx_plate_glass_explosion", fx_timing: "delayed_mid", music: "john_wick_club_techno_132", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "intense", life: "alive", talk_mode: "silent" } },
     { id: "__builtin_uber_cyber_server_hall_onetake_169", label: "⚡ UBER FIGHT (ms): One-Take Cyber Server-Hall Rack-Kick, Cable Sparks & Core Blast (16:9)", values: { style: "h3_astro_cinema", combat: "uber_fight_cyber_server_hall_core_blast_ko", camera: "cam_combat_kinetic_whip_zoom_ultimate", light: "cyber_dual_gel", colour: "teal_orange", fx: "vfx_sword_spark_shower", fx_timing: "from_start", music: "cyberpunk_industrial_midtempo_105", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "intense", life: "alive", talk_mode: "silent" } },
     { id: "__builtin_uber_monsoon_helipad_onetake_169", label: "⚡ UBER FIGHT (ms): One-Take Monsoon Helipad Puddle-Sweep, Crate-Vault & Beacon Blast (16:9)", values: { style: "imax_70mm_epic", combat: "uber_fight_monsoon_helipad_beacon_blast_ko", camera: "cam_combat_kinetic_whip_zoom_ultimate", place: "tokyo_neon_rain_rooftop", light: "rain_neon_puddle_bounce", colour: "crimson_john_wick_gold", fx: "vfx_kinetic_shockwave_dust_ring", fx_timing: "from_start", music: "industrial_dark_metal_130", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_movie_oldboy_corridor_169", label: "🔨 Movie Fight (Oldboy): One-Take Lateral Hammer Corridor Brawl (16:9)", values: { style: "style_35mm_kodak_indie_drama", camera: "track_side", combat: "combat_movie_oldboy_corridor_hammer", place: "plate_rainy_backstage_concert_tunnel", wardrobe: "wear_oversized_leather_biker_hoodie", light: "light_sodium_tunnel_flicker", colour: "colour_bleach_bypass_grit", music: "music_cinematic_cello_tension_92", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_movie_matrix_subway_169", label: "🕶️ Movie Fight (Matrix): Subway Platform Trench-Coat Kung-Fu Clash (16:9)", values: { style: "style_cyberpunk_rain_hologram", camera: "track_side", combat: "combat_movie_matrix_subway_duel", place: "plate_subway_car_midnight_fluorescent", wardrobe: "wear_tailored_noir_trench_turtleneck", light: "light_fluorescent_diner_tube", colour: "emerald_matrix_gunmetal", music: "cyberpunk_edgerunner_hyper_synth_136", motion: "max", energy: "peak", expression: "stoic", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_kpop_katseye_touch_916", label: "✨ K-Pop Viral (Katseye Touch): Cheek-Trace, Shoulder Shimmy & Cross-Step (9:16)", values: { style: "style_kpop_music_bank_4k_stage", camera: "cam_kpop_fpv_orbit_beat_cut", pose: "dance_kpop_katseye_touch_cheek_shimmy", place: "plate_led_cube_kpop_stage", wardrobe: "wear_kpop_y2k_cargo_crop_bolero", light: "light_beautydish_editorial_key", colour: "colour_kpop_pastel_milk_highlights", music: "music_uk_garage_2step_132", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_kpop_lesserafim_smart_916", label: "💃 K-Pop Viral (Smart): Isolated Figure-Eight Hip Roll & Step-Touch (9:16)", values: { style: "style_douyin_highgloss_neon_beauty", camera: "cam_beat_drop_punch_wide_combo", pose: "dance_kpop_lesserafim_smart_hip_groove", place: "plate_mirror_dance_rehearsal_studio", wardrobe: "street_kpop_denim_micro_corset_boots", light: "soft_natural_light", colour: "colour_kpop_pastel_milk_highlights", music: "kpop_sensual_velvet_rnb_98", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sly", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_stage_clean_kitchen_2cut_169", label: "NSFW 2-Cut Kitchen Island: Heated Counter Embrace -> Seated Edge Ride (16:9)", values: { style: "glamour_boudoir_8k", camera: "coverage_match_on_action", explicit: "stage_clean_kitchen_counter_lift_2cut", place: "plate_luxury_kitchen_island_night", wardrobe: "wear_satin_slip_dress_cardigan", light: "penthouse_blue_amber", colour: "champagne_honey_glow", ambience: "penthouse_night_hum", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
+    { id: "__builtin_stage_clean_shower_press_916", label: "NSFW 1-Take Shower: Steamy Glass-Wall Press & Steady Rear Rhythm (9:16)", values: { style: "glamour_boudoir_8k", camera: "portrait_vertical_stack", explicit: "stage_clean_shower_glass_press_916", place: "plate_simple_enclosed_soft_natural_bedroom", wardrobe: "nude_wet_shower", light: "soft_natural_window", colour: "champagne_honey_glow", ambience: "bathhouse_steam_water_drip", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
+    { id: "__builtin_stage_clean_sofa_lap_916", label: "NSFW 1-Take Sofa Lap: Reclined Eye-Lock Cowgirl -> Climax Hold (9:16)", values: { style: "glamour_boudoir_8k", camera: "portrait_vertical_stack", explicit: "stage_clean_sofa_lap_eye_lock_916", place: "plate_penthouse_fireplace_lounge", wardrobe: "wear_cozy_oversized_knit_shorts", light: "light_fireplace_ember_flicker", colour: "champagne_honey_glow", ambience: "silk_sheets_skin_breath", motion: "slow", energy: "steady", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
+    { id: "__builtin_stage_clean_hotel_mirror_169", label: "NSFW 1-Take Hotel Mirror: Reflection Eye-Lock Rear Embrace (16:9)", values: { style: "erotic_thriller_90s_35mm", camera: "coverage_match_on_action", explicit: "stage_clean_hotel_mirror_behind_169", place: "plate_penthouse_master_bed_mirror", wardrobe: "wear_satin_slip_dress_cardigan", light: "candlelight_flicker_boudoir", colour: "champagne_honey_glow", ambience: "intimate_skin_foley", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
 ];
 
 const ALL_DIAL_KEYS = [
@@ -577,7 +595,7 @@ function createSandTieCore(node, {
         pov: "off", steering_bind: false, steering_scope: "blocks_0_24 (voice safe)",
         camera: "", light: "", lens: "", fx: "", style: "", colour: "", place: "", wardrobe: "",
         combat: "", explicit: "", fetish: "", pose: "", character: "", tv_show: "", era: "",
-        talkstyle: "", accent: "", ambience: "", music: "", dial_modes: {},
+        talkstyle: "", accent: "", ambience: "", music: "", dial_modes: {}, locked_dials: {},
     };
 
     const PERF_LEVEL_SPEC = {
@@ -650,9 +668,10 @@ function createSandTieCore(node, {
             if (!("motion" in raw) && "energy" in raw) merged.motion = normPerfVal("motion", raw.energy);
             normalizePerfFlavors(merged);
             merged.dial_modes = Object.assign({}, raw?.dial_modes || {});
+            merged.locked_dials = Object.assign({}, raw?.locked_dials || {});
             return merged;
         } catch {
-            return Object.assign({}, defaultFlavors, { dial_modes: {} });
+            return Object.assign({}, defaultFlavors, { dial_modes: {}, locked_dials: {} });
         }
     }
 
@@ -660,10 +679,10 @@ function createSandTieCore(node, {
 
     function persistFlavors() {
         if (standalone) {
-            patchRigState(node, { flavors: Object.assign({}, flavors, { dial_modes: Object.assign({}, flavors.dial_modes || {}) }) });
+            patchRigState(node, { flavors: Object.assign({}, flavors, { dial_modes: Object.assign({}, flavors.dial_modes || {}), locked_dials: Object.assign({}, flavors.locked_dials || {}) }) });
         } else {
             node.properties ??= {};
-            node.properties[FLAVOR_PROP] = Object.assign({}, flavors, { dial_modes: Object.assign({}, flavors.dial_modes || {}) });
+            node.properties[FLAVOR_PROP] = Object.assign({}, flavors, { dial_modes: Object.assign({}, flavors.dial_modes || {}), locked_dials: Object.assign({}, flavors.locked_dials || {}) });
         }
         try { onDialsChanged?.(); } catch (_) {}
     }
@@ -694,12 +713,13 @@ function createSandTieCore(node, {
     const saveComboBtn = button("+ Save", "Save active dials as a custom combo", saveUserCombo);
     const delComboBtn = button("×", "Delete selected saved combo", deleteUserCombo);
     const surpriseBtn = button("Surprise Roll", "Domain-locked & aspect-safe creative roll (excludes multi-hop-only join rigs)", runSurpriseRoll);
+    const directorBtn = button("🎬 Director Vision", "Surgically recommend 3 cohesive scene/style/camera treatments around your brief & locked dials", runDirectorVision, "h3e-btn h3e-btn-accent");
     const matchBtn = button("Match Dials", "Analyze brief text & wired refs to pick fitting dials automatically", runMatchDials);
     const briefBtn = button("Compose Brief", "Draft a clean descriptive brief from wired Reference Bible & active dials", runComposeBrief);
     const resetBtn = button("Reset", "Reset all 19 dials (keeps switches & brief)", resetAllDials);
 
     const headRight = el("div", "h3st-row");
-    headRight.append(comboSel, saveComboBtn, delComboBtn, surpriseBtn, matchBtn, briefBtn, resetBtn);
+    headRight.append(comboSel, saveComboBtn, delComboBtn, surpriseBtn, directorBtn, matchBtn, briefBtn, resetBtn);
     headRow.append(brandLeft, headRight);
 
     // 2. Switches + Writer Status bar
@@ -723,6 +743,20 @@ function createSandTieCore(node, {
     const swDouble = makeSw("double_knot", "✧", "Double-Knot", "Pass-2 continuity audit verifying Shot-Tree cuts, carried outfit/orientation, domains, positive English & zero semicolons");
     const swWake = makeSw("wake_writer", "☕", "Auto-Wake", "Auto-start nInfer or basalt when the writer is needed and not running (e.g. after a render freed the card)");
     swWake.lbl.style.fontSize = "11px";
+
+    const cutCountSel = el("select", "h3e-select");
+    cutCountSel.style.maxWidth = "96px";
+    cutCountSel.title = "Override Shot-Tree cut count (Auto, 1-Take, or 2–4 BPM-snapped cuts)";
+    for (const [val, txt] of [["auto", "Cuts: Auto"], ["1", "1-Take"], ["2", "2 Cuts"], ["3", "3 Cuts"], ["4", "4 Cuts"]]) {
+        const o = el("option", null, txt);
+        o.value = val;
+        cutCountSel.appendChild(o);
+    }
+    cutCountSel.value = flavors.cut_count || "auto";
+    cutCountSel.addEventListener("change", () => {
+        flavors.cut_count = cutCountSel.value;
+        persistFlavors();
+    });
 
     const writerModeSel = el("select", "h3e-select");
     writerModeSel.style.marginLeft = "auto";
@@ -761,7 +795,7 @@ function createSandTieCore(node, {
         cfgBtn.classList.toggle("h3st-chip-on", open);
         if (open) loadWriterSettings();
     });
-    swRow.append(swTime.lbl, swKinetic.lbl, swEye.lbl, swDouble.lbl, writerModeSel, statusPill, startBtn, stopBtn, swWake.lbl, cfgBtn);
+    swRow.append(swTime.lbl, cutCountSel, swKinetic.lbl, swEye.lbl, swDouble.lbl, writerModeSel, statusPill, startBtn, stopBtn, swWake.lbl, cfgBtn);
 
     const writerCfgDrawer = el("div", "h3st-drawer");
     writerCfgDrawer.hidden = true;
@@ -913,12 +947,22 @@ function createSandTieCore(node, {
             persistFlavors();
         }, "h3e-btn h3e-msel-mode");
 
+        const lockBtn = button(flavors.locked_dials?.[key] ? "🔒" : "🔓", "Lock/unlock this dial so Director Vision & Surprise Roll preserve it", () => {
+            flavors.locked_dials ??= {};
+            flavors.locked_dials[key] = !flavors.locked_dials[key];
+            lockBtn.textContent = flavors.locked_dials[key] ? "🔒" : "🔓";
+            lockBtn.classList.toggle("h3e-on", Boolean(flavors.locked_dials[key]));
+            persistFlavors();
+            syncRows();
+        }, "h3e-btn h3e-msel-mode");
+        lockBtn.classList.toggle("h3e-on", Boolean(flavors.locked_dials?.[key]));
+
         const clearBtn = button("Clear", "Clear selections on this dial", () => {
             setValue("");
             renderActiveStrip();
         }, "h3e-btn h3e-msel-clear");
 
-        head.append(search, randBtn, aspBtn, modeBtn, clearBtn);
+        head.append(search, lockBtn, randBtn, aspBtn, modeBtn, clearBtn);
         const sub = el("div", "h3e-msel-sub", placeholder);
         const list = el("div", "h3e-msel-list");
         pop.append(head, sub, list);
@@ -939,13 +983,15 @@ function createSandTieCore(node, {
                 r.ord.textContent = checked && selectedIds.length > 1 ? String(idx + 1) : "";
             }
             const first = selectedIds.length ? itemMap.get(selectedIds[0]) : null;
+            const lockPrefix = flavors.locked_dials?.[key] ? "🔒 " : "";
             if (!selectedIds.length) {
-                btnTxt.textContent = placeholder;
+                btnTxt.textContent = `${lockPrefix}${placeholder}`;
                 btnBadge.hidden = true;
                 wrap.classList.remove("h3e-msel-active");
                 sub.textContent = placeholder;
             } else {
-                btnTxt.textContent = selectedIds.length === 1 ? (first?.label || selectedIds[0]) : `${selectedIds.length} selected (${first?.label || selectedIds[0]})`;
+                const lbl = selectedIds.length === 1 ? (first?.label || selectedIds[0]) : `${selectedIds.length} selected (${first?.label || selectedIds[0]})`;
+                btnTxt.textContent = `${lockPrefix}${lbl}`;
                 btnBadge.textContent = String(selectedIds.length);
                 btnBadge.hidden = selectedIds.length <= 1;
                 wrap.classList.add("h3e-msel-active");
@@ -1110,6 +1156,39 @@ function createSandTieCore(node, {
         secondaryGrid.appendChild(ms.wrap);
     }
     secondaryGrid.appendChild(fxTimingSel);
+
+    // 4B. Mode Focus Filter Bar
+    const modeFilterRow = el("div", "h3st-row");
+    const FOCUS_MODES = {
+        all: { label: "All Dials", keys: null },
+        cinema: { label: "🎬 Cinema", keys: new Set(["camera", "light", "style", "place", "lens", "colour", "era"]) },
+        kpop: { label: "🎤 K-Pop / MV", keys: new Set(["camera", "light", "style", "place", "wardrobe", "pose", "colour", "fx", "music"]) },
+        action: { label: "⚔️ Action", keys: new Set(["camera", "light", "style", "place", "wardrobe", "combat", "fx", "music"]) },
+        stage: { label: "🔥 Stage", keys: new Set(["camera", "light", "style", "place", "wardrobe", "explicit", "fetish", "ambience"]) },
+        dialogue: { label: "🗣️ Dialogue", keys: new Set(["camera", "light", "place", "talkstyle", "accent", "ambience", "character"]) },
+    };
+    let activeFocusMode = "all";
+    const modeFilterBtns = {};
+    function applyFocusMode(mKey) {
+        activeFocusMode = mKey;
+        const spec = FOCUS_MODES[mKey] || FOCUS_MODES.all;
+        for (const [k, btn] of Object.entries(modeFilterBtns)) {
+            btn.classList.toggle("h3st-chip-on", k === mKey);
+        }
+        for (const dk of ALL_DIAL_KEYS) {
+            const w = dialControllers[dk]?.wrap;
+            if (!w) continue;
+            const on = !spec.keys || spec.keys.has(dk);
+            w.style.opacity = on ? "1" : "0.42";
+        }
+    }
+    modeFilterRow.appendChild(el("span", "h3st-chips-lbl", "FOCUS"));
+    for (const [mKey, spec] of Object.entries(FOCUS_MODES)) {
+        const b = button(spec.label, `Highlight core dials for ${spec.label}`, () => applyFocusMode(mKey));
+        if (mKey === "all") b.classList.add("h3st-chip-on");
+        modeFilterBtns[mKey] = b;
+        modeFilterRow.appendChild(b);
+    }
 
     // 5. Toggle Bar for Optics Tray, Scripts Drawer, Clip->Beats Drawer & Quick Chips
     const toolRow = el("div", "h3st-row");
@@ -1377,6 +1456,8 @@ function createSandTieCore(node, {
 
     const clipDrawer = el("div", "h3st-drawer");
     clipDrawer.hidden = true;
+    const directorDrawer = el("div", "h3st-drawer");
+    directorDrawer.hidden = true;
     const vidDropBox = el("div", "h3st-vdrop");
     vidDropBox.title = "Drop a video file (.mp4/.mov/.webm/.mkv) here or click to upload into input/h3_refs/";
     const vidUpInp = document.createElement("input");
@@ -2403,6 +2484,10 @@ function createSandTieCore(node, {
 
     function runSurpriseRoll() {
         pushUndoSnapshot();
+        const lockedSaved = {};
+        for (const k of ALL_DIAL_KEYS) {
+            if (flavors.locked_dials?.[k]) lockedSaved[k] = flavors[k];
+        }
         const aspSpec = parseAspectSpec(getAspect());
         const targetAsp = aspSpec.bucket;
         const fitAsp = (it) => targetAsp === "either" || it.aspect_best === "either" || it.aspect_best === targetAsp;
@@ -2632,9 +2717,78 @@ function createSandTieCore(node, {
             flavors.motion = "natural"; flavors.energy = "steady"; flavors.expression = "vivid"; flavors.expr_read = "sensual"; flavors.life = "alive";
         }
         normalizePerfFlavors(flavors);
+        for (const [k, val] of Object.entries(lockedSaved)) flavors[k] = val;
         persistFlavors();
         syncAllWidgets();
         say(`Surprise Roll (${track}, ${nSubj} subj, ${aspSpec.label}, locked ✓).`, "hint");
+    }
+
+    async function runDirectorVision() {
+        directorBtn.disabled = true;
+        const oldTxt = directorBtn.textContent;
+        directorBtn.textContent = "🎬 Curating…";
+        directorDrawer.hidden = false;
+        directorDrawer.textContent = "";
+        directorDrawer.appendChild(el("div", "h3st-hint", "Analyzing brief, aspect, cast count & locked dials…"));
+        try {
+            const resp = await fetch("/h3_ref_chain/sandtie/director_vision", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    brief: briefEl.value || "",
+                    flavors,
+                    locked_dials: flavors.locked_dials || {},
+                    aspect: getAspect(),
+                    ref_plan: readRefPlanText(),
+                    use_llm: true,
+                }),
+            });
+            const data = await resp.json();
+            if (!data?.ok || !Array.isArray(data.treatments) || !data.treatments.length) {
+                throw new Error(data?.error || "No treatments returned");
+            }
+            directorDrawer.textContent = "";
+            const topBar = el("div", "h3st-row");
+            topBar.style.justifyContent = "space-between";
+            topBar.append(
+                el("strong", null, `🎬 Director Vision (${data.mode === "llm" ? "AI Curated" : "Instant Synergy"})`),
+                button("× Close", "Hide Director Vision recommendations", () => { directorDrawer.hidden = true; })
+            );
+            directorDrawer.appendChild(topBar);
+            for (const tr of data.treatments) {
+                const card = el("div", "h3st-row");
+                card.style.cssText = "flex-direction:column;align-items:stretch;gap:4px;padding:6px 8px;border:1px solid var(--h3-border,#333);border-radius:6px;margin-top:6px;";
+                const hdr = el("div", "h3st-row");
+                hdr.style.justifyContent = "space-between";
+                const applyBtn = button("Apply Treatment", "Apply unlocked dials from this treatment", () => {
+                    pushUndoSnapshot();
+                    for (const [dk, oid] of Object.entries(tr.dials || {})) {
+                        if (flavors.locked_dials?.[dk]) continue;
+                        if (dialControllers[dk]) flavors[dk] = oid;
+                    }
+                    persistFlavors();
+                    syncAllWidgets();
+                    say(`Applied Director Vision: ${tr.title}`, "hint");
+                }, "h3e-btn h3e-btn-accent");
+                hdr.append(el("strong", null, tr.title || "Treatment"), applyBtn);
+                const rat = el("div", "h3st-hint", tr.rationale || "");
+                const chips = el("div", "h3st-row");
+                chips.style.flexWrap = "wrap";
+                for (const [dk, oid] of Object.entries(tr.dials || {})) {
+                    if (flavors.locked_dials?.[dk]) continue;
+                    const opt = dialControllers[dk]?.getItem(oid);
+                    chips.appendChild(el("span", "h3st-pill", `${dk}: ${opt?.label || oid}`));
+                }
+                card.append(hdr, rat, chips);
+                directorDrawer.appendChild(card);
+            }
+        } catch (err) {
+            directorDrawer.textContent = "";
+            directorDrawer.appendChild(el("div", "h3st-hint", `Director Vision error: ${err?.message || err}`));
+        } finally {
+            directorBtn.disabled = false;
+            directorBtn.textContent = oldTxt;
+        }
     }
 
     function runMatchDials() {
@@ -2751,6 +2905,20 @@ function createSandTieCore(node, {
             hasMix ? "h3st-pill h3st-pill-warn" : "h3st-pill h3st-pill-ok",
         );
         activeStrip.appendChild(aspBtn);
+        if (hasMix && standalone) {
+            const wantBucket = (has916 && !has169) ? "9:16" : ((has169 && !has916) ? "16:9" : (targetBucket === "9:16" ? "16:9" : "9:16"));
+            const aspW = widgetByName(node, "aspect");
+            if (aspW) {
+                const flipBtn = button(`⇄ Flip Canvas → ${wantBucket}`, `Switch node canvas aspect to ${wantBucket}`, () => {
+                    const matchVal = (aspW.options?.values || []).find((v) => String(v).startsWith(wantBucket)) || (wantBucket === "9:16" ? "9:16 portrait" : "16:9 landscape");
+                    aspW.value = matchVal;
+                    node?.setDirtyCanvas?.(true, true);
+                    renderActiveStrip();
+                    say(`Flipped canvas aspect to ${matchVal}.`, "hint");
+                }, "h3st-pill h3st-chip-on");
+                activeStrip.appendChild(flipBtn);
+            }
+        }
 
         // Domain conflict check
         const domItems = [];
@@ -3146,6 +3314,9 @@ function createSandTieCore(node, {
             pushUndoSnapshot();
             const s1Clean = String(j.shot1 || "").replace(/^(?:the\s+)?\[\s*shot\s+1\s*\][,:\s-]*/i, "").trim();
             planBox.value = [s1Clean ? `[Shot 1] ${s1Clean}` : "", ...(j.beats || [])].filter(Boolean).join("\n");
+            if (!briefEl.value.trim() && (j.summary || j.room || j.style)) {
+                briefEl.value = [j.summary, j.room ? `Setting: ${j.room}` : "", j.style ? `Style: ${j.style}` : ""].filter(Boolean).join(" ");
+            }
             saveDraft();
         }
         say(`Extracted ${(j.beats || []).length} timed beats (${j.made_of || "live_action"}) from ${vf}.`, "hint");
@@ -3184,7 +3355,7 @@ function createSandTieCore(node, {
                     ref_plan: getRefPlan(),
                     start_image_file: getStartImage(),
                     voice_files: getVoiceFiles(),
-                    prev_hop_context: previousHopContext ? previousHopContext() : "",
+                    prev_hop_context: chainedHopContext || (previousHopContext ? previousHopContext() : ""),
                     flavors,
                     extracted_video: extractedVideoData,
                 }),
@@ -3196,7 +3367,10 @@ function createSandTieCore(node, {
             pushUndoSnapshot();
             if (j.skeleton && (stage === "skeleton" || !planBox.value.trim())) planBox.value = j.skeleton;
             if (j.plan && (stage === "plan" || stage === "fast" || stage === "write" || stage === "cpu")) planBox.value = j.plan;
-            if (j.block) blockBox.value = j.block;
+            if (j.block) {
+                blockBox.value = j.block;
+                pushPromptHistory(stage.toUpperCase(), j.block, j.plan || planBox.value);
+            }
             if (j.updated_ref_plan) setRefPlan(j.updated_ref_plan);
             saveDraft();
             updateTelemetry();
@@ -3247,10 +3421,209 @@ function createSandTieCore(node, {
     planToolsSpacer.style.flex = "1 1 auto";
     planTools.append(planToolsSpacer, clearPlanBtn);
 
-    const blockTools = el("div", "h3st-row");
-    blockTools.append(telemetryPill, freshDlgBtn, copyBtn, clearBlockBtn, clearBothBtn, undoBtn);
+    let chainedHopContext = "";
+    const chainPill = button("⛓ Chained ×", "Clear chained previous-hop context", () => {
+        chainedHopContext = "";
+        chainPill.hidden = true;
+        say("Cleared chained previous-hop context.", "hint");
+    }, "h3st-pill h3st-chip-on");
+    chainPill.hidden = true;
 
-    shell.append(headRow, swRow, writerCfgDrawer, activeStrip, primaryGrid, toolRow, secondaryDrawer, perfBox, scriptsDrawer, clipDrawer, bibleBox);
+    const chainNextBtn = button("⛓ Chain Next", "Lock current prompt's ending state as previous-hop context and clear for Hop N+1", () => {
+        const cur = String(blockBox.value || "").trim();
+        if (!cur) return say("Write or paste a prompt first before chaining the next hop.", "error");
+        pushUndoSnapshot();
+        chainedHopContext = cur;
+        chainPill.hidden = false;
+        blockBox.value = "";
+        planBox.value = "";
+        saveDraft();
+        updateTelemetry();
+        say("Chained ending state from previous prompt — write Hop N+1 now.", "hint");
+    });
+
+    const tweakDrawer = el("div", "h3st-drawer");
+    tweakDrawer.hidden = true;
+    const tweakTargetSel = el("select", "h3e-select");
+    tweakTargetSel.style.maxWidth = "190px";
+    const tweakInp = el("input", "h3e-writer-brief");
+    tweakInp.type = "text";
+    tweakInp.placeholder = "Surgical tweak for selected shot/beat (e.g. 'flip S1 to screen-right', 'slow pullout')…";
+    tweakInp.style.flex = "1 1 240px";
+    const tweakApplyBtn = button("Apply Tweak", "Rewrite ONLY the selected shot/beat while locking cast, other beats & carried state", async () => {
+        const curBlk = String(blockBox.value || "").trim();
+        if (!curBlk) return say("No prompt in Prompt Block to tweak.", "error");
+        const instr = tweakInp.value.trim();
+        if (!instr) return say("Enter a tweak instruction first.", "error");
+        tweakApplyBtn.disabled = true;
+        const oldTxt = tweakApplyBtn.textContent;
+        tweakApplyBtn.textContent = "Tweaking…";
+        try {
+            const r = await fetch("/h3_ref_chain/sandtie/tweak_shot", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    current_block: curBlk,
+                    target_label: tweakTargetSel.value || "[Shot 1]",
+                    instruction: instr,
+                    duration: getDurationLabel(),
+                    ref_plan: getRefPlan(),
+                    voice_files: getVoiceFiles(),
+                    flavors,
+                }),
+            });
+            const j = await r.json();
+            if (!j.ok && !j.block) return say(j.error || (j.errors || []).join("; ") || "Tweak failed", "error");
+            pushUndoSnapshot();
+            if (j.block) blockBox.value = j.block;
+            if (j.plan) planBox.value = j.plan;
+            saveDraft();
+            updateTelemetry();
+            if (!standalone && j.block) syncBlockToSimplePrompt(j.block);
+            say(`Tweaked ${tweakTargetSel.value || "shot"} cleanly.`, "hint");
+        } catch (err) {
+            say(`Tweak error: ${err?.message || err}`, "error");
+        } finally {
+            tweakApplyBtn.disabled = false;
+            tweakApplyBtn.textContent = oldTxt;
+        }
+    }, "h3e-btn h3e-btn-accent");
+    const tweakRow = el("div", "h3st-row");
+    tweakRow.append(el("strong", null, "✎ Tweak:"), tweakTargetSel, tweakInp, tweakApplyBtn);
+    tweakDrawer.appendChild(tweakRow);
+
+    function refreshTweakTargets() {
+        tweakTargetSel.textContent = "";
+        const txt = String(blockBox.value || "");
+        const targets = [];
+        for (const m of txt.matchAll(/^(?:\[\s*Shot\s+\d+\s*\]|At\s+\d{2}:\d{2}\.\d{3}(?:-\d{2}:\d{2}\.\d{3})?)/gim)) {
+            const t = m[0].trim();
+            if (!targets.includes(t)) targets.push(t);
+        }
+        if (!targets.length) targets.push("[Shot 1]", "Beat 1", "Beat 2", "Beat 3");
+        for (const t of targets) {
+            const o = el("option", null, t);
+            o.value = t;
+            tweakTargetSel.appendChild(o);
+        }
+    }
+
+    const tweakToggleBtn = button("✎ Tweak", "Surgically rewrite one [Shot N] or beat without losing the rest of the prompt", () => {
+        const open = tweakDrawer.hidden;
+        tweakDrawer.hidden = !open;
+        if (open) refreshTweakTargets();
+        tweakToggleBtn.classList.toggle("h3st-chip-on", open);
+    });
+
+    const xrayDrawer = el("div", "h3st-drawer");
+    xrayDrawer.hidden = true;
+    function renderXray() {
+        xrayDrawer.textContent = "";
+        const hdr = el("div", "h3st-row");
+        hdr.style.justifyContent = "space-between";
+        hdr.append(el("strong", null, "🔍 Prompt X-Ray (Active Rules & Context)"), button("× Close", "Hide X-Ray", () => { xrayDrawer.hidden = true; xrayToggleBtn.classList.remove("h3st-chip-on"); }));
+        xrayDrawer.appendChild(hdr);
+        if (chainedHopContext) {
+            xrayDrawer.appendChild(el("div", "h3st-hint", `⛓ Chained Prev Hop (${chainedHopContext.length} chars): ${chainedHopContext.slice(0, 140)}…`));
+        }
+        let anyDial = false;
+        for (const k of ALL_DIAL_KEYS) {
+            for (const id of parseMultiValue(flavors[k])) {
+                const it = dialControllers[k]?.getItem(id);
+                if (!it) continue;
+                anyDial = true;
+                const snippet = String(it.rule || it.world || it.words || it.label || id).slice(0, 180);
+                xrayDrawer.appendChild(el("div", "h3st-hint", `• [${k}] ${it.label || id}: ${snippet}${snippet.length >= 180 ? "…" : ""}`));
+            }
+        }
+        if (!anyDial) xrayDrawer.appendChild(el("div", "h3st-hint", "No dials active — using Scene Brief & Reference Bible only."));
+    }
+    const xrayToggleBtn = button("🔍 X-Ray", "Inspect exact active dial rules and chained context", () => {
+        const open = xrayDrawer.hidden;
+        xrayDrawer.hidden = !open;
+        if (open) renderXray();
+        xrayToggleBtn.classList.toggle("h3st-chip-on", open);
+    });
+
+    const promptHistory = [];
+    const historySel = el("select", "h3e-select");
+    historySel.style.maxWidth = "135px";
+    historySel.title = "Switch between recent generated prompt variants (v1..v6)";
+    function refreshHistorySelect() {
+        historySel.textContent = "";
+        const ph = el("option", null, promptHistory.length ? `History (${promptHistory.length})` : "History (0)");
+        ph.value = "";
+        historySel.appendChild(ph);
+        promptHistory.forEach((entry, idx) => {
+            const o = el("option", null, `v${promptHistory.length - idx} · ${entry.tag} (${entry.chars}c)`);
+            o.value = String(idx);
+            historySel.appendChild(o);
+        });
+    }
+    refreshHistorySelect();
+    function pushPromptHistory(tag, blk, pl) {
+        const b = String(blk || "").trim();
+        if (!b) return;
+        if (promptHistory[0]?.block === b) return;
+        promptHistory.unshift({ tag, block: b, plan: String(pl || ""), chars: b.length });
+        if (promptHistory.length > 6) promptHistory.length = 6;
+        refreshHistorySelect();
+    }
+    historySel.addEventListener("change", () => {
+        const idx = parseInt(historySel.value, 10);
+        if (Number.isNaN(idx) || !promptHistory[idx]) return;
+        pushUndoSnapshot();
+        blockBox.value = promptHistory[idx].block;
+        if (promptHistory[idx].plan) planBox.value = promptHistory[idx].plan;
+        saveDraft();
+        updateTelemetry();
+        say(`Restored prompt snapshot v${promptHistory.length - idx}.`, "hint");
+        historySel.value = "";
+    });
+
+    const tightenBtn = button("✂ Tighten", "Compress prompt under 6,300 chars while preserving all shots, tags & <d> lines", async () => {
+        const curBlk = String(blockBox.value || "").trim();
+        if (!curBlk) return say("No prompt in Prompt Block to tighten.", "error");
+        tightenBtn.disabled = true;
+        const oldTxt = tightenBtn.textContent;
+        tightenBtn.textContent = "✂ Trimming…";
+        try {
+            const r = await fetch("/h3_ref_chain/sandtie/tighten", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    current_block: curBlk,
+                    target_chars: 6300,
+                    duration: getDurationLabel(),
+                    ref_plan: getRefPlan(),
+                    voice_files: getVoiceFiles(),
+                    flavors,
+                }),
+            });
+            const j = await r.json();
+            if (!j.ok && !j.block) return say(j.error || (j.errors || []).join("; ") || "Tighten failed", "error");
+            pushUndoSnapshot();
+            if (j.block) {
+                blockBox.value = j.block;
+                pushPromptHistory("TIGHTEN", j.block, j.plan || planBox.value);
+            }
+            if (j.plan) planBox.value = j.plan;
+            saveDraft();
+            updateTelemetry();
+            if (!standalone && j.block) syncBlockToSimplePrompt(j.block);
+            say(`Tightened prompt to ${(j.block || "").length} chars.`, "hint");
+        } catch (err) {
+            say(`Tighten error: ${err?.message || err}`, "error");
+        } finally {
+            tightenBtn.disabled = false;
+            tightenBtn.textContent = oldTxt;
+        }
+    });
+
+    const blockTools = el("div", "h3st-row");
+    blockTools.append(telemetryPill, historySel, chainPill, tweakToggleBtn, tightenBtn, chainNextBtn, xrayToggleBtn, freshDlgBtn, copyBtn, clearBlockBtn, clearBothBtn, undoBtn);
+
+    shell.append(headRow, swRow, writerCfgDrawer, activeStrip, modeFilterRow, primaryGrid, toolRow, secondaryDrawer, perfBox, scriptsDrawer, clipDrawer, directorDrawer, tweakDrawer, xrayDrawer, bibleBox);
 
     if (legacyButtons?.beforeEl && legacyButtons.beforeEl.parentElement === mountBody) {
         mountBody.insertBefore(shell, legacyButtons.beforeEl);

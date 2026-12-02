@@ -626,6 +626,90 @@
       "group": "Film looks",
       "domain": "general",
       "rule": "raw handheld 16mm documentary cinema: tactile unvarnished skin pores and natural blemishes, stray wind-blown hair strands, honest everyday cloth creases, and grounded candid presence"
+    },
+    {
+      "id": "style_35mm_kodak_indie_drama",
+      "label": "🎞️ 35mm Kodak Indie Drama (A24 Naturalism)",
+      "group": "00 · Classic Genre Cinema",
+      "rule": "shot on 35mm Kodak Vision3 film with soft organic halation, natural available practical lighting, subtle grain structure, and grounded intimate realism",
+      "domain": "general"
+    },
+    {
+      "id": "style_wong_kar_wai_step_print",
+      "label": "🏮 90s Hong Kong Neon Step-Print",
+      "group": "00 · Classic Genre Cinema",
+      "rule": "shot on 35mm tungsten stock with rich emerald shadows, warm amber highlights, subtle step-printed motion trails, and lush romantic urban atmosphere",
+      "domain": "general"
+    },
+    {
+      "id": "style_imax_70mm_blockbuster",
+      "label": "🎬 70mm IMAX Large-Format Epic",
+      "group": "00 · Official H3 & Astro Cinema Looks",
+      "rule": "captured on 70mm large-format IMAX film with immense spatial depth, razor-sharp micro-detail, sweeping architectural scale, and rich theatrical dynamic range",
+      "domain": "general"
+    },
+    {
+      "id": "style_y2k_fisheye_music_video",
+      "label": "📀 Y2K Glossy Pop Music Video",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "glossy early-2000s pop music-video aesthetic with wide-angle punch, crisp specular rim highlights, chrome reflections, and vibrant high-contrast polish",
+      "domain": "general"
+    },
+    {
+      "id": "style_cyberpunk_rain_hologram",
+      "label": "🌆 Cyberpunk Rain-Slicked Anamorphic",
+      "group": "Camera looks",
+      "rule": "anamorphic sci-fi noir cinematography with horizontal cyan-magenta lens flares, rain-beaded glass, wet asphalt reflections, and deep obsidian contrast",
+      "domain": "combat_action"
+    },
+    {
+      "id": "style_vhs_camcorder_found",
+      "label": "📼 90s Handheld Camcorder Realism",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "authentic late-90s MiniDV camcorder look with raw handheld immediacy, practical indoor color cast, slight highlight bloom, and unpolished documentary energy",
+      "domain": "general"
+    },
+    {
+      "id": "style_high_fashion_vogue_editorial",
+      "label": "📸 Vogue High-Fashion Editorial",
+      "group": "00 · Official H3 & Astro Cinema Looks",
+      "rule": "ultra-clean high-fashion editorial film aesthetic with sculpted beauty lighting, crisp fabric texture, muted luxury palette, and architectural framing",
+      "domain": "general"
+    },
+    {
+      "id": "style_cel_shaded_action_anime",
+      "label": "🎨 High-Budget Theatrical 2D Action Anime",
+      "group": "Anime",
+      "rule": "theatrical 2D cel-shaded anime cinematography with razor-sharp line art, multi-plane parallax backgrounds, dramatic impact frames, and glowing volumetric VFX",
+      "domain": "combat_action"
+    },
+    {
+      "id": "style_ink_wash_sumie",
+      "label": "🖌️ Sumi-e Ink Wash & Expressive Brushstroke",
+      "group": "Animation",
+      "rule": "expressive East Asian sumi-e ink-wash aesthetic blending crisp black calligraphy brushstrokes, misty rice-paper negative space, and fluid motion trails",
+      "domain": "general"
+    },
+    {
+      "id": "style_stop_motion_clay_tactile",
+      "label": "🧸 Tactile Stop-Motion Clay & Miniature Set",
+      "group": "Animation",
+      "rule": "handcrafted stop-motion miniature cinema look with subtle clay thumbprint micro-textures, practical miniature tungsten bulbs, and crisp stepped frame cadence",
+      "domain": "general"
+    },
+    {
+      "id": "style_giallo_velvet_crimson_thriller",
+      "label": "🔪 70s Italian Giallo Velvet-Crimson Thriller",
+      "group": "00 · Classic Genre Cinema",
+      "rule": "1970s Italian Giallo 35mm cinema aesthetic with saturated crimson-and-cobalt gel shadows, gleaming leather textures, and theatrical suspense framing",
+      "domain": "general"
+    },
+    {
+      "id": "style_documentary_verite_16mm",
+      "label": "📹 16mm Cinéma Vérité Handheld Documentary",
+      "group": "00 · Classic Genre Cinema",
+      "rule": "authentic 16mm handheld documentary film aesthetic with organic coarse grain, responsive observational framing, and raw available-light honesty",
+      "domain": "general"
     }
   ]
 }

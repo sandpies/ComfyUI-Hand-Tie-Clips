@@ -741,7 +741,9 @@ def _as_visual(meta, latent, where):
         "name": str(meta.get("name") or where),
         "mode": str(meta.get("mode") or ""),
         "role": str(meta.get("concept_type") or meta.get("role") or "generic"),
-        "default_step_curve": str(meta.get("default_step_curve") or "full"),
+        "default_step_curve": (norm_step_curve(meta.get("default_step_curve"))
+                               if meta.get("default_step_curve")
+                               else (third_party_step_curve(meta) or "full")),
         "digest": tensor_digest(latent),
         "tokens": int(t) * (int(h) // 2) * (int(w) // 2),
     }
@@ -881,7 +883,9 @@ def load_bundle_visuals(name, members_filter=None):
                 if loaded.get("role") == "generic" and meta.get("concept_type"):
                     loaded["role"] = str(meta.get("concept_type"))
                 if loaded.get("default_step_curve") == "full" and meta.get("default_step_curve"):
-                    loaded["default_step_curve"] = str(meta.get("default_step_curve"))
+                    loaded["default_step_curve"] = norm_step_curve(meta.get("default_step_curve"))
+                if loaded.get("default_step_curve") == "full":
+                    loaded["default_step_curve"] = third_party_step_curve(meta) or "full"
                 out.append(loaded)
         if not out and wanted is not None:
             _fail(f"{name}: selected member indices {sorted(wanted)} matched no visual member.")
@@ -1091,8 +1095,31 @@ def isolate_subject(frames, mask, retention=0.0, mode="pull_push"):
     return out.to(frames.dtype)
 
 
-def crop_to_subject(frames, mask, margin=1.6):
-    """Subject-centered bounding-box crop with margin (1.4-2.0x), rounded to 32px grid."""
+CROP_MIN_EDGE = 320
+
+
+def ensure_min_size(frames, mask, min_edge=CROP_MIN_EDGE):
+    """Upscale `frames` `[N,H,W,C]` (and `mask` `[N,H,W]`) so the short edge is at
+    least `min_edge`: a crop of a small subject came out 64-px wide, and the H3
+    VAE tiler cut a zero-size edge tile from it."""
+    import torch.nn.functional as _F  # noqa: PLC0415
+    h, w = int(frames.shape[1]), int(frames.shape[2])
+    if min(h, w) >= int(min_edge):
+        return frames, mask
+    s = float(min_edge) / float(min(h, w))
+    th, tw = max(int(min_edge), int(round(h * s))), max(int(min_edge), int(round(w * s)))
+    f = _F.interpolate(frames.movedim(-1, 1).float(), size=(th, tw), mode="bicubic",
+                       align_corners=False).movedim(1, -1).clamp(0, 1).to(frames.dtype)
+    m = mask
+    if mask is not None:
+        m = _F.interpolate(mask.float().unsqueeze(1), size=(th, tw), mode="bilinear",
+                           align_corners=False).squeeze(1).clamp(0, 1).to(mask.dtype)
+    return f, m
+
+
+def crop_to_subject(frames, mask, margin=1.6, min_edge=CROP_MIN_EDGE):
+    """Subject-centered bounding-box crop with margin (1.4-2.0x), rounded to 32px
+    grid, never narrower or shorter than `min_edge` (or the frame)."""
     import numpy as np  # noqa: PLC0415
 
     m_f = mask.float().to(frames.device)
@@ -1108,8 +1135,9 @@ def crop_to_subject(frames, mask, margin=1.6):
     bw = max(64, x1 - x0)
     bh = max(64, y1 - y0)
     marg = max(1.1, float(margin or 1.6))
-    cw = min(w, max(64, int(round(bw * marg / 32.0)) * 32))
-    ch = min(h, max(64, int(round(bh * marg / 32.0)) * 32))
+    floor = max(64, int(min_edge or 0))
+    cw = min(w, max(floor, int(round(bw * marg / 32.0)) * 32))
+    ch = min(h, max(floor, int(round(bh * marg / 32.0)) * 32))
     if cw >= w and ch >= h:
         return frames, mask
     cx = (x0 + x1) // 2
@@ -1223,10 +1251,102 @@ def cutout_masks(frames, backend="auto_rembg"):
     return torch.stack(out)
 
 
+# A third-party RefMod (MiniMaxH3Mod's `refmod_config`) stores its step curve as
+# (direction, shape, value): the envelope's direction over denoising progress, how it
+# travels between its endpoints, and the non-zero endpoint. HTC evaluates those natively
+# (own implementation of the documented envelopes) instead of mapping to a named curve.
+_TRIPLE_DIRS = {"constant": "constant", "concept_at_start": "concept_at_start",
+                "concept_at_middle": "concept_at_middle", "concept_at_end": "concept_at_end",
+                "concept_at_ends": "concept_at_ends", "decrease": "concept_at_start",
+                "increase": "concept_at_end"}
+_TRIPLE_SHAPES = ("linear", "ease", "sigmoid", "tanh", "quadratic", "cubic",
+                  "exponential", "stair", "elastic", "bump", "dip")
+
+
+def norm_step_curve(curve):
+    """A step curve as HTC uses it: a STEP_CURVES name, a `[direction, shape, value]`
+    triple, or "full" for anything else."""
+    if isinstance(curve, (list, tuple)) and len(curve) == 3:
+        d = _TRIPLE_DIRS.get(str(curve[0]).strip().lower())
+        sh = str(curve[1]).strip().lower()
+        try:
+            v = float(curve[2])
+        except (TypeError, ValueError):
+            return "full"
+        if d and sh in _TRIPLE_SHAPES:
+            if d == "constant" and sh == "linear" and v >= 1.0:
+                return "full"
+            return [d, sh, v]
+        return "full"
+    c = str(curve or "full").strip().lower()
+    return c if c in STEP_CURVES else "full"
+
+
+def third_party_step_curve(meta):
+    """`[direction, shape, value]` from a RefMod's `refmod_config` JSON, or None."""
+    raw = (meta or {}).get("refmod_config")
+    try:
+        cfg = json.loads(raw) if isinstance(raw, str) and raw.strip() else (raw or {})
+    except ValueError:
+        return None
+    sc = norm_step_curve((cfg or {}).get("step_curve")) if isinstance(cfg, dict) else "full"
+    return sc if isinstance(sc, list) else None
+
+
+def _ease(shape, x):
+    import math
+    if shape == "ease":
+        return x * x * (3.0 - 2.0 * x)
+    if shape == "sigmoid":
+        return 1.0 / (1.0 + math.exp(-12.0 * (x - 0.5)))
+    if shape == "tanh":
+        return 0.5 * (math.tanh(8.0 * (x - 0.5)) + 1.0)
+    if shape == "quadratic":
+        return x * x
+    if shape == "cubic":
+        return x ** 3
+    if shape == "exponential":
+        return 2.0 ** x - 1.0
+    if shape == "stair":
+        return min(1.0, math.floor(x * 4) / 3.0)
+    if shape == "elastic":
+        if x <= 0.0 or x >= 1.0:
+            return max(0.0, min(1.0, x))
+        return 2.0 ** (-10.0 * x) * math.sin((x * 10.0 - 0.75) * (2.0 * math.pi / 3.0)) + 1.0
+    if shape == "bump":
+        return 1.0 - abs(2.0 * x - 1.0)
+    if shape == "dip":
+        return abs(2.0 * x - 1.0)
+    return x
+
+
+def _triple_value(spec, x):
+    d, sh, v = spec
+    v = float(v)
+    if d == "constant":
+        return v if sh == "linear" else max(0.0, min(1.0, v * _ease(sh, x)))
+    y = _ease(sh, x)
+    if d == "concept_at_end":
+        w = y
+    elif d == "concept_at_start":
+        w = 1.0 - y
+    elif d == "concept_at_middle":
+        w = 1.0 - abs(2.0 * y - 1.0)
+    else:  # concept_at_ends
+        w = abs(2.0 * y - 1.0)
+    return max(0.0, min(1.0, v * w))
+
+
 def step_curve_value(curve_name, progress):
-    """Strength in [0, 1] at denoising `progress` (0 = noisy start, 1 = clean end)."""
+    """Strength in [0, 1] at denoising `progress` (0 = noisy start, 1 = clean end).
+    `curve_name` is a STEP_CURVES name or a third-party `[direction, shape, value]`."""
     import math
 
+    if isinstance(curve_name, (list, tuple)):
+        spec = norm_step_curve(curve_name)
+        if isinstance(spec, list):
+            return _triple_value(spec, min(1.0, max(0.0, float(progress))))
+        return 1.0
     c = str(curve_name or "full").strip().lower()
     x = min(1.0, max(0.0, float(progress)))
     if c == "early_lock":
@@ -1266,8 +1386,8 @@ def visual_block(loaded, strength, step_curve="full"):
         "latent": latent,
         "refmod": True,
     }
-    sc = str(step_curve or loaded.get("default_step_curve") or "full").strip().lower()
-    if sc != "full" and sc in STEP_CURVES:
+    sc = norm_step_curve(step_curve or loaded.get("default_step_curve") or "full")
+    if sc != "full":
         block["step_curve"] = sc
     if loaded["kind"] == "video":
         block["latent_t"] = int(latent.shape[2])
@@ -1313,8 +1433,8 @@ def audio_block(loaded_audio, strength=1.0, step_curve="full"):
         "audio_latent": z,
         "refmod": True,
     }
-    sc = str(step_curve or "full").strip().lower()
-    if sc != "full" and sc in STEP_CURVES:
+    sc = norm_step_curve(step_curve or "full")
+    if sc != "full":
         block["step_curve"] = sc
     return block
 
@@ -1333,6 +1453,7 @@ def attach_step_curve_wrapper(model):
     _STEP_CURVE_SEQ += 1
     key = f"htc_refmod_step_curve_{_STEP_CURVE_SEQ}"
     start_var = ContextVar(key, default=1000.0)
+    shift_var = ContextVar(key + "_shift", default=1.0)
     blur_cache = {}
 
     def _cached_blur(z):
@@ -1354,10 +1475,12 @@ def attach_step_curve_wrapper(model):
         except Exception:
             start = 1000.0
         tok = start_var.set(start)
+        tok_s = shift_var.set(_sampling_shift(executor))
         try:
             return executor(noise, latent_image, sampler, sigmas, *args, **kwargs)
         finally:
             start_var.reset(tok)
+            shift_var.reset(tok_s)
             blur_cache.clear()
 
     def _wrapper(executor, x, timestep, context, transformer_options={}, **kwargs):
@@ -1365,10 +1488,10 @@ def attach_step_curve_wrapper(model):
         refs = (payload or {}).get("refs") or []
         if not payload or not any(isinstance(r, dict) and r.get("step_curve") for r in refs):
             return executor(x, timestep, context, transformer_options=transformer_options, **kwargs)
-        start = start_var.get()
-        sigma = min(1.0, max(0.0, float(timestep.flatten()[0]) / max(start, 1e-8)))
-        prog = 1.0 - sigma
+        prog = _denoise_progress(transformer_options, timestep, start_var.get(),
+                                 shift_var.get())
         mixed = dict(payload)
+        weights = []
         kfs = payload.get("keyframes") or []
         for field, latent_key in (("cond_video_latents", "latent"),
                                   ("cond_audio_latents", "audio_latent")):
@@ -1386,13 +1509,17 @@ def attach_step_curve_wrapper(model):
                 sc = r.get("step_curve")
                 if sc and sc != "full":
                     w = step_curve_value(sc, prog)
-                    if w < 0.999:
+                    weights.append(w)
+                    if w < 0.999 and not REFMOD_VROW_CURVE:
                         z = out[idx]
                         out[idx] = (w * z + (1.0 - w) * _cached_blur(z)).to(dtype=z.dtype)
                         changed = True
                 idx += 1
             if changed:
                 mixed[field] = out
+        # the step cache (h3_cache) must not reuse a residual across moved weights
+        transformer_options = dict(transformer_options or {})
+        transformer_options["_htc_step_curve_w"] = tuple(weights)
         return executor(x, timestep, context, transformer_options=transformer_options,
                         **dict(kwargs, minimax_payload=mixed))
 
@@ -1403,6 +1530,44 @@ def attach_step_curve_wrapper(model):
 
 
 _VFADE_SEQ = 0
+
+# CP-10: a RefMod step curve scales its block's V rows in attention (clean release at
+# w -> 0, layout untouched) instead of mixing its latent toward a blur. Off until its
+# 8-step A/B (lever refmod.REFMOD_VROW_CURVE).
+REFMOD_VROW_CURVE = False
+
+
+def _denoise_progress(transformer_options, timestep, start, shift=1.0):
+    """Denoising progress, 0 = noisy start, 1 = clean end, by STEP.
+
+    `1 - timestep / start` is progress in raw sigma, and a flow-shifted
+    schedule spends almost all of its steps at high sigma: on the 8-step PDD
+    grid at shift 12 the last step is still sigma 0.63, so that progress
+    stopped at 0.368 and a fade starting at 0.55 or a `late_detail` curve
+    never ran. The step index in `sample_sigmas` is the truth (the same
+    reading as sparse_attn's schedule); without it the sigma is un-shifted
+    back onto the uniform grid first.
+    """
+    try:
+        from . import sparse_attn as _sa  # noqa: PLC0415
+        idx, n = _sa.resolve_step(transformer_options or {})
+        if idx is not None and n > 1:
+            return _sa.schedule_progress(idx, n)
+    except Exception:  # noqa: BLE001 -- fall back to the sigma reading
+        pass
+    t = timestep.flatten()[0] if hasattr(timestep, "flatten") else timestep
+    sigma = min(1.0, max(0.0, float(t) / max(float(start), 1e-8)))
+    s = float(shift or 1.0)
+    base = sigma / (s + sigma * (1.0 - s)) if s > 0 else sigma
+    return 1.0 - min(1.0, max(0.0, base))
+
+
+def _sampling_shift(executor):
+    try:
+        ms = executor.class_obj.model_patcher.get_model_object("model_sampling")
+        return float(getattr(ms, "shift", 1.0) or 1.0)
+    except Exception:  # noqa: BLE001
+        return 1.0
 
 
 def _cosine_fade_strength(prog: float, fade_start: float = 0.55, end_strength: float = 0.20) -> float:
@@ -1415,14 +1580,22 @@ def _cosine_fade_strength(prog: float, fade_start: float = 0.55, end_strength: f
     return es + (1.0 - es) * 0.5 * (1.0 + math.cos(math.pi * u))
 
 
-def _ref_video_v_spans(payload, context, video_x, audio_x, scale: float):
-    """Exact `(start, stop, v_scale)` spans of `video`/`video_audio` ref blocks in `PackedLayout`."""
-    if not payload or float(scale) >= 0.9999:
+def _ref_video_v_spans(payload, context, video_x, audio_x, scale: float, prog=None):
+    """Exact `(start, stop, v_scale)` spans of `video`/`video_audio` ref blocks in `PackedLayout`.
+
+    `prog` given (REFMOD_VROW_CURVE): every picture/clip block that carries a
+    `step_curve` gets its own scale, `step_curve_value(curve, prog)`, and `scale` is unused."""
+    if not payload:
         return ()
     refs = payload.get("refs") or ()
-    has_vid = any(isinstance(r, dict) and r.get("kind") in ("video", "video_audio")
-                  and not r.get("_keep_full_v") for r in refs)
-    if not has_vid:
+    if prog is None:
+        if float(scale) >= 0.9999:
+            return ()
+        if not any(isinstance(r, dict) and r.get("kind") in ("video", "video_audio")
+                   and not r.get("_keep_full_v") for r in refs):
+            return ()
+    elif not any(isinstance(r, dict) and r.get("step_curve") not in (None, "", "full")
+                 for r in refs):
         return ()
     try:
         from comfy.ldm.minimax.model import PackedLayout  # noqa: PLC0415
@@ -1445,14 +1618,21 @@ def _ref_video_v_spans(payload, context, video_x, audio_x, scale: float):
         if knd in ("image", "video", "video_audio"):
             if ri >= len(ref_img_segs):
                 break
-            if knd in ("video", "video_audio") and not blk.get("_keep_full_v"):
+            if prog is not None:
+                sc = blk.get("step_curve")
+                if sc not in (None, "", "full"):
+                    w = step_curve_value(sc, prog)
+                    if w < 0.9999:
+                        a, b = ref_img_segs[ri]
+                        spans.append((a, b, float(w)))
+            elif knd in ("video", "video_audio") and not blk.get("_keep_full_v"):
                 a, b = ref_img_segs[ri]
                 spans.append((a, b, float(scale)))
             ri += 1
     return tuple(spans)
 
 
-def attach_ref_video_fade_wrapper(model, fade_start=0.55, end_strength=0.20):
+def attach_ref_video_fade_wrapper(model, fade_start=0.55, end_strength=0.20, mode="fade"):
     """Half-cosine fade on native `<Video N>` reference block attention `V` slices.
 
     Preserves `<Picture N>` stills, `<Audio N>`, keyframes, and target streams,
@@ -1466,8 +1646,9 @@ def attach_ref_video_fade_wrapper(model, fade_start=0.55, end_strength=0.20):
     from comfy.ldm.modules.attention import AttentionTensorContainer, optimized_attention  # noqa: PLC0415
 
     _VFADE_SEQ += 1
-    key = f"htc_ref_video_fade_{_VFADE_SEQ}"
+    key = f"htc_ref_{'vrow_curve' if mode == 'curve' else 'video_fade'}_{_VFADE_SEQ}"
     start_var = ContextVar(key, default=1000.0)
+    shift_var = ContextVar(key + "_shift", default=1.0)
     fs = float(fade_start)
     es = float(end_strength)
 
@@ -1478,10 +1659,12 @@ def attach_ref_video_fade_wrapper(model, fade_start=0.55, end_strength=0.20):
         except Exception:
             start = 1000.0
         tok = start_var.set(start)
+        tok_s = shift_var.set(_sampling_shift(executor))
         try:
             return executor(noise, latent_image, sampler, sigmas, *args, **kwargs)
         finally:
             start_var.reset(tok)
+            shift_var.reset(tok_s)
 
     def _scale_dense_v(v, spans, *, skip_reshape: bool):
         seq_len = int(v.shape[2] if skip_reshape else v.shape[1])
@@ -1503,17 +1686,19 @@ def attach_ref_video_fade_wrapper(model, fade_start=0.55, end_strength=0.20):
 
     def _wrapper(executor, x, timestep, context, transformer_options={}, **kwargs):
         payload = kwargs.get("minimax_payload")
-        start = start_var.get()
-        sigma = min(1.0, max(0.0, float(timestep.flatten()[0]) / max(start, 1e-8)))
-        prog = 1.0 - sigma
+        prog = _denoise_progress(transformer_options, timestep, start_var.get(),
+                                 shift_var.get())
         v_strength = _cosine_fade_strength(prog, fade_start=fs, end_strength=es)
         vx = x[0] if isinstance(x, (list, tuple)) else x
         ax = x[1] if isinstance(x, (list, tuple)) and len(x) > 1 else None
-        spans = _ref_video_v_spans(payload, context, vx, ax, v_strength)
+        spans = _ref_video_v_spans(payload, context, vx, ax, v_strength,
+                                   prog=prog if mode == "curve" else None)
         if not spans:
             return executor(x, timestep, context, transformer_options=transformer_options, **kwargs)
         to = dict(transformer_options or {})
-        to["_htc_ref_video_v_spans"] = spans
+        # A second V-row wrapper (SWAP fade + RefMod curves) adds its spans to the
+        # first's; the innermost override applies them all once.
+        to["_htc_ref_video_v_spans"] = tuple(to.get("_htc_ref_video_v_spans") or ()) + tuple(spans)
         prev_ov = to.get("optimized_attention_override")
 
         def _fade_override(func, q, k, v, heads, mask=None, attn_precision=None,
@@ -1619,8 +1804,11 @@ def presentation_pixels(vae, latent, cap_mp=0.0, looks=None, kind="image"):
         import media as _media
 
     if looks is not None:
-        view = looks[:1] if kind == "image" else hold_looks(looks)
-        return _cap(view.float() / 255.0, cap_mp, _media)
+        if kind == "image":
+            return _cap(looks[:1].float() / 255.0, cap_mp, _media)
+        # Cap the unique pictures, THEN hold them: holding first resized up
+        # to 39 copies of the same few frames in float32 (same pixels out).
+        return hold_looks(_cap(looks.float() / 255.0, cap_mp, _media))
     pixels = vae.decode(latent)
     if pixels.ndim == 5 and pixels.shape[0] == 1 and pixels.shape[1] == 1:
         pixels = pixels[:, 0]
@@ -1711,21 +1899,38 @@ def splice_blocks(cond, hop_images, hop_videos, image_ids, video_ids,
             out_list.append(placed)
         return out_list
 
+    # The k-th picture / clip / sound is found by KIND, not by position: Core packs
+    # pictures, then clips, then sounds (same indices as before), but a Viggle Remake
+    # conditioning puts its source <Video 1> first, and positions were then off by one.
+    by_kind = {"image": [], "video": [], "audio": []}
+    for idx, b in enumerate(blocks):
+        knd = b.get("kind")
+        knd = "video" if knd in ("video", "video_audio") else knd
+        if knd in by_kind:
+            by_kind[knd].append(idx)
+    n_img = len(images)
+    n_vis = n_img + len(videos)
+
+    def _at(kind, n, fallback):
+        lst = by_kind.get(kind) or []
+        return lst[n] if n < len(lst) else fallback
+
     replacements = {}
     for i, tensor in enumerate(images):
         blk = (image_ids or {}).get(id(tensor))
         if blk is not None:
-            replacements[i] = _prepare(i, blk, "image")
-    n_img = len(images)
+            k_i = _at("image", i, i)
+            replacements[k_i] = _prepare(k_i, blk, "image")
     for j, tensor in enumerate(videos):
         blk = (video_ids or {}).get(id(tensor))
         if blk is not None:
-            replacements[n_img + j] = _prepare(n_img + j, blk, "video")
-    n_vis = n_img + len(videos)
+            k_v = _at("video", j, n_img + j)
+            replacements[k_v] = _prepare(k_v, blk, "video")
     for k, aud in enumerate(audios):
         blk = (audio_ids or {}).get(id(aud))
         if blk is not None:
-            replacements[n_vis + k] = _prepare(n_vis + k, blk, "audio")
+            k_a = _at("audio", k, n_vis + k)
+            replacements[k_a] = _prepare(k_a, blk, "audio")
 
     new_blocks = []
     for idx, orig in enumerate(blocks):
@@ -1748,7 +1953,7 @@ def fit_token_budget(latent, budget, label):
     t = int(latent.shape[2])
     if per > budget:
         _fail(f"{label}: one frame costs {per} tokens, above the {budget} budget. "
-              f"Lower the pool size.")
+              f"Raise max_tokens, or build from a smaller picture.")
     if per * t <= budget:
         return latent
     flat = latent[0].float()
@@ -1893,17 +2098,25 @@ def select_members_by_yaw(members, target_yaw: float = 0.0, max_views: int = 2):
     vis = [(i, m) for i, m in enumerate(members or []) if isinstance(m, dict) and m.get("kind") != "audio"]
     if len(vis) <= max(1, int(max_views)):
         return [i for i, _m in vis]
-    yaws = []
+    yaws, unknown = [], []
     for i, m in vis:
         y = m.get("yaw")
         if y is None:
             y = infer_yaw_from_label(m.get("name") or "")
         if y is None:
-            return [i for i, _m in vis]
-        yaws.append((i, float(y)))
+            unknown.append(i)
+        else:
+            yaws.append((i, float(y)))
+    if not yaws:
+        return [i for i, _m in vis]
+    # Partial match: the views with a known yaw are ranked; one unlabeled view no
+    # longer sends every view to the encoder. Unlabeled ones only fill free places.
+    k = max(1, int(max_views))
     tgt = float(target_yaw)
     ranked = sorted(yaws, key=lambda item: abs(((item[1] - tgt + 180.0) % 360.0) - 180.0))
-    return sorted(i for i, _y in ranked[:max(1, int(max_views))])
+    pick = [i for i, _y in ranked[:k]]
+    pick += unknown[:max(0, k - len(pick))]
+    return sorted(pick)
 
 
 def save_v5_bundle(directory, name, members_specs, *, description="",

@@ -122,6 +122,62 @@
       "group": "Future & Alternate Eras",
       "rule": "neon-drenched towering megastructures, glowing holographic interfaces, chrome cybernetics, and sleek techwear",
       "domain": "general"
+    },
+    {
+      "id": "era_y2k_2000s_gloss",
+      "label": "2000s Y2K Glossy Music Video",
+      "group": "Late 20th & 21st Century",
+      "rule": "everything in view belongs to the glossy early-2000s Y2K era: metallic low-rise fashion, tinted wraparound shades, wide-angle fisheye sheen, brushed-silver electronics, and crisp studio highlights.",
+      "domain": "general"
+    },
+    {
+      "id": "era_1990s_minidv_camcorder",
+      "label": "1990s MiniDV Camcorder Indie",
+      "group": "Late 20th & 21st Century",
+      "rule": "everything in view belongs to the late-1990s MiniDV camcorder era: candid handheld framing, natural tungsten-and-fluorescent indoor cast, subtle digital tape grain, and authentic 90s streetwear.",
+      "domain": "general"
+    },
+    {
+      "id": "era_1980s_analog_vhs_neon",
+      "label": "1980s Analog VHS & Neon Night",
+      "group": "Late 20th & 21st Century",
+      "rule": "everything in view belongs to the 1980s analog era: neon tube storefronts, boxy chrome-trimmed sedans, synth-club haze, bold shoulder silhouettes, and warm halation around highlights.",
+      "domain": "general"
+    },
+    {
+      "id": "era_1970s_35mm_grindhouse",
+      "label": "1970s 35mm New Hollywood / Grindhouse",
+      "group": "Late 20th & 21st Century",
+      "rule": "everything in view belongs to 1970s 35mm cinema: warm earthy mustard-and-rust palettes, coarse organic film grain, vintage muscle cars, and raw practical street lighting.",
+      "domain": "general"
+    },
+    {
+      "id": "era_taisho_1920s_japan",
+      "label": "1920s Taisho Era Japan · Gaslight & Kimono",
+      "group": "Early–Mid 20th Century",
+      "rule": "everything in view belongs to 1920s Taisho-era Japan: warm gaslight streetlamps, rain-dampened stone alleys, silk kimono and early Western tailored coats, and wooden tramcar silhouettes.",
+      "domain": "general"
+    },
+    {
+      "id": "era_victorian_gaslight_gothic",
+      "label": "1880s Victorian Gaslight Gothic",
+      "group": "17th–19th Century",
+      "rule": "everything in view belongs to the 1880s Victorian era: cobblestone mist, flickering amber gas lamps, tailored wool frock coats and lace-trimmed corsets, and carved dark oak interiors.",
+      "domain": "general"
+    },
+    {
+      "id": "era_near_future_2049",
+      "label": "2049 Near-Future Hologram Noir",
+      "group": "Future & Alternate Eras",
+      "rule": "everything in view belongs to a grounded 2049 near-future: translucent glass HUD interfaces, sleek matte-polymer coats, rain-veiled brutalist concrete towers, and cool cyan-amber light.",
+      "domain": "combat_action"
+    },
+    {
+      "id": "era_present_4k_cinema",
+      "label": "Present-Day 4K Cinema Realism",
+      "group": "Late 20th & 21st Century",
+      "rule": "everything in view belongs to crisp present-day reality: contemporary tailored clothing, modern architectural glass and concrete, natural LED/daylight balance, and clean large-format sharpness.",
+      "domain": "general"
     }
   ]
 }

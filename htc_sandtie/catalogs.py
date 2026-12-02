@@ -318,3 +318,136 @@ def ui_catalog() -> dict:
     cat = dict(_static_ui_catalog())
     cat["ref_bank"] = _refs.load_ref_bank()
     return cat
+
+
+DIRECTOR_VISION_DIALS = (
+    "place", "style", "light", "lens", "colour", "camera", "ambience", "music", "fx", "era", "tv_show"
+)
+
+
+def _aspect_ok_for_opt(opt: dict, target_bucket: str) -> bool:
+    if not target_bucket or target_bucket == "either":
+        return True
+    ab = str(opt.get("aspect_best") or "either").strip().lower()
+    return ab in ("", "either", target_bucket)
+
+
+def _people_ok_for_opt(opt: dict, n_subj: int) -> bool:
+    ppl = int(opt.get("people") or 0)
+    if ppl <= 0:
+        return True
+    if n_subj <= 1 and ppl >= 2:
+        return False
+    if n_subj >= 2 and ppl == 1:
+        return False
+    return True
+
+
+def director_vision_candidates(
+    *,
+    brief: str = "",
+    flavors: dict | None = None,
+    locked_dials: dict | None = None,
+    aspect_bucket: str = "either",
+    n_subj: int = 1,
+    per_dial_cap: int = 16,
+) -> dict[str, list[dict]]:
+    """Return domain-, aspect-, and cast-filtered top candidates per Director Vision dial."""
+    flavors = dict(flavors or {})
+    locked = dict(locked_dials or {})
+    active_doms: set[str] = set()
+    for dk in (*DIRECTOR_VISION_DIALS, "explicit", "combat", "pose", "wardrobe"):
+        if flavors.get(dk):
+            for opt in resolve_dial_opts(dk, flavors.get(dk)):
+                d = str(opt.get("domain") or "").strip().lower()
+                if d and d != "general":
+                    active_doms.add(d)
+
+    tokens = [
+        t for t in re.findall(r"[a-z0-9]{3,}", str(brief or "").lower())
+        if t not in {"the", "and", "with", "from", "into", "that", "this", "for", "are", "her", "his", "she", "him"}
+    ]
+    out: dict[str, list[dict]] = {}
+    for dk in DIRECTOR_VISION_DIALS:
+        if locked.get(dk):
+            continue
+        scored = []
+        for opt in dial_options(dk):
+            if not _aspect_ok_for_opt(opt, aspect_bucket):
+                continue
+            if not _people_ok_for_opt(opt, n_subj):
+                continue
+            od = str(opt.get("domain") or "general").strip().lower()
+            if active_doms and od != "general" and not all(domains_compatible(od, ad) for ad in active_doms):
+                continue
+            hay = f"{opt.get('id', '')} {opt.get('label', '')} {opt.get('group', '')} {opt.get('rule', '')} {opt.get('world', '')}".lower()
+            sc = 0.0
+            if od in active_doms:
+                sc += 3.0
+            if str(opt.get("group") or "").startswith("00 "):
+                sc += 0.6
+            for tk in tokens:
+                if tk in hay:
+                    sc += 2.0
+            scored.append((sc, opt))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        # Keep top matches + a few diverse general picks so the LLM has breadth
+        top = [o for _, o in scored[:per_dial_cap]]
+        if len(top) < per_dial_cap:
+            seen_ids = {o["id"] for o in top}
+            for _, o in scored:
+                if o["id"] not in seen_ids:
+                    top.append(o)
+                    seen_ids.add(o["id"])
+                if len(top) >= per_dial_cap:
+                    break
+        out[dk] = top
+    return out
+
+
+def recommend_director_treatments(
+    *,
+    brief: str = "",
+    flavors: dict | None = None,
+    locked_dials: dict | None = None,
+    aspect_bucket: str = "either",
+    n_subj: int = 1,
+) -> list[dict]:
+    """Deterministic instant fallback returning 3 cohesive Director Treatments."""
+    cands = director_vision_candidates(
+        brief=brief,
+        flavors=flavors,
+        locked_dials=locked_dials,
+        aspect_bucket=aspect_bucket,
+        n_subj=n_subj,
+        per_dial_cap=20,
+    )
+    archetype_profiles = [
+        ("Grounded Cinema Realism", "Naturalistic 35mm lens, motivated practicals, and cohesive diegetic atmosphere.", ("35mm", "natural", "kodak", "practical", "indie", "a24", "diner", "espresso", "overcast")),
+        ("Kinetic Neon / Stage Energy", "High-contrast stylized color, dynamic camera movement, and punchy musical drive.", ("neon", "kpop", "cyber", "strobe", "anamorphic", "electro", "hyper", "led", "tracking")),
+        ("Moody Nocturne / Thriller", "Deep chiaroscuro contrast, atmospheric haze or rain, and slow-burn tension.", ("noir", "chiaroscuro", "candle", "rain", "moon", "thriller", "cello", "midnight", "bleach")),
+    ]
+    treatments = []
+    for title, rationale, kws in archetype_profiles:
+        picks: dict[str, str] = {}
+        for dk, opts in cands.items():
+            if not opts:
+                continue
+            best_opt = None
+            best_sc = -1.0
+            for idx, o in enumerate(opts):
+                hay = f"{o.get('id', '')} {o.get('label', '')} {o.get('rule', '')} {o.get('world', '')}".lower()
+                sc = sum(2.0 for kw in kws if kw in hay) + max(0.0, 1.0 - idx * 0.05)
+                if sc > best_sc:
+                    best_sc = sc
+                    best_opt = o
+            if best_opt and best_opt.get("id"):
+                picks[dk] = str(best_opt["id"])
+        if picks:
+            treatments.append({
+                "title": title,
+                "rationale": rationale,
+                "source": "heuristic",
+                "dials": picks,
+            })
+    return treatments

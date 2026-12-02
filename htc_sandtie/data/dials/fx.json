@@ -629,10 +629,10 @@
     },
     {
       "id": "fx_golden_dust_motes_sunbeam",
-      "label": "✨ Illuminated Golden Dust Motes Floating in Window Sunbeam",
+      "label": "✨ Floating Golden Dust Motes in Sunbeam",
       "group": "Elements",
-      "domain": "general",
-      "rule": "thousands of microscopic warm golden dust motes floating lazily through slanted sunlight beams, adding rich atmospheric depth to indoor movement"
+      "rule": "thousands of tiny warm sunlit dust motes drifting lazily through diagonal window light shafts",
+      "domain": "general"
     },
     {
       "id": "fx_raindrop_on_camera_glass",
@@ -654,6 +654,69 @@
       "group": "Elements",
       "domain": "general",
       "rule": "natural candid interior air clarity with faint stray airborne lint motes drifting through directional window light"
+    },
+    {
+      "id": "fx_neon_rain_mist_streaks",
+      "label": "🌧️ Falling Rain Streaks & Wet Neon Mist",
+      "group": "Elements",
+      "rule": "crisp diagonal rain streaks catching backlit neon glow with fine mist spray rising off shoulders and pavement",
+      "domain": "general"
+    },
+    {
+      "id": "fx_cyber_hologram_scan_glitch",
+      "label": "💠 Subtle Holographic Scanlines & Data Glint",
+      "group": "Digital",
+      "rule": "crisp translucent cyan holographic UI reflections and subtle optical scanline shimmer across glass and visor surfaces",
+      "domain": "combat_action"
+    },
+    {
+      "id": "fx_muzzle_sparks_shell_eject",
+      "label": "💥 Crisp Muzzle Flash, Brass Ejection & Smoke Wisps",
+      "group": "Action & Blockbuster VFX",
+      "rule": "sharp amber muzzle flash illumination, spinning brass shell casings catching rim light, and curling barrel smoke",
+      "domain": "combat_action"
+    },
+    {
+      "id": "fx_stage_cryo_co2_plume",
+      "label": "❄️ Concert CO2 Cryo Jet Plumes & Laser Haze",
+      "group": "Action & Blockbuster VFX",
+      "rule": "dense white theatrical CO2 cryo plumes erupting upward from stage floor jets and catching sweeping spotlight beams",
+      "domain": "general"
+    },
+    {
+      "id": "fx_35mm_organic_film_halation",
+      "label": "🎞️ 35mm Warm Highlight Halation & Gate Weave",
+      "group": "Optical",
+      "rule": "subtle crimson-amber 35mm film halation glowing softly around bright practical bulbs and sunlit hair rims",
+      "domain": "general"
+    },
+    {
+      "id": "fx_anime_hit_flash_impact",
+      "label": "💥 Anime Hit-Flash & Black-White Impact Frame",
+      "group": "Action & Blockbuster VFX",
+      "rule": "razor-sharp high-contrast white-and-black anime impact-frame flash erupting on contact with radial speed-line shockwaves",
+      "domain": "combat_action"
+    },
+    {
+      "id": "fx_tempest_storm_wind_lightning",
+      "label": "⛈️ Tempest Storm: Driving Rain, Wind & Lightning",
+      "group": "Elements",
+      "rule": "heavy wind-whipped sheets of driving rain, billowing coat/hair turbulence, and sudden stark white lightning flashes",
+      "domain": "combat_action"
+    },
+    {
+      "id": "fx_embers_ash_drift_slowmo",
+      "label": "🔥 Rising Glowing Embers & Floating Ash",
+      "group": "Elements",
+      "rule": "bright orange glowing embers and delicate grey ash flakes rising lazily through warm backlit air",
+      "domain": "general"
+    },
+    {
+      "id": "fx_chromatic_prism_edge_split",
+      "label": "🌈 Optical Prism Flare & Subtle Edge Dispersion",
+      "group": "Optical",
+      "rule": "delicate rainbow crystal-prism light refraction and subtle chromatic edge dispersion kissing frame corners",
+      "domain": "general"
     }
   ]
 }

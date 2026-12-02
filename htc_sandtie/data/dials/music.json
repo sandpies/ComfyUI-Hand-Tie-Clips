@@ -406,6 +406,70 @@
       "domain": "general",
       "rule": "Bright full-mix 126 BPM Chicago-style house dance track driven by upbeat piano chord riffs, crisp open hi-hat shuffles, sharp offbeat claps, bright vocal chops, and a tight punchy four-on-the-floor kick",
       "world": "Bright full-mix 126 BPM Chicago-style house dance track driven by upbeat piano chord riffs, crisp open hi-hat shuffles, sharp offbeat claps, bright vocal chops, and a tight punchy four-on-the-floor kick"
+    },
+    {
+      "id": "music_kpop_whiplash_electro_128",
+      "label": "⚡ K-Pop Runway Electro-House (128 BPM Punchy Bass)",
+      "group": "Club, Dance & Pop",
+      "rule": "punchy 128 BPM K-pop electro-house track with tight four-on-the-floor kick, metallic synth stabs, and crisp runway clap groove",
+      "world": "high-energy K-pop runway stage",
+      "domain": "general"
+    },
+    {
+      "id": "music_kpop_supernova_hyperpop_134",
+      "label": "💥 K-Pop Hyper-Pop Synth Break (134 BPM Explosive)",
+      "group": "Club, Dance & Pop",
+      "rule": "explosive 134 BPM K-pop hyper-pop anthem with distorted bassline hits, sparkling arpeggios, and tight snare drops",
+      "world": "neon K-pop music show stage",
+      "domain": "general"
+    },
+    {
+      "id": "music_lofi_midnight_vinyl_78",
+      "label": "☕ Lo-Fi Midnight Rhodes & Vinyl Crackle (78 BPM)",
+      "group": "Sensual & R&B",
+      "rule": "warm 78 BPM midnight lo-fi beat with dusty Rhodes electric piano chords, soft vinyl crackle, and muted sub-bass",
+      "world": "late-night cafe or bedroom",
+      "domain": "general"
+    },
+    {
+      "id": "music_synthwave_neon_drive_118",
+      "label": "🕹️ Retro Synthwave Analog Pulse (118 BPM)",
+      "group": "Club, Dance & Pop",
+      "rule": "driving 118 BPM 80s analog synthwave track with Juno bass arpeggios, gated-reverb snare, and shimmering lead pads",
+      "world": "neon night city drive",
+      "domain": "general"
+    },
+    {
+      "id": "music_cinematic_cello_tension_92",
+      "label": "🎻 Cinematic Thriller Cello & Sub-Pulse (92 BPM)",
+      "group": "Cinematic & Acoustic",
+      "rule": "taut 92 BPM thriller score with bowed solo cello ostinato, deep sub-bass swells, and crisp ticking percussion",
+      "world": "high-stakes suspense thriller",
+      "domain": "combat_action"
+    },
+    {
+      "id": "music_phonk_drift_cowbell_138",
+      "label": "🏎️ High-Octane Drift Phonk & Heavy 808 (138 BPM)",
+      "group": "Hip-Hop & Retro",
+      "rule": "aggressive 138 BPM drift phonk beat with distorted 808 bass, crisp metallic cowbell melody, and rapid hi-hat rolls",
+      "world": "street drift & high-speed action",
+      "domain": "combat_action"
+    },
+    {
+      "id": "music_uk_garage_2step_132",
+      "label": "🎧 Sleek UK Garage 2-Step Groove (132 BPM)",
+      "group": "Club, Dance & Pop",
+      "rule": "sleek 132 BPM UK garage 2-step beat with syncopated rimshots, warm sub-bass bounce, and airy chopped vocal pads",
+      "world": "urban London night club",
+      "domain": "general"
+    },
+    {
+      "id": "music_acoustic_indie_folk_86",
+      "label": "🎸 Warm Acoustic Fingerpicked Indie (86 BPM)",
+      "group": "Cinematic & Acoustic",
+      "rule": "intimate 86 BPM fingerpicked acoustic guitar melody with warm upright bass and gentle brushed snare",
+      "world": "golden-hour indie drama",
+      "domain": "general"
     }
   ]
 }

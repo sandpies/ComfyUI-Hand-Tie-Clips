@@ -483,6 +483,30 @@
       "words": "hushed, velvety breathy whisper spoken inches from the ear with lingering pauses",
       "small": "shhh, stay close, feel that, just breathe",
       "domain": "general"
+    },
+    {
+      "id": "talk_villainy_velvet_menace",
+      "label": "🖤 Villainy: Low Velvet Menace & Measured Threat",
+      "group": "Performance",
+      "words": "low, silky, unhurried vocal threat with crisp consonants and chilling calm",
+      "small": "softly, evenly, with a knowing smile",
+      "domain": "general"
+    },
+    {
+      "id": "talk_villainy_manic_snap",
+      "label": "⚡ Villainy: Volatile Manic Cadence & Sharp Laugh",
+      "group": "Performance",
+      "words": "erratic rising-and-dropping vocal pitch with breathless sudden laughs and clipped tension",
+      "small": "breathlessly, with a sharp manic grin",
+      "domain": "combat_action"
+    },
+    {
+      "id": "talk_villainy_ice_cold_clipped",
+      "label": "🧊 Villainy: Ice-Cold Clipped Authority",
+      "group": "Work & broadcast",
+      "words": "flat, frost-cold vocal precision with zero warmth and razor-sharp enunciation",
+      "small": "coldly, flatly, with steady eyes",
+      "domain": "general"
     }
   ]
 }

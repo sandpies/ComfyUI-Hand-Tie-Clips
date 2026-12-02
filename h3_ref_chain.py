@@ -20,6 +20,7 @@ import base64
 import hashlib
 import queue
 import threading
+import contextvars
 import io as pyio
 import json
 import math
@@ -74,6 +75,10 @@ from . import directives as _d
 from . import plan as _plan
 from . import refmod as _refmod
 from . import refs as _refs
+from . import voice_sep as _voice_sep
+from . import vit_cache as _vit_cache
+from . import mc_tier_b as _mcb
+from . import ht_v2 as _htv2
 from . import store as _store
 from . import cond_store as _cond_store
 from . import media as _media
@@ -405,6 +410,28 @@ def _vae_fingerprint(vae):
     return fp
 
 
+def _weight_sample_bytes(p, n=4096):
+    """Bytes of the first `n` stored values of parameter `p`, for the model
+    fingerprint.
+
+    A quantized parameter (comfy_kitchen `QuantizedTensor`, int8/fp8) is read
+    from its stored data (`_qdata`), raw: slicing the wrapper dispatched a
+    dequantize of the WHOLE weight per run, and where that raised, the
+    fallback hashed the shape only -- so two int8 checkpoints of one
+    architecture shared cache keys again. A plain tensor keeps its old reading
+    (float32 bytes), so its keys do not move."""
+    try:
+        raw = getattr(p, "_qdata", None)
+        if torch.is_tensor(raw):
+            flat = raw.detach().reshape(-1)[:n].to("cpu").contiguous()
+            return (f"q:{type(p).__name__}:{flat.dtype}:".encode()
+                    + flat.view(torch.uint8).numpy().tobytes())
+        flat = p.detach().reshape(-1)[:n]
+        return flat.to("cpu").float().numpy().tobytes()
+    except Exception:  # noqa: BLE001 -- cannot read it: shape only, marked
+        return f"{tuple(p.shape)}?".encode()
+
+
 def _model_fingerprint(model):
     """Identify the incoming MODEL by what has been patched onto it.
 
@@ -440,9 +467,10 @@ def _model_fingerprint(model):
     # `get_dtype`, which is hashed as a value rather than skipped so "no dtype"
     # and "some dtype" cannot collide.
     #
-    # Residual gap, narrower than the one it closes: two *different* int8
-    # builds of the same architecture still match. Separating those needs
-    # digests of a few fixed weight keys, which costs a state-dict walk per run.
+    # Two *different* checkpoints of the same architecture and dtype (a stock
+    # int8 and a merged int8) matched on all of that and shared cache keys
+    # (12-01: the Singularity arm loaded the stock render). A sample of four
+    # fixed weights tells them apart: 4096 values each, a few milliseconds.
     base = getattr(model, "model", None)
     try:
         base_dtype = model.model_dtype() if hasattr(model, "model_dtype") else None
@@ -455,6 +483,15 @@ def _model_fingerprint(model):
             h.update(f":n{sum(p.numel() for p in _dm.parameters()):d}".encode())
         except Exception:  # noqa: BLE001
             h.update(b":n?")
+        try:
+            _named = list(_dm.named_parameters())
+            for _k in sorted({0, len(_named) // 3, (2 * len(_named)) // 3,
+                              len(_named) - 1} if _named else ()):
+                _nm, _p = _named[_k]
+                h.update(_nm.encode())
+                h.update(_weight_sample_bytes(_p))
+        except Exception:  # noqa: BLE001
+            h.update(b":w?")
 
     patches = getattr(model, "patches", None) or {}
     for key in sorted(patches):
@@ -4030,7 +4067,11 @@ def _remake_mode_kind(swap_text):
 
 
 def _parse_swap_pins(swap_text, swap_refs_raw=""):
-    """Extract optional 0-based keyframe pin indices from swap_script or swap_refs."""
+    """Extract optional 0-based keyframe pins from swap_script or swap_refs.
+
+    A bare number pins the next picture in order; `@tag=N` comes back as
+    `(tag, N)` and pins that tag's own picture (a painted keyframe), resolved
+    against the hop's picture order at conditioning time."""
     raw_pins = ""
     for line in str(swap_text or "").splitlines()[:6]:
         s = line.strip()
@@ -4042,19 +4083,43 @@ def _parse_swap_pins(swap_text, swap_refs_raw=""):
             break
     if not raw_pins and "|" in str(swap_refs_raw or ""):
         tail = str(swap_refs_raw).split("|", 1)[1]
-        m = re.search(r"pins\s*[:=]\s*([0-9,\s]+)", tail, flags=re.I)
+        m = re.search(r"pins\s*[:=]\s*((?:@?[A-Za-z0-9_]+=\d+|\d+)(?:[,\s]+(?:@?[A-Za-z0-9_]+=\d+|\d+))*)",
+                      tail, flags=re.I)
         if m:
             raw_pins = m.group(1).strip()
     if not raw_pins:
         return []
     out = []
     for tok in raw_pins.replace(",", " ").split():
+        mt = re.fullmatch(r"@?([A-Za-z0-9_]+)=(\d+)", tok)
+        if mt:
+            out.append((mt.group(1), int(mt.group(2))))
+            continue
         try:
             v = int(tok)
             if v >= 0:
                 out.append(v)
         except ValueError:
             continue
+    return out
+
+
+def _resolve_swap_pins(pins, hop_ords):
+    """`pins` with every `(tag, frame)` turned into `(picture index, frame)`
+    from the hop's picture ordinals (1-based); a tag not on the hop is
+    dropped with a note. Bare numbers pass through."""
+    out = []
+    for p in (pins or ()):
+        if isinstance(p, (tuple, list)) and p and isinstance(p[0], str):
+            o = (hop_ords or {}).get(p[0])
+            o = o[0] if isinstance(o, (list, tuple)) and o else o
+            if not o:
+                print(f"[{TAG}] swap: pin @{p[0]} is not on this hop; not pinned",
+                      flush=True)
+                continue
+            out.append((int(o) - 1, int(p[1])))
+        else:
+            out.append(p)
     return out
 
 
@@ -4138,6 +4203,77 @@ def _resolve_viggle_remake_lora(available, mode_kind):
     return None
 
 
+def _model_file_name(model):
+    """Basename of the file a MODEL wire was loaded from, or "" when the
+    patcher does not say (`cached_patcher_init` of UNETLoader / checkpoint
+    loaders; GGUF and custom loaders may leave it unset)."""
+    init = getattr(model, "cached_patcher_init", None)
+    try:
+        args = init[1] if init and len(init) > 1 else ()
+    except Exception:  # noqa: BLE001
+        return ""
+    for a in (args if isinstance(args, (list, tuple)) else (args,)):
+        if isinstance(a, str) and os.path.splitext(a)[1].lower() in (
+                ".safetensors", ".gguf", ".ckpt", ".pt", ".pth", ".sft"):
+            return os.path.basename(a)
+    return ""
+
+
+def _swap_clip_length(n_src, want):
+    """The hop length a SWAP clip of `n_src` frames can cover: `want` when the
+    clip is long enough, else the longest frame count <= n_src on the model's
+    frame grid (`align_frame_count(f) == f`). A clip too short for even the
+    smallest length keeps `want` (and the bounce pad)."""
+    want = int(want)
+    if int(n_src) >= want:
+        return want
+    f = int(n_src)
+    while f >= 5 and align_frame_count(f) != f:
+        f -= 1
+    return f if f >= 5 else want
+
+
+_RELEASED_LAYOUTS = {}
+
+
+def _release_keyframes(p):
+    """`p` (a minimax payload) with its keyframes dropped, as KeyframeUntil does
+    once sigma < 0.9, and a layout REBUILT without them.
+
+    It used to set `layout=None`. Core's forward rebuilds a missing layout for
+    the DiT itself, but this wrapper's SLA protection reads the layout it is
+    handed, so from step 5 on (sigma < 0.9 on the 6-step remake) `text` and
+    `ref_img` lost their protected ranges -- the finishing steps of every SWAP
+    ran with the identity plates unprotected. Same signature, no keyframes:
+    exactly the layout core would build, so the DiT sees no difference.
+    """
+    refs = p.get("refs") or []
+    old = p.get("layout")
+    new = None
+    sig = getattr(old, "signature", None)
+    if old is not None and sig:
+        hit = _RELEASED_LAYOUTS.get(id(old))
+        if hit is not None and hit[0] is old:
+            new = hit[1]
+        else:
+            try:
+                new = type(old)(*sig, keyframes=None, refs=refs)
+            except Exception as exc:  # noqa: BLE001 -- core rebuilds it anyway
+                print(f"[{TAG}] swap: layout rebuild after keyframe release "
+                      f"failed ({exc!r}); core rebuilds it unprotected", flush=True)
+                new = None
+            if len(_RELEASED_LAYOUTS) > 16:
+                _RELEASED_LAYOUTS.clear()
+            _RELEASED_LAYOUTS[id(old)] = (old, new)
+    return dict(
+        p,
+        keyframes=None,
+        layout=new,
+        cond_video_latents=[r["latent"] for r in refs if "latent" in r],
+        cond_audio_latents=[r["audio_latent"] for r in refs if r.get("audio_latent") is not None],
+    )
+
+
 def _attach_remake_wrappers(model, keyframe_until=REMAKE_KEYFRAME_UNTIL):
     """Attach Viggle Remake's KeyframeUntil(0.9) + SLA reference protection wrappers."""
     if not hasattr(model, "add_wrapper_with_key"):
@@ -4148,14 +4284,7 @@ def _attach_remake_wrappers(model, keyframe_until=REMAKE_KEYFRAME_UNTIL):
                                        **kwargs):
         p = minimax_payload or {}
         if p.get("keyframes") and float(timestep.flatten()[0]) / 1000.0 < float(keyframe_until):
-            refs = p.get("refs") or []
-            minimax_payload = dict(
-                p,
-                keyframes=None,
-                layout=None,
-                cond_video_latents=[r["latent"] for r in refs if "latent" in r],
-                cond_audio_latents=[r["audio_latent"] for r in refs if r.get("audio_latent") is not None],
-            )
+            minimax_payload = _release_keyframes(p)
         if layout := (minimax_payload.get("layout") if minimax_payload else None):
             if "_h3sla_protected_ranges" in transformer_options:
                 prot = list(transformer_options.get("_h3sla_protected_ranges") or ())
@@ -4174,6 +4303,11 @@ def _attach_remake_wrappers(model, keyframe_until=REMAKE_KEYFRAME_UNTIL):
                                  transformer_options=transformer_options, **kwargs)
 
     out = model.clone()
+    out.model_options = dict(out.model_options or {})
+    _to = dict(out.model_options.get("transformer_options") or {})
+    _to["_htc_swap_force_dense"] = True
+    _to["_htc_swap_bypass_token_lora"] = True
+    out.model_options["transformer_options"] = _to
     out.add_wrapper_with_key("diffusion_model", "viggle_remake_keyframe_until",
                              _remake_keyframe_until_wrapper)
     return out
@@ -4185,6 +4319,21 @@ def _swap_lora(model, swap_text):
     """
     mode_kind = _remake_mode_kind(swap_text)
     want_default = SWAP_EDIT_LORA if mode_kind == "edit" else SWAP_BODY_LORA
+    fname = _model_file_name(model)
+    low = fname.lower()
+    if fname and any(tok in low for tok in ("turbo", "handtie", "cleantie", "silktie", "motiontie", "inktie")):
+        print(f"[{TAG}] swap WARNING: '{fname}' is a turbo merge; Viggle Remake LoRA is trained on "
+              "base minimax_h3_ref2va (expect blur/smear on fast cuts).", flush=True)
+    if fname and "ref2va" in low and "fl2va" not in low:
+        print(f"[{TAG}] swap: the MODEL wire is {fname}, a ref2va checkpoint; Viggle "
+              "Remake is trained on fl2va, so the swap may not hold (wire an fl2va "
+              "model for SWAP)", flush=True)
+    if fname and ("viggle" in low or "remake" in low):
+        # The Remake LoRA is already in these weights: a second copy on top
+        # doubles it. Wrappers only.
+        print(f"[{TAG}] swap: {fname} has Viggle Remake merged in; not loading "
+              f"{want_default} on top (wrappers only)", flush=True)
+        return _attach_remake_wrappers(model)
     try:
         import folder_paths
         available = list(folder_paths.get_filename_list("loras"))
@@ -4281,7 +4430,8 @@ def _viggle_remake_noise(positive, seed):
 
 
 def _viggle_remake_conditioning(*, clip, vae, audio_vae, source, prompt,
-                                hop_images, pins, width, height, length, audio=None):
+                                hop_images, pins, width, height, length, audio=None,
+                                generate_audio=False, tail=None, video_scale=1.0):
     """Viggle Remake conditioning (RemakeConditioning from ComfyUI-Viggle-Remake):
     - <Video 1> source clip in minimax_refs
     - <Picture 1..N> reference plates in minimax_refs (scaled to short_edge, no area cap)
@@ -4303,14 +4453,30 @@ def _viggle_remake_conditioning(*, clip, vae, audio_vae, source, prompt,
         im = hop_images[_k]
         if im is not None:
             refs.append(im[:1, ..., :3])
-    pins_list = [int(p) for p in (pins or ()) if 0 <= int(p) < nf]
-    if len(pins_list) > len(refs):
-        pins_list = pins_list[:len(refs)]
+    # `(ref index, frame)` pairs. A bare number pins the next picture in order
+    # (the Viggle Remake form); a pair names its picture (a painted keyframe
+    # resolved from its tag by the caller), so it pins itself and nothing else.
+    pin_pairs, _pos = [], 0
+    for p in (pins or ()):
+        if isinstance(p, (tuple, list)):
+            ri, fr = int(p[0]), int(p[1])
+        else:
+            ri, fr = _pos, int(p)
+            _pos += 1
+        if 0 <= ri < len(refs) and 0 <= fr < nf and ri not in {a for a, _b in pin_pairs}:
+            pin_pairs.append((ri, fr))
+    pin_pairs.sort()
 
     src = source[..., :3]
-    if int(src.shape[1]) != h or int(src.shape[2]) != w:
+    vs = float(video_scale or 1.0)
+    use_vscale = (0.25 <= vs < 0.99 and bool(pin_pairs))
+    vw = max(32, round(w * vs / 32) * 32) if use_vscale else w
+    vh = max(32, round(h * vs / 32) * 32) if use_vscale else h
+    if use_vscale:
+        print(f"[{TAG}] swap: <Video 1> encoded at {vw}x{vh} (scale={vs:.2f}) for {w}x{h} output", flush=True)
+    if int(src.shape[1]) != vh or int(src.shape[2]) != vw:
         src = comfy.utils.common_upscale(
-            src.movedim(-1, 1), w, h, "bicubic", "center"
+            src.movedim(-1, 1), vw, vh, "bicubic", "center"
         ).movedim(1, -1)
     if int(src.shape[0]) >= nf:
         src = src[:nf]
@@ -4339,8 +4505,8 @@ def _viggle_remake_conditioning(*, clip, vae, audio_vae, source, prompt,
     blocks = [{
         "kind": "video",
         "latent_t": int(z.shape[2]),
-        "latent_h": h // 16,
-        "latent_w": w // 16,
+        "latent_h": vh // 16,
+        "latent_w": vw // 16,
         "ref_audio_t": 0,
         "latent": z,
         "audio_latent": None,
@@ -4358,13 +4524,25 @@ def _viggle_remake_conditioning(*, clip, vae, audio_vae, source, prompt,
         })
 
     keyframes = []
-    for idx, (r, p_idx) in enumerate(zip(refs, pins_list)):
+    for idx, p_idx in pin_pairs:
+        r = refs[idx]
         if (int(r.shape[1]), int(r.shape[2])) != (h, w):
-            r_kf = _remake_lanczos(r, w, h) if idx == 0 else _remake_cover(r, w, h)
+            # Cover-crop every pin, the first included: a plain resize of a
+            # picture whose aspect is not the render's stretched the person.
+            r_kf = _remake_cover(r, w, h)
         else:
             r_kf = r
         keyframes.append({"resolved_frame_index": int(p_idx), "latent": vae.encode(r_kf)})
-    values = {"minimax_refs": blocks, "minimax_keyframes": keyframes} if keyframes else {"minimax_refs": blocks}
+    if tail is not None and int(tail.shape[0]) == 5 and not any(
+            int(k["resolved_frame_index"]) < 5 for k in keyframes):
+        # Chunked SWAP tail5 (research lever): the previous window's render of
+        # this window's first 5 source frames, one 1+4 keyframe at frame 0. A
+        # painted pin in frames 0-4 wins over it.
+        t_kf = tail[..., :3]
+        if (int(t_kf.shape[1]), int(t_kf.shape[2])) != (h, w):
+            t_kf = _remake_cover(t_kf, w, h)
+        keyframes.insert(0, {"resolved_frame_index": 0, "latent": vae.encode(t_kf)})
+    values ={"minimax_refs": blocks, "minimax_keyframes": keyframes} if keyframes else {"minimax_refs": blocks}
     positive = node_helpers.conditioning_set_values(positive, values)
 
     audio_sr, audio_latent_fps = 32000, 40
@@ -4391,7 +4569,10 @@ def _viggle_remake_conditioning(*, clip, vae, audio_vae, source, prompt,
     video_lat = torch.zeros(1, 24, (nf - 5) // 17 * 5 + 2, h // 16, w // 16)
     latent = {
         "samples": comfy.nested_tensor.NestedTensor((video_lat, za)),
-        "noise_mask": comfy.nested_tensor.NestedTensor((torch.ones_like(video_lat), torch.zeros_like(za))),
+        # held (0) = the clip's / song's sound; generate_audio (1) = the model makes it
+        "noise_mask": comfy.nested_tensor.NestedTensor((
+            torch.ones_like(video_lat),
+            torch.ones_like(za) if generate_audio else torch.zeros_like(za))),
     }
     return positive, latent
 
@@ -4443,7 +4624,8 @@ def _align_swap_prompt_for_guide(block, hop_pictures, hop_ords, swap_subj_map=No
     # Strip internal mode/pin headers before tokenizing for Qwen3-VL
     text = re.sub(
         r"^\s*(?:(?:remake_swap|remake_edit|body_swap|head_swap|edit_swap|keep_person)\s*:\s*\n?|"
-        r"pins\s*:\s*[^\n]*\n?)+\s*",
+        r"pins\s*:\s*[^\n]*\n?|audio\s*:\s*[a-z_]+\s*\n?|bg\s*:\s*[^\n]*\n?|"
+        r"split\s*:\s*[^\n]*\n?|vscale\s*:\s*[^\n]*\n?)+\s*",
         "",
         text,
         flags=re.I,
@@ -4488,26 +4670,38 @@ def _align_swap_prompt_for_guide(block, hop_pictures, hop_ords, swap_subj_map=No
             )
         defs_body = pre.split("subject_definitions:", 1)[-1].strip()
         prefix_lines = []
+        has_multi_shot = bool(re.search(r"\[Shot\s+[2-9]\d*\]", text))
         if "<Video 1> is the source video" not in defs_body:
+            shot_phrase = "all shots" if has_multi_shot else "one continuous shot"
             if bg_replaced:
                 prefix_lines.append(
-                    "<Video 1> is the source video for the editing task: one continuous shot "
+                    f"<Video 1> is the source video for the editing task: {shot_phrase} "
                     "supplying the camera movement, framing, timing and subject motion."
                 )
             else:
                 prefix_lines.append(
-                    "<Video 1> is the source video for the editing task: one continuous shot "
+                    f"<Video 1> is the source video for the editing task: {shot_phrase} "
                     "supplying the scene, camera movement, framing, timing and performance."
                 )
         if hop_ords and not re.search(r"<Picture\s+1>\s+(?:is|and\s+<Picture)", defs_body):
-            pic_labels = [f"<Picture {i + 1}>" for i in range(len(hop_ords))]
-            if len(pic_labels) == 1:
-                prefix_lines.append("<Picture 1> is a reference frame of the target video from [Shot 1].")
-            else:
-                prefix_lines.append(
-                    ", ".join(pic_labels[:-1]) + f" and {pic_labels[-1]} are reference frames "
-                    "of the target video from [Shot 1]."
-                )
+            ordered_tags = [t for t, _o in sorted(hop_ords.items(), key=lambda kv: kv[1])]
+            pin_labels = [f"<Picture {hop_ords[t]}>" for t in ordered_tags if str(t).startswith("swap_pin_")]
+            char_labels = [f"<Picture {hop_ords[t]}>" for t in ordered_tags if not str(t).startswith("swap_pin_")]
+            if pin_labels:
+                if len(pin_labels) == 1:
+                    prefix_lines.append(f"{pin_labels[0]} is a reference frame of the target video.")
+                else:
+                    prefix_lines.append(
+                        ", ".join(pin_labels[:-1]) + f" and {pin_labels[-1]} are reference frames "
+                        "of the target video."
+                    )
+            if char_labels:
+                if len(char_labels) == 1:
+                    prefix_lines.append(f"{char_labels[0]} is a character reference image.")
+                else:
+                    prefix_lines.append(
+                        ", ".join(char_labels[:-1]) + f" and {char_labels[-1]} are character reference images."
+                    )
         has_ward_override = bool(re.search(r"\bwears\b", defs_body, re.I))
         for idx, r in enumerate(id_pics):
             p_ord = (hop_ords or {}).get(r["tag"], idx + 1)
@@ -4532,7 +4726,7 @@ def _align_swap_prompt_for_guide(block, hop_pictures, hop_ords, swap_subj_map=No
         else "[video editing + character replacement]"
     )
     text = re.sub(
-        r"\[video generation \+ reference\]",
+        r"\[video generation \+ reference(?:\s*\+\s*audio reuse)?\]",
         remake_task,
         text,
         flags=re.I,
@@ -4553,23 +4747,25 @@ def _align_swap_prompt_for_guide(block, hop_pictures, hop_ords, swap_subj_map=No
         for idx, r in enumerate(hop_pictures or []):
             p_ord = (hop_ords or {}).get(r["tag"], idx + 1)
             is_id = (r.get("subject") is not None) or (r.get("tag") in subj_map)
+            is_pin = str(r.get("tag") or "").startswith("swap_pin_")
+            ref_kind = "a frame of the target video" if is_pin else "a character reference image"
             s_ord = subj_map.get(r["tag"], idx + 1)
             if is_head and is_id:
                 ret_lines.append(
-                    f"<Picture {p_ord}> (appears in [Shot 1]): reference - a frame of the target "
-                    f"video. The face, head, hair and skin tone of <Subject {s_ord}> are taken "
+                    f"<Picture {p_ord}> (appears in [Shot 1]): reference - {ref_kind}. "
+                    f"The face, head, hair and skin tone of <Subject {s_ord}> are taken "
                     f"from <Picture {p_ord}>."
                 )
             elif is_face_only and is_id:
                 ret_lines.append(
-                    f"<Picture {p_ord}> (appears in [Shot 1]): reference - a frame of the target "
-                    f"video. The facial features of <Subject {s_ord}> are taken "
+                    f"<Picture {p_ord}> (appears in [Shot 1]): reference - {ref_kind}. "
+                    f"The facial features of <Subject {s_ord}> are taken "
                     f"from <Picture {p_ord}>."
                 )
             else:
                 ret_lines.append(
-                    f"<Picture {p_ord}> (appears in [Shot 1]): reference - a frame of the target "
-                    f"video. The appearance and details shown in <Picture {p_ord}> are taken from "
+                    f"<Picture {p_ord}> (appears in [Shot 1]): reference - {ref_kind}. "
+                    f"The appearance and details shown in <Picture {p_ord}> are taken from "
                     f"<Picture {p_ord}>."
                 )
         if id_pics:
@@ -4746,6 +4942,10 @@ def _wt_sample(lat, plan, conds, *, model, sampler, sigmas, seed, label, song=No
 # estimate at that step -- the motion_context hold, inside one trajectory, so no frame is
 # finished twice -- then the last WT_FINISH_STEPS run blended over all windows.
 WT_SEQUENTIAL = True
+# A retake of 2+ hops drawn the same way as the take (window by window, head continuing
+# the kept hop before by Motion-Context, tail held to the kept hop after). False = the
+# old all-windows-at-once retake. Phase 1 CP-07: unproven until its 8-step A/B.
+WT_RETAKE_SEQUENTIAL = False
 WT_FINISH_STEPS = 2
 # Finished hand-off: each window also runs its last steps alone, and the next window's
 # overlap is held to those FINISHED frames instead of the step-K estimate (sharper hand-
@@ -4854,6 +5054,7 @@ def _wt_late_anchor_wrapper(model, min_prog=WT_ANCHOR_LATE_PROG):
     _WT_LATE_ANCHOR_SEQ += 1
     key = f"htc_wt_late_anchor_{_WT_LATE_ANCHOR_SEQ}"
     start_var = ContextVar(key, default=1000.0)
+    shift_var = ContextVar(key + "_shift", default=1.0)
     gate = float(min_prog)
 
     def _schedule(executor, noise, latent_image, sampler, sigmas, *args, **kwargs):
@@ -4863,19 +5064,22 @@ def _wt_late_anchor_wrapper(model, min_prog=WT_ANCHOR_LATE_PROG):
         except Exception:
             start = 1000.0
         tok = start_var.set(start)
+        tok_s = shift_var.set(_refmod._sampling_shift(executor))
         try:
             return executor(noise, latent_image, sampler, sigmas, *args, **kwargs)
         finally:
             start_var.reset(tok)
+            shift_var.reset(tok_s)
 
     def _wrapper(executor, x, timestep, context, transformer_options={}, **kwargs):
         payload = kwargs.get("minimax_payload")
         refs = (payload or {}).get("refs") or ()
         if not payload or not any(isinstance(r, dict) and r.get("htc_late_anchor") for r in refs):
             return executor(x, timestep, context, transformer_options=transformer_options, **kwargs)
-        start = start_var.get()
-        sigma = min(1.0, max(0.0, float(timestep.flatten()[0]) / max(start, 1e-8)))
-        prog = 1.0 - sigma
+        # By step, not raw sigma: on the 8-step shift-12 grid raw-sigma progress
+        # never passed 0.368, so a 0.65 gate held the anchor out of EVERY step.
+        prog = _refmod._denoise_progress(transformer_options, timestep, start_var.get(),
+                                         shift_var.get())
         if prog >= gate:
             return executor(x, timestep, context, transformer_options=transformer_options, **kwargs)
         kept_refs = [r for r in refs if not (isinstance(r, dict) and r.get("htc_late_anchor"))]
@@ -4892,7 +5096,21 @@ def _wt_late_anchor_wrapper(model, min_prog=WT_ANCHOR_LATE_PROG):
     out = model.clone()
     out.add_wrapper_with_key(_pe.WrappersMP.OUTER_SAMPLE, key, _schedule)
     out.add_wrapper_with_key(_pe.WrappersMP.DIFFUSION_MODEL, key, _wrapper)
+    _outermost(out, _pe.WrappersMP.DIFFUSION_MODEL, key)
     return out
+
+
+def _outermost(model, wrapper_type, key):
+    """Move `key`'s wrappers to the front of `wrapper_type` (index 0 runs first, outside
+    every other). A wrapper that edits `minimax_payload` must sit outside any wrapper that
+    reads it: H3 TokenMask LoRA builds its packed layout from the payload it is handed, and
+    with the late anchor stripped inside it the rows came up 576 short (keystone, 12-02)."""
+    try:
+        d = model.wrappers.get(wrapper_type)
+        if isinstance(d, dict) and key in d:
+            model.wrappers[wrapper_type] = {key: d[key], **{k: v for k, v in d.items() if k != key}}
+    except Exception:  # noqa: BLE001 -- order only; never stop a run
+        pass
 
 
 class _WtNoise:
@@ -4955,7 +5173,7 @@ def _wt_tone_lock(dv, ov, ref, *, start, sigma):
 
 
 def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, song=None,
-                   seeds=None):
+                   seeds=None, holds=None, anchor0=None, anchor_from=1):
     """Sample a take: steps 1..K window by window in order, each overlap held to the
     previous window's clean estimate, then the last steps blended over all windows.
 
@@ -4966,7 +5184,15 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
 
     `seeds`: per window, a shot's own seed or None. Window k's own frames (past the overlap
     it is held on) take their noise from it, so a hop seed set on a shot reaches a fresh
-    take as it reaches a retake of that hop."""
+    take as it reaches a retake of that hop.
+
+    `holds` (a retake, WT_RETAKE_SEQUENTIAL): `{"v", "a"}` the stored latents of the re-drawn
+    range, `{"hold_v", "hold_a"}` the ranges kept from the neighbours (`wtake.sub_plan`), and
+    optionally `"head_ctx"` `{"v", "a", "ov_f"}` = the kept hop before it, which window 1
+    continues from by Motion-Context as every later window does. Held ranges are masked in
+    every window they touch and put back exactly after the blended finish. `anchor0` is the
+    take's own anchor, shown to windows `k >= anchor_from` (a retake must not re-anchor on
+    its first window's frame). Without `holds` nothing changes."""
     import comfy.nested_tensor as nt  # noqa: PLC0415
     import comfy.sample as cs  # noqa: PLC0415
     wins = plan["windows"]
@@ -4999,7 +5225,7 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
     st_a = torch.zeros_like(full_a, dtype=torch.float32)
     x0_v = torch.zeros_like(st_v)
     x0_a = torch.zeros_like(st_a)
-    anchor = None
+    anchor = anchor0
     tone_ref = None
     print(f"[{TAG}] sand_tie {label}: {plan['frames']} frames, {len(wins)} windows in order "
           f"for {k_sw} steps (each held on the one before"
@@ -5018,7 +5244,17 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
             sv[:, :, :ovl] = x0_v[:, :, l0:l0 + ovl].to(sv.dtype)
             if song is None:
                 sa[..., :ova] = x0_a[..., a0:a0 + ova].to(sa.dtype)
-        if k > 0 or song is not None:
+        _hv, _ha = [], []
+        if holds:
+            _hv = [(max(x, l0) - l0, min(y, l1) - l0) for x, y in holds.get("hold_v", ())
+                   if min(y, l1) > max(x, l0)]
+            _ha = ([(max(x, a0) - a0, min(y, a1) - a0) for x, y in holds.get("hold_a", ())
+                    if min(y, a1) > max(x, a0)] if song is None else [])
+            for x, y in _hv:
+                sv[:, :, x:y] = holds["v"][:, :, l0 + x:l0 + y].to(device=sv.device, dtype=sv.dtype)
+            for x, y in _ha:
+                sa[..., x:y] = holds["a"][..., a0 + x:a0 + y].to(device=sa.device, dtype=sa.dtype)
+        if k > 0 or song is not None or _hv or _ha:
             vm = torch.ones((1, 1) + tuple(sv.shape[2:]), dtype=torch.float32)
             am = torch.ones((1, 1) + tuple(sa.shape[2:]), dtype=torch.float32)
             pin_off = (max(0, ovl - 2) if (str(WT_PIN_MODE) == "tail5" and ovl > 2) else 0)
@@ -5026,12 +5262,30 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
             am[..., :ova] = 0.0
             if song is not None:
                 am[...] = 0.0
+            for x, y in _hv:
+                vm[:, :, x:y] = 0.0
+            for x, y in _ha:
+                am[..., x:y] = 0.0
             sub["noise_mask"] = nt.NestedTensor((vm, am))
         sub["samples"] = nt.NestedTensor((sv, sa))
         noise = _WtNoise(seed, nt.NestedTensor((nv[:, :, l0:l1].clone(), na[..., a0:a1].clone())))
         cond_k = [list(conds[k])[0]]
-        if k > 0:
+        if k >= anchor_from:
             cond_k = _wt_with_anchor(cond_k, anchor)
+        _hc = (holds or {}).get("head_ctx") if k == 0 else None
+        if _hc is not None and WT_MOTION_CONTEXT:
+            # A retake's first window continues the kept hop before it, the way every
+            # later window continues the one before it.
+            ctx = {"samples": nt.NestedTensor((
+                _hc["v"].to(full_v.dtype).clone(), _hc["a"].to(full_a.dtype).clone()))}
+            try:
+                cond_k = _HTCMotionContext().apply(
+                    conditioning=cond_k, vae=None, latent=sub, context_length=str(_hc["ov_f"]),
+                    audio_context_length=_hc["ov_f"], context_latent=ctx)[0]
+            except (ValueError, RuntimeError) as _e:
+                print(f"[{TAG}] sand_tie {label}: head Motion-Context skipped ({_e}); "
+                      "held by mask only", flush=True)
+            del ctx
         if k > 0 and WT_MOTION_CONTEXT:
             # The hold alone is not followed: under the mask the held frames are re-noised
             # every step, so early on the model barely sees them and composes its own take.
@@ -5086,7 +5340,7 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
         if k == 0:
             st_v[:, :, l0:l1], st_a[..., a0:a1] = ov, oa
             x0_v[:, :, l0:l1], x0_a[..., a0:a1] = dv, da
-            if WT_TAKE_ANCHOR:
+            if WT_TAKE_ANCHOR and anchor0 is None:
                 anchor = dv[:, :, 0:1].to(full_v.dtype).clone()
                 print(f"[{TAG}] sand_tie {label}: take anchor = window 1's "
                       + ("finished" if WT_FINISHED_HANDOFF else "step-" + str(k_sw))
@@ -5105,7 +5359,8 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
         del res, ov, oa, dv, da, sub, guider
     flat = [list(c)[0] for c in conds]
     if anchor is not None:
-        flat = flat[:1] + [_wt_with_anchor([c], anchor)[0] for c in flat[1:]]
+        flat = [(_wt_with_anchor([c], anchor)[0] if k >= anchor_from else c)
+                for k, c in enumerate(flat)]
     guider = _result(_core_call(
         BasicGuider, "the sand_tie finish guider",
         model=_htw.install(model, plan), conditioning=flat))[0]
@@ -5139,6 +5394,15 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
         out["samples"] = _latents.rebuild(out["samples"], [fv, fa])
         print(f"[{TAG}] sand_tie {label}: {len(wins) - 1} overlap(s) kept as the next window "
               "continued from them", flush=True)
+    if holds and (holds.get("hold_v") or holds.get("hold_a")):
+        # The blended finish runs unmasked: the kept neighbours' overlaps go back as stored.
+        fv, fa = [t.clone() for t in list(out["samples"].unbind())[:2]]
+        for x, y in holds.get("hold_v", ()):
+            fv[:, :, x:y] = holds["v"][:, :, x:y].to(device=fv.device, dtype=fv.dtype)
+        if song is None:
+            for x, y in holds.get("hold_a", ()):
+                fa[..., x:y] = holds["a"][..., x:y].to(device=fa.device, dtype=fa.dtype)
+        out["samples"] = _latents.rebuild(out["samples"], [fv, fa])
     if song is not None:
         out = _wt_song_lat(out, song)
     return out
@@ -5164,6 +5428,35 @@ def _wt_retake(lat, pl, a, b, hops, *, overlap_n, model, sampler, sigmas, song=N
         amask[..., x:y] = 0.0
     sub = {"samples": nt.NestedTensor((sv, sa)), "noise_mask": nt.NestedTensor((vmask, amask))}
     _anc = v[:, :, 0:1].clone() if WT_TAKE_ANCHOR else None
+    if WT_RETAKE_SEQUENTIAL and len(sp["plan"]["windows"]) > 1:
+        # The way the take itself was drawn: window by window, the first continuing the
+        # kept hop before it, the last held to the kept hop after it.
+        holds = {"v": sv, "a": sa, "hold_v": sp["hold_v"], "hold_a": sp["hold_a"]}
+        if a > 0:
+            pw, w0 = pl["windows"][a - 1], pl["windows"][a]
+            holds["head_ctx"] = {"v": v[:, :, pw["l0"]:pw["l1"]].clone(),
+                                 "a": au[..., pw["a0"]:pw["a1"]].clone(),
+                                 "ov_f": int(pw["f1"] - w0["f0"])}
+        print(f"[{TAG}] sand_tie retake of hop(s) {hops[a]['hop']}-{hops[b]['hop']}: "
+              f"sequential (WT_RETAKE_SEQUENTIAL), holds head={a > 0} tail={b < len(pl['windows']) - 1}",
+              flush=True)
+        out = _wt_sample_seq(
+            sub, sp["plan"], [h["cond"] for h in hops[a:b + 1]], model=model,
+            sampler=sampler, sigmas=sigmas, seed=hops[a]["seed"],
+            label=f"retake of hop(s) {hops[a]['hop']}-{hops[b]['hop']}",
+            song=(song[..., sp["a0"]:sp["a1"]] if song is not None else None),
+            seeds=[h.get("seed_x") for h in hops[a:b + 1]], holds=holds,
+            anchor0=_anc.to(v.dtype) if _anc is not None else None,
+            anchor_from=0 if a > 0 else 1)
+        op = list(_latents.from_dict(out))
+        v = v.clone()
+        au = au.clone()
+        v[:, :, sp["l0"]:sp["l1"]] = op[0].to(device=v.device, dtype=v.dtype)
+        au[..., sp["a0"]:sp["a1"]] = op[1].to(device=au.device, dtype=au.dtype)
+        res = dict(lat)
+        res.pop("noise_mask", None)
+        res["samples"] = _latents.rebuild(lat["samples"], [v, au] + parts[2:])
+        return res
     _rc = [(h["cond"] if (j == 0 or _anc is None) else _wt_with_anchor(h["cond"], _anc))
            for j, h in enumerate(hops[:b + 1])][a:]
     out = _wt_sample(sub, sp["plan"], _rc, model=model,
@@ -5293,7 +5586,10 @@ def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, s
                    # song-locked take 2+ hears the song from where it starts on the film
                    + (f"+o{int(overlap_n)}" if int(overlap_n) != 22 else "")
                    + (f"+p{int(pos)}" if (locked is not None and pos) else ""))
-        key = _wt.take_key(salt, digs, variant)
+        # The retake path draws differently with it on; not in `env`, so a take stored
+        # either way can still be retaken.
+        key = _wt.take_key(salt, digs, variant + ("+rseq" if WT_RETAKE_SEQUENTIAL else "")
+                           + ("+vrow" if _refmod.REFMOD_VROW_CURVE else ""))
         # A retake keeps the stored take's other hops, so it is allowed only when everything
         # but the hop digests is the same: size, model, sampler, song (chain salt), tone lock,
         # patches, overlap, where it starts on the song, and every hop's length in order.
@@ -5601,6 +5897,400 @@ def _pin_inpaint_head(latent, pin_latent, overlap_n):
 # within 6 frames of the seam). Plain Motion-Context had no such lock. The
 # exact causal prefix copy is kept; hand_tie's previs keeps its lock.
 OVERLAP_STATS_LOCK = False
+
+# A `motion_context` continuation with spoken lines and no song pins the previous
+# hop's picture but not its sound. With the sound carried, the last voice of hop N
+# opened hop N+1 and the first lines took its timbre (Sulphur EP03 v6, 12-01).
+# Not yet A/B'd on a render: False restores the carried sound.
+DIALOGUE_CONT_NO_AUDIO_CARRY = True
+
+# Multi-speaker voice references (CP-08, voice_sep.py). All off until their 8-step A/B:
+# REF_AUDIO_ROPE_GAP > 0 puts that many RoPE time units between <Audio N> blocks (core packs
+# them back to back, one continuous "recording"); VOICE_FRAME_ALIGN frames each timbre clip
+# at 32 kHz in whole 800-sample latent frames; VOICE_TRIM_S > 0 keeps that many seconds of
+# speech with long pauses closed; AUTO_TIMBRE_WORDS names a clip's pitch (deep/low/...) in
+# the voice map when the hop's text names none.
+REF_AUDIO_ROPE_GAP = 0.0
+VOICE_FRAME_ALIGN = False
+VOICE_TRIM_S = 0.0
+AUTO_TIMBRE_WORDS = False
+
+# Qwen3-VL vision tower output reused across hops for the same picture bytes (CP-09,
+# vit_cache.py). Exact; off until its 8-step speed/parity benchmark.
+VIT_CACHE = False
+
+# motion_context Tier B continuity (CP-11, mc_tier_b.py). All off until their 8-step
+# 4+ hop A/B (texture_probe + tone.drift_report):
+# MC_KEYSTONE_PROG > 0: each scene's first-hop opening latent is shown to its later
+#   motion_context hops as a reference, held out until that denoising progress (late lock).
+# MC_FREQ_FORCING: early steps see the Motion-Context keyframes with their high band at
+#   MC_FF_W_HI, until progress MC_FF_UNTIL.
+# MC_TRFLOW_SIGMA > 0: the next hop continues from this hop's x0 at that sigma, not from
+#   the finished latent (the hop's own pixels still finish to sigma 0).
+MC_KEYSTONE_PROG = 0.0
+MC_FREQ_FORCING = False
+MC_FF_W_HI = 0.35
+MC_FF_UNTIL = 0.5
+MC_TRFLOW_SIGMA = 0.0
+# "anchor+carry" is not among tone_compensate's options, so no graph could reach the latent
+# carry pull. True runs it under tone_compensate=anchor (CP-07 A/B 5, lever only).
+TONE_ANCHOR_CARRY = False
+
+# hand_tie v2 (CP-12, ht_v2.py). False = the hand_tie engine exactly as it was. True:
+# the -22 end guide is released at HT_V2_TAIL_PROG (no deadline lunge / tail flare), and
+# one tone authority (tone.seam_ramp at each cut) replaces seam_feather x2, tail_feather
+# and deflicker. Unproven until its 8-step 4+ hop A/B.
+HT_V2 = False
+HT_V2_TAIL_PROG = 0.45
+
+# SWAP audio (CP-14). An `audio:` line in swap_script's header picks the mode:
+#   keep_clip_audio   - the clip's sound held through sampling and the ORIGINAL waveform
+#                       spliced onto the output (no audio VAE round trip)
+#   generate_audio    - the sound is generated (dubbing, (SOUND), <d> lines, voice_1)
+#   master_audio_lock - master_audio_file held and spliced, as keep does with the clip
+# No line: keep_clip_audio for a clip with sound. A silent clip keeps its held silence
+# unless SWAP_AUDIO_AUTO_GENERATE (off until its 6-step A/B) makes it generate_audio.
+SWAP_AUDIO_MODES = ("keep_clip_audio", "generate_audio", "master_audio_lock")
+SWAP_AUDIO_AUTO_GENERATE = False
+
+
+def _swap_audio_mode(swap_text, has_clip_audio, has_master):
+    """The SWAP audio mode: the header's `audio:` line if it names one that can run,
+    else the default for this clip."""
+    want = None
+    for line in str(swap_text or "").splitlines()[:6]:
+        st = line.strip()
+        if st.lower().startswith("subject_definitions:"):
+            break
+        m = re.match(r"^audio\s*:\s*([a-z_]+)\s*$", st, flags=re.I)
+        if m and m.group(1).lower() in SWAP_AUDIO_MODES:
+            want = m.group(1).lower()
+            break
+    if want == "master_audio_lock" and not has_master:
+        print(f"[{TAG}] swap: audio: master_audio_lock but no master_audio_file; "
+              "default instead", flush=True)
+        want = None
+    if want == "keep_clip_audio" and not has_clip_audio:
+        print(f"[{TAG}] swap: audio: keep_clip_audio but the clip has no sound; "
+              "generating instead", flush=True)
+        want = "generate_audio"
+    if want is None:
+        want = ("keep_clip_audio" if has_clip_audio
+                else "generate_audio" if SWAP_AUDIO_AUTO_GENERATE else "keep_clip_audio")
+    return want
+
+
+# SWAP background (CP-15). A `bg:` line in swap_script's header:
+#   bg: keep           - the clip as it is (also: no line)
+#   bg: free           - the people cut out of every source frame (rembg, or SAM from
+#                        models/sams/ when SWAP_BG_BACKEND = "auto_sam"); the backdrop
+#                        becomes a pull-push fill of their own edge colours, so the
+#                        scene is drawn from the prompt
+#   bg: picture @tag   - the people composited onto that plate (cover-cropped)
+# Masks are made at SWAP_BG_MASK_SIDE and smoothed over 3 frames against flicker.
+# The SWAP tab writes the line from its Background picker (clip / free / picture);
+# SWAP_BG_MASK (off until its 6-step SWAP A/B) is what makes the node act on it --
+# off, the line is stripped from the prompt and the clip renders as before.
+SWAP_BG_MASK = False
+SWAP_BG_BACKEND = "auto_rembg"
+SWAP_BG_MASK_SIDE = 512
+
+
+def _swap_bg_mode(swap_text):
+    """`(mode, tag)` from the header's `bg:` line: ("keep", None) without one."""
+    for line in str(swap_text or "").splitlines()[:8]:
+        st = line.strip()
+        if st.lower().startswith("subject_definitions:"):
+            break
+        m = re.match(r"^bg\s*:\s*(keep|free|picture)(?:\s+@?([A-Za-z0-9_]+))?\s*$", st, flags=re.I)
+        if m:
+            mode = m.group(1).lower()
+            if mode == "picture" and not m.group(2):
+                print(f"[{TAG}] swap: bg: picture names no @plate; background kept", flush=True)
+                return "keep", None
+            return mode, (m.group(2) if mode == "picture" else None)
+    return "keep", None
+
+
+def _swap_bg_masks(frames, backend=None, side=None):
+    """`[T,H,W]` people masks for source frames `[T,H,W,3]`: cut out at `side`
+    (long edge), scaled back, and averaged over each frame's neighbours."""
+    import torch.nn.functional as _F  # noqa: PLC0415
+    side = int(side or SWAP_BG_MASK_SIDE)
+    t, h, w = int(frames.shape[0]), int(frames.shape[1]), int(frames.shape[2])
+    s = min(1.0, side / float(max(h, w)))
+    small = frames[..., :3]
+    if s < 1.0:
+        small = _F.interpolate(small.movedim(-1, 1).float(), size=(max(16, round(h * s)), max(16, round(w * s))),
+                               mode="area").movedim(1, -1)
+    m = _refmod.cutout_masks(small, backend=backend or SWAP_BG_BACKEND).float()
+    if tuple(m.shape[1:]) != (h, w):
+        m = _F.interpolate(m.unsqueeze(1), size=(h, w), mode="bilinear",
+                           align_corners=False).squeeze(1)
+    if t >= 3:
+        m = _F.avg_pool1d(m.permute(1, 2, 0).reshape(-1, 1, t), 3, 1, 1,
+                          count_include_pad=False).reshape(h, w, t).permute(2, 0, 1)
+    return m.clamp(0.0, 1.0)
+
+
+def _swap_bg_apply(frames, masks, mode, plate=None):
+    """Source frames with the backdrop replaced (`free`: pull-push fill of the
+    people's own edge colours; `picture`: `plate` [1,H,W,3] cover-cropped)."""
+    if mode == "free":
+        return _refmod.isolate_subject(frames[..., :3], masks, 0.0, mode="pull_push")
+    if mode == "picture" and plate is not None:
+        h, w = int(frames.shape[1]), int(frames.shape[2])
+        bg = _remake_cover(plate[:1, ..., :3].float(), w, h).to(frames.device)
+        m = masks.unsqueeze(-1).to(frames.device)
+        return (m * frames[..., :3].float() + (1.0 - m) * bg).to(frames.dtype)
+    return frames
+
+
+# Chunked SWAP (CP-15). A SWAP clip longer than one window renders as overlapping
+# windows of SWAP_CHUNK_FRAMES (or the hop length, if shorter) on the clip's own
+# 24 fps clock, SWAP_CHUNK_OVERLAP frames shared, then stitched: overlap tone-matched
+# (SWAP_CHUNK_TONE) and cross-faded, picture and sound. A STAR: every window comes
+# from the source clip, the plates and its own painted pins, never from another
+# window's render. SWAP_CHUNK_TAIL5 (research, off) pins the previous window's
+# rendered overlap head into the next one instead (a chain: texture-ratchet risk).
+# Off until its 6-step SWAP A/B on a >12 s clip.
+SWAP_CHUNKED = False
+SWAP_AUTO_SPLIT = True
+SWAP_SPLIT_MAX_FRAMES = 192
+SWAP_CHUNK_FRAMES = 294
+SWAP_CHUNK_OVERLAP = 22
+SWAP_CHUNK_TONE = True
+SWAP_CHUNK_TAIL5 = False
+SWAP_VIDEO_SCALE = 1.0
+_SWAP_TAIL = contextvars.ContextVar("htc_swap_tail", default=None)
+
+
+def _swap_split_mode(swap_text):
+    """`auto` | `off` | `cuts` | `fixed` from header `split:` line."""
+    for line in str(swap_text or "").splitlines()[:8]:
+        st = line.strip()
+        if st.lower().startswith("subject_definitions:"):
+            break
+        m = re.match(r"^split\s*:\s*(auto|off|cuts|fixed)\s*$", st, flags=re.I)
+        if m:
+            return m.group(1).lower()
+    return "auto"
+
+
+def _swap_video_scale(swap_text):
+    """Optional `<Video 1>` spatial scale from header `vscale:` line or `SWAP_VIDEO_SCALE`."""
+    for line in str(swap_text or "").splitlines()[:8]:
+        st = line.strip()
+        if st.lower().startswith("subject_definitions:"):
+            break
+        m = re.match(r"^vscale\s*:\s*([0-9]+(?:\.[0-9]+)?)\s*$", st, flags=re.I)
+        if m:
+            return max(0.25, min(1.0, float(m.group(1))))
+    return float(SWAP_VIDEO_SCALE or 1.0)
+
+
+def _swap_chunk_plan(kwargs):
+    """`("cut_aware", wins, max_win, cuts)` or `(wins, win)` when split, else None."""
+    from . import swap_chunk as _sc  # noqa: PLC0415
+    swap_script = str(kwargs.get("swap_script") or "").strip()
+    if not swap_script:
+        return None
+    split_mode = _swap_split_mode(swap_script)
+    if split_mode == "off":
+        return None
+    vf = str(kwargs.get("reference_video_file") or "").strip()
+    if not vf:
+        return None
+    t0 = float(kwargs.get("reference_video_start_s") or 0.0)
+    t1 = float(kwargs.get("reference_video_end_s") or 0.0)
+    n_src = _media.probe_frames(vf, start=t0, end=t1)
+    if not n_src:
+        return None
+
+    if split_mode == "auto" and SWAP_AUTO_SPLIT and not SWAP_CHUNKED:
+        win = int(SWAP_SPLIT_MAX_FRAMES)
+        wins = _sc.windows(int(n_src), win, int(SWAP_CHUNK_OVERLAP)) if int(n_src) > win else []
+        if len(wins) >= 2:
+            return (wins, win)
+        return None
+
+    if split_mode == "cuts" and not SWAP_CHUNKED:
+        cuts = []
+        try:
+            from . import swap_pick as _sp  # noqa: PLC0415
+            cuts = _sp.detect_cuts(vf, start_s=t0, end_s=t1, n_frames=n_src)
+        except Exception:  # noqa: BLE001
+            cuts = []
+        max_win = int(SWAP_SPLIT_MAX_FRAMES)
+        wins = _sc.cut_aware_windows(int(n_src), cuts, max_win=max_win, ov=int(SWAP_CHUNK_OVERLAP))
+        if len(wins) >= 2:
+            return ("cut_aware", wins, max_win, cuts)
+        return None
+
+    if not SWAP_CHUNKED and split_mode != "fixed":
+        return None
+    hop = _duration_frames(kwargs.get("duration", "10 s"))
+    cap = int(SWAP_CHUNK_FRAMES)
+    table = sorted(v for v in DURATION_FRAMES.values() if v <= cap) or [hop]
+    win = min(hop, table[-1])
+    wins = _sc.windows(int(n_src), win, int(SWAP_CHUNK_OVERLAP)) if int(n_src) > win else []
+    if len(wins) < 2:
+        return None            # one window: the plain SWAP path (hop cut to the clip)
+    return wins, win
+
+
+def _run_swap_chunked(run_fn, kwargs, plan):
+    """Render each window through `run_fn` (the node's own run) and stitch."""
+    from . import swap_chunk as _sc  # noqa: PLC0415
+    t0 = float(kwargs.get("reference_video_start_s") or 0.0)
+    t1 = float(kwargs.get("reference_video_end_s") or 0.0)
+    pins = _parse_swap_pins(kwargs.get("swap_script"), kwargs.get("swap_refs", ""))
+    dry = str(kwargs.get("dry_run", "off")) == "on"
+
+    is_cut_aware = isinstance(plan, tuple) and len(plan) == 4 and plan[0] == "cut_aware"
+    if is_cut_aware:
+        _, wins, max_win, cuts = plan
+        n_src = max(w["src_b"] for w in wins)
+        print(f"[{TAG}] swap split: {n_src} frames -> {len(wins)} windows "
+              f"(cuts={len(cuts)}, max_win={max_win}, "
+              f"boundaries={[w['boundary'] for w in wins]})", flush=True)
+    else:
+        wins_raw, win = plan
+        wins = [{"f0": f0, "n": n, "boundary": "start" if k == 0 else "overlap",
+                 "ov_in": 0 if k == 0 else None, "src_a": f0, "src_b": f0 + n}
+                for k, (f0, n) in enumerate(wins_raw)]
+        print(f"[{TAG}] swap chunked: {len(wins)} windows of <= {win} f, overlaps "
+              f"{_sc.overlaps(wins_raw)[1:]} f: "
+              + ", ".join(f"{w['f0']}-{w['f0'] + w['n'] - 1}" for w in wins)
+              + (" (tail5 linked)" if SWAP_CHUNK_TAIL5 else " (star: no window reads another)"),
+              flush=True)
+
+    dur_items = sorted((v, k) for k, v in DURATION_FRAMES.items())
+    legacy_dur = None if is_cut_aware else next(k for k, v in DURATION_FRAMES.items() if v == plan[1])
+    acc_imgs = acc_wav = sr = sheet = first = None
+    scale, prev_f0, prev_cov = 1.0, 0, 0
+    infos = []
+    for k, winfo in enumerate(wins):
+        f0, n = int(winfo["f0"]), int(winfo["n"])
+        dur_key = legacy_dur if legacy_dur is not None else next((dk for dv, dk in dur_items if dv >= n), dur_items[-1][1])
+        wp, _nearest = _sc.nearest_pins(pins, f0, n) if is_cut_aware else (_sc.window_pins(pins, f0, n), [])
+        script, refs = _sc.with_pins(kwargs.get("swap_script"), kwargs.get("swap_refs", ""), wp)
+        script = _sc.shift_prompt(script, f0 / float(FPS), n / float(FPS))
+        end = t0 + (f0 + n + 2) / float(FPS)
+        kw = dict(kwargs, swap_script=script, swap_refs=refs, duration=dur_key,
+                  reference_video_start_s=t0 + f0 / float(FPS),
+                  reference_video_end_s=(min(t1, end) if t1 > 0 else end))
+        tail = None
+        if SWAP_CHUNK_TAIL5 and k > 0 and winfo["boundary"] == "overlap" and acc_imgs is not None:
+            ov_out = int(round((prev_f0 + prev_cov - f0) * scale))
+            step = max(1, int(round(scale)))
+            if ov_out >= 5 * step:
+                tail = acc_imgs[-ov_out:][:5 * step:step].clone()
+                kw["cache_hops"] = "off"
+        print(f"[{TAG}] swap window {k + 1}/{len(wins)} [{winfo['boundary']}]: source frames "
+              f"{f0}-{f0 + n - 1} ({kw['reference_video_start_s']:.3f}s), pins {wp or 'none'}"
+              + (", tail5 pinned" if tail is not None else ""), flush=True)
+        tok = _SWAP_TAIL.set(tail)
+        try:
+            imgs, audio, info, sh = run_fn(**kw)
+        finally:
+            _SWAP_TAIL.reset(tok)
+        infos.append(f"=== SWAP window {k + 1}/{len(wins)} [{winfo['boundary']}]: "
+                     f"source frames {f0}-{f0 + n - 1} ===\n{info}")
+        if first is None:
+            first = (imgs, audio, sh)
+        if sheet is None:
+            sheet = sh
+        if dry:
+            continue
+
+        if is_cut_aware:
+            keep_src = max(1, int(winfo["src_b"]) - int(winfo["src_a"]))
+            if k == 0:
+                scale = int(imgs.shape[0]) / float(n)
+            keep_out = max(1, int(round(keep_src * scale)))
+            imgs = imgs[:keep_out]
+
+        n_out = int(imgs.shape[0])
+        if k == 0:
+            if not is_cut_aware:
+                scale = n_out / float(n)
+            acc_imgs = imgs
+            if audio is not None:
+                acc_wav, sr = audio["waveform"], int(audio["sample_rate"])
+        elif is_cut_aware and winfo["boundary"] == "cut":
+            acc_imgs = torch.cat([acc_imgs, imgs], dim=0)
+            if acc_wav is not None and audio is not None:
+                w_seg = audio["waveform"][..., :int(round((int(winfo["src_b"]) - int(winfo["src_a"])) / float(FPS) * sr))]
+                acc_wav = torch.cat([acc_wav, w_seg], dim=-1)
+        else:
+            ov_src = (int(winfo["ov_in"]) if (is_cut_aware and winfo["ov_in"] is not None)
+                      else (prev_f0 + prev_cov - f0))
+            ov = int(round(ov_src * scale))
+            if ov <= 0:
+                raise ValueError(f"{TAG}: swap window {k + 1} leaves a gap of {-ov_src} "
+                                 f"source frames after window {k}; not stitched")
+            if SWAP_CHUNK_TONE:
+                imgs, gains = _sc.tone_match(imgs, acc_imgs[-ov:], imgs[:ov])
+                print(f"[{TAG}] swap window {k + 1}: tone matched to window {k} "
+                      f"over {ov} f (gains {gains})", flush=True)
+            acc_imgs = _sc.blend_images(acc_imgs, imgs, ov)
+            if acc_wav is not None and audio is not None:
+                acc_wav = _sc.blend_audio(acc_wav, audio["waveform"],
+                                          int(round(ov_src / float(FPS) * sr)))
+        prev_f0, prev_cov = f0, n_out / scale
+    info = "\n\n".join(infos)
+    if dry or acc_imgs is None:
+        return (first[0], first[1], info, first[2])
+    print(f"[{TAG}] swap chunked: stitched {len(wins)} windows -> "
+          f"{int(acc_imgs.shape[0])} f", flush=True)
+    audio = {"waveform": acc_wav, "sample_rate": sr} if acc_wav is not None else first[1]
+    return (acc_imgs, audio, info, sheet)
+
+
+def _swap_chunked_or_none(run_fn, kwargs):
+    """The node's entry for chunked SWAP: the stitched result, or None when this
+    run is not one (every other run goes straight to `run`, unchanged). Levers
+    are applied first so the dev override file can turn SWAP_CHUNKED on; `run`
+    applies them again per window (a reset to shipped + the same file)."""
+    try:
+        import sys as _sys  # noqa: PLC0415
+        from . import levers as _levers  # noqa: PLC0415
+        _levers.apply({"h3_ref_chain": _sys.modules[__name__], "latents": _latents,
+                       "refmod": _refmod, "cond_store": _cond_store})
+    except Exception as _le:  # noqa: BLE001
+        print(f"[{TAG}] lever skipped ({_le!r})", flush=True)
+    try:
+        plan = _swap_chunk_plan(kwargs)
+    except ValueError as exc:
+        raise ValueError(f"{TAG}: chunked SWAP: {exc}") from exc
+    if plan is None:
+        return None
+    return _run_swap_chunked(run_fn, kwargs, plan)
+
+
+def _fit_wav(audio, n_frames, fps=None):
+    """`audio` as `[1, C, L]` cut / zero-padded to `n_frames` of picture."""
+    w = audio["waveform"]
+    while w.dim() > 3:
+        w = w[0]
+    if w.dim() == 2:
+        w = w[None]
+    sr = int(audio.get("sample_rate", 32000))
+    n = int(round(int(n_frames) / float(fps or FPS) * sr))
+    w = w[..., :n]
+    if int(w.shape[-1]) < n:
+        w = torch.nn.functional.pad(w, (0, n - int(w.shape[-1])))
+    return {"waveform": w.contiguous().cpu().float(), "sample_rate": sr}
+
+
+def _prep_voice(audio, skip_ids=()):
+    """A timbre clip as CP-08's switches frame it (unchanged with them off; a RefMod
+    stand-in, looked up by id, is never touched)."""
+    if audio is None or id(audio) in skip_ids or not (VOICE_FRAME_ALIGN or VOICE_TRIM_S):
+        return audio
+    return _voice_sep.prepare_voice(audio, align=bool(VOICE_FRAME_ALIGN),
+                                    trim_s=float(VOICE_TRIM_S or 0.0))
 
 
 def _calibrate_overlap_latent(sampled, pin_latent, overlap_n, hop_no=0, stats=True):
@@ -6200,7 +6890,18 @@ class _HandTieClipsImpl:
             pass
         stamped = _media.stamp(names)
         extra = _refmod.stamp(refmod_names)
-        return stamped if not extra else f"{stamped}|{extra}"
+        out = stamped if not extra else f"{stamped}|{extra}"
+        # A/B lever file (levers.py): not a graph input, so without this ComfyUI
+        # served arm A's output for arm B of an identical graph. Absent = unchanged.
+        try:
+            from . import levers as _levers
+            _lp = _levers.path()
+            if _lp and os.path.isfile(_lp):
+                with open(_lp, "rb") as _fh:
+                    out += "|levers:" + hashlib.sha256(_fh.read()).hexdigest()[:12]
+        except Exception:  # noqa: BLE001
+            pass
+        return out
 
     def run(self, model, clip, vae, audio_vae, prompt,
             chains, resolution,
@@ -6261,9 +6962,32 @@ class _HandTieClipsImpl:
         # Every argument, as called: the hand_tie previs-first pass re-runs this
         # same call with dry_run=previs before any hop renders.
         _run_args = {k: v for k, v in locals().items() if k != "self"}
+        # Dev-only A/B lever overrides (levers.py): shipped values unless the local
+        # htc_levers.json says otherwise, re-read every run.
+        try:
+            import sys as _sys
+            from . import levers as _levers
+            if _levers.apply({"h3_ref_chain": _sys.modules[__name__], "latents": _latents,
+                              "refmod": _refmod, "cond_store": _cond_store}):
+                print(f"[{TAG}] lever override active: latents.CARRY_* is not in the hop "
+                      "key; A/B with cache_hops off", flush=True)
+        except Exception as _le:  # noqa: BLE001 -- an override never stops a run
+            print(f"[{TAG}] lever override skipped ({_le!r})", flush=True)
+        _vit_st = (_vit_cache.install(clip) if VIT_CACHE
+                   else getattr(_vit_cache._find(clip), "_htc_vit_cache", None))
+        _vit_cache.reset(_vit_st, on=VIT_CACHE)
         _wt_set_tone(tone_lock)   # before any take key is made: the key names the setting
         if str(pin_mech) == "windowed":   # sand_tie's name until 11-02; saved graphs keep it
             pin_mech = "sand_tie"
+        if str(pin_mech) in ("hand_tie", "hand_tie_mc"):
+            # Retired 12-02 (user). The options stay in the schema so saved graphs
+            # still validate; they render as auto (Motion-Context when installed).
+            print(f"[{TAG}] pin_mech={pin_mech} is retired; rendering as auto", flush=True)
+            pin_mech = "auto"
+            if str(dry_run) == "previs":
+                print(f"[{TAG}] dry_run=previs belonged to hand-tie; running as a dry run",
+                      flush=True)
+                dry_run = "on"
         # First thing, before a single model is touched: hand the writer's VRAM
         # back. The plan writer stays resident between plans now, which is the
         # right trade everywhere except here -- a 27B and an H3 render do not
@@ -6299,7 +7023,13 @@ class _HandTieClipsImpl:
         swap = str(swap_script or "").strip()
         if swap:
             from . import planner as _swappl
-            swap = _swappl.scrub_swap_negations(_swappl.scrub_swap_pronouns(swap))
+            # Count the people first: with the default of one, a two-person
+            # swap's "they" became <Subject 1> and Subject 2 lost its lines.
+            _swap_n = len(set(re.findall(r"<Subject\s*(\d+)\s*>", swap))) or 1
+            swap = _swappl.scrub_swap_negations(
+                _swappl.scrub_swap_pronouns(swap, subject_count=_swap_n),
+                aggressive=True,
+            )
             try:
                 _errs, _ = _swappl.swap_contract_errors(swap, shape_only=True)
             except Exception as _ge:
@@ -6657,6 +7387,39 @@ class _HandTieClipsImpl:
             start=float(reference_video_start_s), end=float(reference_video_end_s),
             size=reference_video_size or _media.DEFAULT_VIDEO_SIZE)
             if reference_video_file else None)
+        # A SWAP renders the clip frame for frame. A clip shorter than the hop
+        # used to be ping-ponged (played back reversed) up to the hop length,
+        # silently: the swap then walked backwards. The hop is cut to the
+        # longest valid length the clip covers instead, and says so.
+        if swap and reference_video is not None and lengths:
+            _swap_len = _swap_clip_length(int(reference_video.shape[0]), lengths[0])
+            if _swap_len != lengths[0]:
+                print(f"[{TAG}] swap: clip has {int(reference_video.shape[0])} frames "
+                      f"(at 24 fps) for a {lengths[0]}-frame hop; the hop is cut to "
+                      f"{_swap_len} frames instead of playing the clip back reversed",
+                      flush=True)
+                lengths[0] = _swap_len
+                if _lengths_full:
+                    _lengths_full[0] = _swap_len
+        if swap and reference_video is not None and not dry and SWAP_BG_MASK:
+            _bg_mode, _bg_tag = _swap_bg_mode(swap)
+            if _bg_mode != "keep":
+                _bg_plate = None
+                if _bg_mode == "picture":
+                    _row = next((r for r in (_refs.parse_ref_plan(ref_plan).get("refs") or [])
+                                 if str(r.get("tag") or "").lstrip("@") == _bg_tag), None)
+                    _bg_plate = (_media.load_image(str(_row.get("file")))
+                                 if _row and _row.get("file") else None)
+                    if _bg_plate is None:
+                        raise ValueError(f"{TAG}: swap bg: picture @{_bg_tag} is not a "
+                                         "picture on the ref plan")
+                _n_bg = min(int(reference_video.shape[0]), int(lengths[0]) if lengths else 10 ** 9)
+                _masks = _swap_bg_masks(reference_video[:_n_bg])
+                reference_video = _swap_bg_apply(reference_video[:_n_bg], _masks, _bg_mode, _bg_plate)
+                print(f"[{TAG}] swap: background {_bg_mode}"
+                      + (f" (@{_bg_tag})" if _bg_tag else "")
+                      + f": people cut from {_n_bg} source frame(s) ({SWAP_BG_BACKEND}), "
+                      f"mean coverage {float(_masks.mean()):.2f}", flush=True)
         voice = (_media.load_voice(voice_file, start=float(voice_start_s),
                                    end=float(voice_end_s))[0]
                  if voice_file else None)
@@ -6727,7 +7490,7 @@ class _HandTieClipsImpl:
                 print(f"[{TAG}] note: {_name} file could not be read; continuing "
                       f"without it", flush=True)
 
-        ref_plan_obj = _refs.parse_ref_plan(ref_plan)
+        ref_plan_obj = _refs.parse_ref_plan(ref_plan, check_load=not bool(swap))
         ref_plan_refs = ref_plan_obj["refs"]
         ref_subjects = ref_plan_obj["subjects"]
         # Derived slot -> tensor. The register still needs to know which picture
@@ -6772,9 +7535,11 @@ class _HandTieClipsImpl:
                 _r["latent_digest"] = "|".join(_x["digest"] for _x in _loaded_list)
                 _looks_digests = [_x.get("looks_digest") for _x in _loaded_list if _x.get("looks_digest")]
                 _r["looks_digest"] = "|".join(_looks_digests) if _looks_digests else None
-                _eff_sc = str(_r.get("step_curve") or "full").strip().lower()
+                _eff_sc = _refmod.norm_step_curve(_r.get("step_curve") or "full")
                 if _eff_sc == "full":
-                    _eff_sc = str(_loaded_list[0].get("default_step_curve") or "full").strip().lower()
+                    # a third-party RefMod's (direction, shape, value) curve rides as is
+                    _eff_sc = _refmod.norm_step_curve(
+                        _loaded_list[0].get("default_step_curve") or "full")
                 _r["step_curve"] = _eff_sc
                 if _eff_sc != "full":
                     refmod_any_step_curve = True
@@ -6842,6 +7607,12 @@ class _HandTieClipsImpl:
                 }
                 if _items_data[0]["loaded"]["kind"] == "image":
                     slot_images[_r["slot"]] = _items_data[0]["pixels"]
+                    # The row's qwen_mp is the author's word on what Qwen
+                    # sees; Core's copy under ref_image_size=match is the
+                    # render's area (a 1 MP setting came out ~0.3 MP at 512p).
+                    if float(_r.get("qwen_mp") or 0.0) > 0.0:
+                        _qv.register_view(slot_images[_r["slot"]],
+                                          _items_data[0]["pixels"], tag=_r["tag"])
                 else:
                     slot_videos[_r["slot"]] = _items_data[0]["pixels"]
                 _row_vfile = os.path.basename(str(_r.get("voice") or "").strip()).lower()
@@ -7035,6 +7806,9 @@ class _HandTieClipsImpl:
         # Auto-load the Character Swap or Head Swap LoRA onto a cloned model for
         # this execution only when `swap` is active, before `_model_fingerprint`
         # hashes the patches into `chain_salt`.
+        # The MODEL wire as it arrived: the upscale 2nd pass and the upsample
+        # re-draw run on this, never on the Viggle Remake LoRA a swap adds.
+        _model_pre_swap = model
         if swap and not dry:
             model = _swap_lora(model, swap)
 
@@ -7042,6 +7816,8 @@ class _HandTieClipsImpl:
         # attention nodes are drawn upstream, before this node touches it.
         # Skipped on a dry run: it only feeds the hop cache key, and a dry run
         # writes no cache. Hashing patched weights is not free.
+        if float(REF_AUDIO_ROPE_GAP or 0.0) > 0.0 and not dry:
+            model = _voice_sep.attach_ref_audio_gap(model, float(REF_AUDIO_ROPE_GAP))
         model_fp = None if dry else _model_fingerprint(model)
         if swap and not dry and reference_video is not None and SWAP_VIDEO_FADE:
             model = _refmod.attach_ref_video_fade_wrapper(
@@ -7050,6 +7826,9 @@ class _HandTieClipsImpl:
                   f"{SWAP_VIDEO_FADE[1]:g} on <Video 1> V-rows)", flush=True)
         if not dry and refmod_any_step_curve:
             model = _refmod.attach_step_curve_wrapper(model)
+            if _refmod.REFMOD_VROW_CURVE:
+                model = _refmod.attach_ref_video_fade_wrapper(model, mode="curve")
+                print(f"[{TAG}] RefMod step curves scale V rows (REFMOD_VROW_CURVE)", flush=True)
             print(f"[{TAG}] RefMod per-step denoising curve wrapper active", flush=True)
         vae_fp = None if dry else _vae_fingerprint(vae)
         # Same reasoning as model_fp: a hop refined under a different model is a
@@ -7149,7 +7928,12 @@ class _HandTieClipsImpl:
                        (str(boost_lora_3), float(boost_lora_3_strength))]
         if str(boost_lora_4) != "None" and float(boost_lora_4_strength) != 0.0:
             boost_loras.append((str(boost_lora_4), float(boost_lora_4_strength)))
-        split_on = str(hop_refine) == "split"
+        split_on = str(hop_refine) == "split" and not swap
+        if swap and str(hop_refine) == "split":
+            # The split finish swaps in a second model for the last steps,
+            # without the Viggle LoRA and its keyframe wrapper: off on a swap.
+            print(f"[{TAG}] swap: hop_refine=split is off for a swap (the finish "
+                  f"model has no Viggle Remake LoRA)", flush=True)
         if split_on:
             _k_note = (f"{int(refine_steps)}" if int(refine_steps)
                        else f"{SPLIT_DEFAULT_K} (refine_steps 0)")
@@ -7302,8 +8086,22 @@ class _HandTieClipsImpl:
         refine_sampler_obj = refine_sched = None
         antiburn_name = antiburn_model = None   # set below unless dry
         sigma_cache = {}
-        _raw_model = model
+        _raw_model = _model_pre_swap if swap else model
         _raw_refine_model = refine_model
+
+        def _post_pass_model():
+            """`model` for the upscale 2nd pass / upsample re-draw. Under a swap,
+            the MODEL wire without the Viggle Remake LoRA (same sigma shift):
+            the swap LoRA is trained to copy <Video 1>, not to refine a render."""
+            if not swap or _model_pre_swap is model:
+                return model
+            print(f"[{TAG}] swap: post pass runs on the MODEL wire without the "
+                  f"Viggle Remake LoRA (wire refine_model/upsample_dit to choose "
+                  f"another)", flush=True)
+            return _result(_core_call(
+                MiniMaxH3SigmaShift, "the sigma shift (post pass, no swap LoRA)",
+                model=_model_pre_swap, shift_video=float(shift_video),
+                shift_audio=float(shift_audio)))[0]
         if not dry:
             model = _result(_core_call(
                 MiniMaxH3SigmaShift, "the sigma shift",
@@ -7333,6 +8131,12 @@ class _HandTieClipsImpl:
                     MiniMaxH3SigmaShift, "the sigma shift (split refine_model)",
                     model=refine_model, shift_video=float(shift_video),
                     shift_audio=float(shift_audio)))[0]
+                if refmod_any_step_curve:
+                    # The split finish runs the LAST steps, where `late_detail` and
+                    # friends act; without the wrapper they never reached them.
+                    refine_model = _refmod.attach_step_curve_wrapper(refine_model)
+                    if _refmod.REFMOD_VROW_CURVE:
+                        refine_model = _refmod.attach_ref_video_fade_wrapper(refine_model, mode="curve")
             split_model = refine_model if (split_on and refine_model is not None) else model
             base_sigmas = _result(_core_call(
                 BasicScheduler, "the sigma schedule",
@@ -7459,6 +8263,14 @@ class _HandTieClipsImpl:
         seam_marks = []
         drift_scene_first = []   # one bool per written hop: True where a scene starts (drift meter)
         carry_ref = None         # anchor+carry: channel stats of the current scene's first hop
+        _mc_keystone = None      # MC_KEYSTONE_PROG: the scene's first-hop opening latent
+        # keep_after (CP-13): the first shot marked with it is re-drawn; every later
+        # shot is served from its last render (as if locked) for this run.
+        _keep_after_from = next((k for k, sh in enumerate(shots or [])
+                                 if (sh or {}).get("keep_after")), None)
+        if _keep_after_from is not None:
+            print(f"[{TAG}] keep_after on hop {_keep_after_from + 1}: hops after it are "
+                  "kept from their last renders", flush=True)
         hop_motion_scores = []
         master_wav = None
         sr = None
@@ -7468,6 +8280,28 @@ class _HandTieClipsImpl:
         # Which subjects the relay is actually carrying. Not the register:
         # see the continuity_line call site.
         prev_subjects = set()
+        # One speaker ID per person for the whole film, and who has a line on
+        # each hop (refs.film_speaker_ids): every hop is handed the same IDs,
+        # and a voice rides only the hops where its person speaks.
+        try:
+            _, _film_speakers = _refs.film_speaker_ids(
+                blocks, {r["tag"]: r["subject"] for r in (ref_plan_refs or [])
+                         if r.get("subject") is not None},
+                names={int(k): (v or {}).get("name")
+                       for k, v in (ref_subjects or {}).items() if str(k).isdigit()})
+        except Exception as _e:  # noqa: BLE001 -- a plan it cannot read keeps the old way
+            print(f"[{TAG}] speaker IDs: per hop ({_e})", flush=True)
+            _film_speakers = []
+
+        def _dlg_no_carry_for(i, mech):
+            """A `motion_context` dialogue continuation with no song pins the
+            previous hop's picture only (DIALOGUE_CONT_NO_AUDIO_CARRY). `mech`
+            is the RESOLVED mechanism (`_pin_mech_for`), never the raw widget:
+            the default widget is "auto", which the old raw-string test never
+            matched, so the switch never ran on a default graph."""
+            return bool(DIALOGUE_CONT_NO_AUDIO_CARRY and locked is None
+                        and i > 0 and mech == "motion_context"
+                        and i < len(_film_speakers) and _film_speakers[i])
         pbar = comfy.utils.ProgressBar(n)
 
         hop_store = None
@@ -7486,7 +8320,8 @@ class _HandTieClipsImpl:
         tone_mode = str(tone_compensate)
         # anchor+carry runs as anchor everywhere tone_mode is read; carry_on adds
         # the latent pull on the motion_context hand-off (latents.carry_pull).
-        carry_on = tone_mode == _tone.CARRY_MODE
+        carry_on = (tone_mode == _tone.CARRY_MODE
+                    or (TONE_ANCHOR_CARRY and tone_mode == "anchor"))
         if carry_on:
             tone_mode = "anchor"
         tone_on = tone_mode != "off" and tone_mode in _tone.MODES
@@ -7614,6 +8449,24 @@ class _HandTieClipsImpl:
         if str(pin_mech) == "hand_tie" and not swap and not ht:
             print(f"[{TAG}] single-clip run: pin_mech=hand_tie inactive (no joins)", flush=True)
         windowed = str(pin_mech) == "sand_tie" and not swap and not dry and len(_shots_full) > 1
+        if ht and HT_V2 and not dry:
+            model = _htv2.attach_tail_release(model, float(HT_V2_TAIL_PROG))
+            print(f"[{TAG}] hand_tie v2: end guide released at progress {float(HT_V2_TAIL_PROG):g}, "
+                  "one tone authority (seam_ramp)", flush=True)
+        # CP-11 motion_context Tier B levers: here, where ht / windowed are known.
+        if not dry and not windowed and not ht:
+            if float(MC_KEYSTONE_PROG) > 0.0:
+                model = _wt_late_anchor_wrapper(model, float(MC_KEYSTONE_PROG))
+                print(f"[{TAG}] motion_context keystone: scene opening frame held out until "
+                      f"progress {float(MC_KEYSTONE_PROG):g}", flush=True)
+            if MC_FREQ_FORCING:
+                model = _mcb.attach_freq_forcing(model, MC_FF_W_HI, MC_FF_UNTIL)
+                print(f"[{TAG}] motion_context FreqForcing: keyframe high band x{MC_FF_W_HI:g} "
+                      f"until progress {MC_FF_UNTIL:g}", flush=True)
+            if float(MC_TRFLOW_SIGMA) > 0.0:
+                model = _mcb.attach_trflow(model, float(MC_TRFLOW_SIGMA))
+                print(f"[{TAG}] motion_context T-RFlow: hand-off = x0 at sigma "
+                      f"~{float(MC_TRFLOW_SIGMA):g}", flush=True)
         win_hops = []
         if not dry and not swap and not windowed and n > 1 and locked is None:
             _off3_ov = (int(overlap_n) % 3) != 0
@@ -8328,6 +9181,7 @@ class _HandTieClipsImpl:
             print(f"[{TAG}] hop {i + 1}/{n}..."
                   + (f" (renders {render_length}f, drops the last {_xtra})" if _xtra else ""),
                   flush=True)
+            _vit_cache.report(_vit_st)   # running total, VIT_CACHE only
             # Computed HERE, not beside the sampler where it used to be. A
             # restart is a chain start, and almost everything that makes a hop
             # a start rather than a continuation -- which references ride it,
@@ -8397,6 +9251,23 @@ class _HandTieClipsImpl:
                                 f"pin carries wardrobe and room",
                                 flush=True,
                             )
+                # People in the order they first speak on this hop, then the
+                # silent ones, then places and props: <Picture k>, <Audio k> and
+                # (Sk) all name the k-th speaker, the form of the three-voice hop
+                # that held (Sulphur vtest ghfix). Hops whose first speaker sat at
+                # <Audio 2>/(S2) mixed the voices (EP03 v7 hops 1, 4, 5, 6).
+                _speak_order = _film_speakers[i] if i < len(_film_speakers) else []
+                # Never under SWAP: its <Picture N> order is what the pins and
+                # the contract's <Subject N> bindings were written against.
+                if _speak_order and hop_active and not swap:
+                    _rank = {s: k for k, s in enumerate(_speak_order)}
+                    _reordered = [r for _k, r in sorted(
+                        enumerate(hop_active),
+                        key=lambda kr: (_rank.get(kr[1].get("subject"), len(_rank)), kr[0]))]
+                    if [r["tag"] for r in _reordered] != [r["tag"] for r in hop_active]:
+                        print(f"[{TAG}] hop {i + 1}: refs in speaking order: "
+                              + ", ".join("@" + r["tag"] for r in _reordered), flush=True)
+                    hop_active = _reordered
                 hop_pictures = [r for r in hop_active if r.get("kind") != "video"]
                 hop_mod_videos = [r for r in hop_active if r.get("kind") == "video"]
                 base_images = {}
@@ -8516,7 +9387,9 @@ class _HandTieClipsImpl:
             for _vr_row, _vr_px in hop_mod_video_tensors:
                 _vn = len(hop_video_seed) + 1
                 hop_video_seed[f"ref_video_{_vn}"] = _vr_px
-                hop_tag_vid_ords[_vr_row["tag"]] = _vn
+                # A multi-clip RefMod is named by its FIRST clip, as a multi-still
+                # one is by its first picture; the last clip used to overwrite it.
+                hop_tag_vid_ords.setdefault(_vr_row["tag"], _vn)
             video_ords = (dict(hop_tag_vid_ords) if ref_plan_refs else {})
             hop_images = base_images
             hop_videos = hop_video_seed or None
@@ -8755,6 +9628,7 @@ class _HandTieClipsImpl:
             # at the clip's track instead. Walk core's own iteration order.
             _audio_n = 0
             _voice_ords = {}
+            _voice_clip = {}   # tag -> the clip sent as its <Audio N> (AUTO_TIMBRE_WORDS)
             _vid_key_tag = {f"ref_video_{_v}": _t for _t, _v in video_ords.items()}
             for _k in (hop_videos or {}):
                 _suffix = _k.rsplit(chr(95), 1)[-1]
@@ -8766,7 +9640,7 @@ class _HandTieClipsImpl:
             hop_ref_audios = {}
             if hop_voice:
                 for _a in (ref_audios or {}).values():
-                    hop_ref_audios[f"ref_audio_{len(hop_ref_audios) + 1}"] = _a
+                    hop_ref_audios[f"ref_audio_{len(hop_ref_audios) + 1}"] = _prep_voice(_a)
             _voice_ord = _audio_n + 1 if hop_ref_audios else 0
             _audio_n += len(hop_ref_audios)
             # Row voices obey the same gate as `voice_file`. A row that rides
@@ -8793,9 +9667,27 @@ class _HandTieClipsImpl:
             _hop_voice_rows = (
                 list(hop_pictures) + list(hop_mod_videos) + list(_hop_audio_only)
             )
+            # <Audio k> = (Sk) across ALL voice rows, not per kind: a video
+            # RefMod or an audio-only row that speaks first used to land after
+            # every still, so its <Audio N> and its (Sx) disagreed.
+            _vrank = {s: k for k, s in enumerate(
+                _film_speakers[i] if i < len(_film_speakers) else [])}
+            if _vrank:
+                _hop_voice_rows = [r for _k, r in sorted(
+                    enumerate(_hop_voice_rows),
+                    key=lambda kr: (_vrank.get(kr[1].get("subject"), len(_vrank)), kr[0]))]
             for _pr in _hop_voice_rows:
                 _rv = slot_voices.get(_pr["slot"])
                 if _rv is None:
+                    continue
+                # A voice on a hop where its person says nothing turns into
+                # speech, and shifts every <Audio N> after it. When the hop has
+                # lines, only the people who say them get their voice.
+                _here = _film_speakers[i] if i < len(_film_speakers) else set()
+                if (_here and _pr.get("subject") is not None
+                        and _pr["subject"] not in _here):
+                    print(f"[{TAG}] hop {i + 1}: @{_pr['tag']} voice off: no line of "
+                          f"theirs on this hop", flush=True)
                     continue
                 if not _row_voice_on:
                     if hop_is_start:  # hand-tie, quiet: said once above
@@ -8805,6 +9697,8 @@ class _HandTieClipsImpl:
                           flush=True)
                     continue
                 _hop_voice_tags.append(_pr["tag"])
+                _rv = _prep_voice(_rv, refmod_audio_blocks)
+                _voice_clip[_pr["tag"]] = _rv
                 hop_ref_audios[f"ref_audio_{len(hop_ref_audios) + 1}"] = _rv
                 _audio_n += 1
                 _voice_ords[_pr["tag"]] = _audio_n
@@ -8841,12 +9735,42 @@ class _HandTieClipsImpl:
                     _who = f"<Picture {_first_p}>"
                 else:
                     _who = "The speaker"
+                _op = hop_ords.get(_rr["tag"])
                 _bindings.append({"audio": _ord, "subject": _rr.get("subject"),
-                                  "who": _who})
+                                  "who": _who,
+                                  "picture": (_op[0] if isinstance(_op, (list, tuple))
+                                              else _op) if _op else None,
+                                  # a pitch word only where the hop names none
+                                  "timbre": (_voice_sep.timbre_words(_voice_clip[_rr["tag"]])
+                                             if (AUTO_TIMBRE_WORDS and _rr["tag"] in _voice_clip
+                                                 and not any(w in block.lower()
+                                                             for w in _voice_sep.PITCH_WORDS))
+                                             else None)})
+            # Numbered per hop by first speech (S1 speaks first), matching the
+            # speaking order the refs were put in above. Dialogue continuations
+            # no longer hear the previous hop's sound, so no ID carries over.
             if _bindings:
                 _starts = ([_m.start() for _m in re.finditer(r"<d>", block)]
                            + [_a for _a, _b in _planner.spoken_spans(block)])
-                block = _refs.bind_voices(block, _bindings, _starts)
+                # A continuation's prose names people instead of <Subject N>
+                # (resolve_tags), so the voice map and line IDs read the names.
+                _vnames = (None if hop_is_start else
+                           {int(k): (v or {}).get("name")
+                            for k, v in (ref_subjects or {}).items()
+                            if str(k).isdigit()})
+                _spk_out = {}
+                block = _refs.bind_voices(
+                    block, _bindings, _starts, names=_vnames, out=_spk_out,
+                    people=len({r.get("subject") for r in (hop_active or [])
+                                if r.get("subject") is not None}))
+                # The voice map as sent, one line per hop: read it against the
+                # script when voices land on the wrong people.
+                print(f"[{TAG}] hop {i + 1}: voices "
+                      + ", ".join(f"<Audio {b['audio']}> = "
+                                  + (f"Subject {b['subject']}" if b.get("subject") else b["who"])
+                                  + (f" ({_spk_out[b['subject']]})"
+                                     if b.get("subject") in _spk_out else "")
+                                  for b in _bindings), flush=True)
 
             # Outermost, after everything the chain adds: a LoRA trigger has to
             # be the first thing the encoder reads and a trailing camera/body
@@ -8970,6 +9894,37 @@ class _HandTieClipsImpl:
                     # Explicit, not implied by pin_mech="none": a restart also
                     # drops prev_key, and a key must say what produced it.
                     "restart": hop_restart,
+                    # Only when it runs, so every other hop keeps its old key:
+                    # a picture-only pin is a different render of the same
+                    # inputs, and flipping the switch must miss.
+                    **({"dlg_no_carry": True}
+                       if (not hop_restart and _dlg_no_carry_for(i, pin_mech_pred))
+                       else {}),
+                    # CP-08 voice switches, only when one is on (old keys unchanged)
+                    **({"voice_prep": [float(REF_AUDIO_ROPE_GAP or 0.0),
+                                       bool(VOICE_FRAME_ALIGN), float(VOICE_TRIM_S or 0.0),
+                                       bool(AUTO_TIMBRE_WORDS)]}
+                       if (float(REF_AUDIO_ROPE_GAP or 0.0) > 0.0 or VOICE_FRAME_ALIGN
+                           or float(VOICE_TRIM_S or 0.0) > 0.0 or AUTO_TIMBRE_WORDS)
+                       else {}),
+                    **({"vrow_curve": True} if _refmod.REFMOD_VROW_CURVE else {}),
+                    # CP-14: keep/master now splice the source waveform (one-time miss
+                    # for SWAP hops); the auto-generate switch changes silent clips.
+                    **({"swap_audio": "v2" + ("+auto" if SWAP_AUDIO_AUTO_GENERATE else "")}
+                       if swap else {}),
+                    **({"ht_v2": float(HT_V2_TAIL_PROG)} if (ht and HT_V2) else {}),
+                    # tied to a stored next hop: which one, so a re-tie re-renders
+                    **({"keep_after": (hop_store.get_pointer(
+                        str((shots[i + 1] or {}).get("id") or f"shot{i + 2}")) or "")}
+                       if (shot.get("keep_after") and hop_store is not None
+                           and i + 1 < len(shots)) else {}),
+                    **({"anchor_carry": [float(_latents.CARRY_STRENGTH), bool(_latents.CARRY_MATCH_STD)]}
+                       if TONE_ANCHOR_CARRY else {}),
+                    **({"mc_tier_b": [float(MC_KEYSTONE_PROG), bool(MC_FREQ_FORCING),
+                                      float(MC_FF_W_HI), float(MC_FF_UNTIL),
+                                      float(MC_TRFLOW_SIGMA)]}
+                       if (float(MC_KEYSTONE_PROG) > 0.0 or MC_FREQ_FORCING
+                           or float(MC_TRFLOW_SIGMA) > 0.0) else {}),
                     # Only from hop 2. Hop 1 has no pin -- `_pin_mech_for`
                     # returns "none" for index 0 and the conditioning branch is
                     # `elif i > 0` -- so its frames cannot depend on these
@@ -9215,6 +10170,8 @@ class _HandTieClipsImpl:
                 continue
 
             _remake_cond_ready = [False]
+            _swap_amode = [None]        # CP-14: the SWAP audio mode used
+            _swap_src_audio = [None]    # the held source sound, spliced back after decode
 
             def _run_ref2va(block, render_length, hop_images, hop_videos,
                             hop_video_audios, hop_ref_audios, _is_main=True):
@@ -9222,15 +10179,40 @@ class _HandTieClipsImpl:
                     _sw_aud = (_vid_slots[0][1]
                                if (_vid_slots and _vid_slots[0][1] is not None and audio_vae is not None)
                                else None)
+                    _amode = _swap_audio_mode(swap, _sw_aud is not None, locked is not None)
+                    if _amode == "master_audio_lock":
+                        _sw_aud = {"waveform": locked["wav"], "sample_rate": int(locked["sr"])}
+                    _swap_amode[0] = _amode
+                    _swap_src_audio[0] = _sw_aud if _amode != "generate_audio" else None
                     _rm_c, _rm_lat = _viggle_remake_conditioning(
                         clip=clip, vae=ref_vae, audio_vae=ref_audio_vae,
                         source=reference_video, prompt=block,
-                        hop_images=hop_images, pins=_swap_pins,
+                        hop_images=hop_images,
+                        pins=_resolve_swap_pins(_swap_pins, hop_ords),
                         width=int(width), height=int(height),
-                        length=render_length, audio=_sw_aud,
+                        length=render_length,
+                        audio=(_sw_aud if _amode != "generate_audio" else None),
+                        generate_audio=(_amode == "generate_audio"),
+                        tail=_SWAP_TAIL.get(),
+                        video_scale=_swap_video_scale(swap),
                     )
                     if _rm_c is not None and _rm_lat is not None:
                         _remake_cond_ready[0] = True
+                        print(f"[{TAG}] swap: audio mode {_amode}", flush=True)
+                        # A RefMod plate keeps its stored identity latent in SWAP too
+                        # (the remake re-encoded its presentation pixels instead).
+                        if any(id(t) in refmod_image_blocks
+                               for t in (hop_images or {}).values() if t is not None):
+                            try:
+                                _rm_c = _refmod.splice_blocks(
+                                    _rm_c, {k: v for k, v in (hop_images or {}).items()
+                                            if v is not None},
+                                    None, refmod_image_blocks, {})
+                                print(f"[{TAG}] swap: RefMod plate(s) spliced into the "
+                                      "remake conditioning", flush=True)
+                            except Exception as _se:  # noqa: BLE001
+                                print(f"[{TAG}] swap: RefMod splice skipped ({_se}); the "
+                                      "plate rides as re-encoded pixels", flush=True)
                         return _rm_c, _rm_lat
                 _vis_flags = [id(t) in refmod_image_blocks for t in (hop_images or {}).values() if t is not None] + [id(t) in refmod_video_blocks for t in (hop_videos or {}).values() if t is not None]
                 _aud_flags = []
@@ -9474,6 +10456,9 @@ class _HandTieClipsImpl:
                          "strength": round(float((r.get("shot_strengths") or {}).get(str(i + 1), r["strength"])), 4),
                          **({"step_curve": r["step_curve"]} if r.get("step_curve") and r.get("step_curve") != "full" else {}),
                          **({"members": r["members"]} if r.get("members") else {}),
+                         # the hop key has it; a sand_tie take missed a changed yaw pick
+                         **({"yaw_members": (_sp.get("_hop_yaw_picks") or {})[r["slot"]]}
+                            if r["slot"] in (_sp.get("_hop_yaw_picks") or {}) else {}),
                          "latent": r.get("latent_digest"),
                          **({"audio_latent": r["audio_latent_digest"]} if r.get("audio_latent_digest") else {}),
                          **({"looks": r["looks_digest"]} if r.get("looks_digest") else {})}
@@ -9525,7 +10510,7 @@ class _HandTieClipsImpl:
                 # have moved, so the pointer is what finds it.
                 shot_name = str(shot.get("id") or f"shot{i + 1}")
                 content_key = hop_key
-                if shot.get("locked"):
+                if shot.get("locked") or (_keep_after_from is not None and i > _keep_after_from):
                     pinned = hop_store.get_pointer(shot_name)
                     if pinned:
                         if pinned != hop_key:
@@ -9833,11 +10818,22 @@ class _HandTieClipsImpl:
                             pin_latent, pin_anchor,
                             mode=pin_renorm_mode, noise=pin_noise_v,
                             seed=(int(seed) + i))
+                    # A dialogue hop with no song does not hear the previous
+                    # hop's last second of sound: whoever spoke last bled into
+                    # the next hop's first lines (Sulphur EP03 v6). Picture kept.
+                    _dlg_no_carry = _dlg_no_carry_for(i, pin_mech_pred)
+                    if _dlg_no_carry:
+                        print(f"[{TAG}] hop {i + 1}: dialogue continuation, previous "
+                              f"hop's sound not carried (picture only)", flush=True)
                     cond, pin_mech_used = _pin_continue(
                         cond, latent, vae, audio_vae, overlap_n,
                         pin_latent, prev_imgs, prev_audio,
                         audio_ctx=audio_ctx, mode=str(pin_mech),
+                        picture_only=_dlg_no_carry,
                     )
+                    if (pin_mech_used == "motion_context" and _mc_keystone is not None
+                            and float(MC_KEYSTONE_PROG) > 0.0):
+                        cond = _wt_with_anchor(cond, _mc_keystone)
                     if pin_mech_used == "motion_context" and pin_latent is not None:
                         latent, _mc_inpaint_hold, _mc_prior_mask = _pin_inpaint_head(
                             latent, pin_latent, overlap_n)
@@ -10050,9 +11046,12 @@ class _HandTieClipsImpl:
                         _dlines = _dlg.hop_local(dlg["spans"], _dt0, _dt1)
                     elif _dlg_dl is not None:
                         _ddl = _dlg_dl
-                        if i > 0 and not hop_restart and prev_sampled is not None:
+                        if (i > 0 and not hop_restart and prev_sampled is not None
+                                and not _dlg_no_carry_for(i, pin_mech_pred)):
                             # The draft continues the sound this hop's overlap
                             # carries, so its first words follow the last hop's.
+                            # A picture-only pin carries no sound, so the draft
+                            # must not re-freeze the last voice into the head.
                             _pp0 = _latents.from_dict(prev_sampled)
                             if _pp0 is not None and len(_pp0) >= 2:
                                 _ddl, _ = _lock_audio_head(_ddl, _pp0[1], overlap_n,
@@ -10138,6 +11137,31 @@ class _HandTieClipsImpl:
                         print(f"[{TAG}] hop {i + 1}: dialogue lock: no line on this hop, "
                               "its sound is generated", flush=True)
 
+                # keep_after (CP-13 solo retake): this hop is re-drawn and every
+                # later hop is kept from its last render (treated as locked). So the
+                # join is generated, not hoped for, this hop's last frames are guided
+                # onto the kept next hop's stored opening frames.
+                if (shot.get("keep_after") and hop_store is not None and i + 1 < n
+                        and not ht and not windowed and not swap and vae is not None
+                        and overlap_n):
+                    _ka_name = str((shots[i + 1] or {}).get("id") or f"shot{i + 2}")
+                    _ka_key = hop_store.get_pointer(_ka_name)
+                    _ka_hit = hop_store.get(_ka_key) if _ka_key else None
+                    if _ka_hit is not None:
+                        _ka_imgs = _ka_hit[0][:int(overlap_n)]
+                        cond = _result(_core_call(
+                            MiniMaxH3AddGuide, "the keep_after tail guide",
+                            positive=cond, latent=latent,
+                            frame_idx=-int(_ka_imgs.shape[0]),
+                            vae=vae, audio_vae=None, image=_ka_imgs, audio=None))[0]
+                        print(f"[{TAG}] hop {i + 1}: keep_after: tail guided onto the kept "
+                              f"hop {i + 2}'s opening {int(_ka_imgs.shape[0])} frame(s); "
+                              f"hops {i + 2}+ come from their last renders", flush=True)
+                        del _ka_imgs
+                    else:
+                        print(f"[{TAG}] hop {i + 1}: keep_after: hop {i + 2} has no stored "
+                              "render to tie to; the hops after it render as usual",
+                              flush=True)
                 guider = _result(_core_call(
                     BasicGuider, "the guider",
                     model=model, conditioning=cond))[0]
@@ -10382,6 +11406,14 @@ class _HandTieClipsImpl:
                 wav = audio["waveform"].contiguous().cpu()
                 sr = int(audio["sample_rate"])
                 audio = {"waveform": wav, "sample_rate": sr}
+                if (swap and _remake_cond_ready[0] and _swap_src_audio[0] is not None
+                        and _swap_amode[0] in ("keep_clip_audio", "master_audio_lock")):
+                    # The sound was held, so the output's sound IS the source: the
+                    # original waveform goes on, not its audio-VAE round trip.
+                    audio = _fit_wav(_swap_src_audio[0], int(imgs.shape[0]))
+                    wav, sr = audio["waveform"], int(audio["sample_rate"])
+                    print(f"[{TAG}] swap: {_swap_amode[0]}: source waveform spliced on "
+                          f"losslessly ({int(imgs.shape[0])} frames)", flush=True)
                 if ht and boost_model is None and not split_on and str(hop_refine) == "off":
                     # chain_00155: hop 4 held its head window for 22 frames, then cut
                     # to another shopfront the moment the guide ran out; its previs
@@ -10453,6 +11485,19 @@ class _HandTieClipsImpl:
                     audio = {"waveform": wav, "sample_rate": sr}
                 this_sampled = (refined_for_pin if refined_for_pin is not None
                                 else _latent_cpu(sampled))
+                if (float(MC_TRFLOW_SIGMA) > 0.0 and _mcb.SNAP.get("x0") is not None
+                        and not windowed and not ht and i + 1 < n):
+                    print(f"[{TAG}] hop {i + 1}: T-RFlow hand-off = x0 at sigma "
+                          f"{_mcb.SNAP['sigma']:.3f}", flush=True)
+                    this_sampled = dict(this_sampled, samples=_mcb.as_av(
+                        _mcb.SNAP["x0"], this_sampled["samples"]))
+                    this_sampled.pop("noise_mask", None)
+                _mcb.SNAP.clear()
+                if (float(MC_KEYSTONE_PROG) > 0.0 and (i == 0 or hop_restart)
+                        and this_sampled is not None):
+                    _ks = _latents.from_dict(this_sampled)
+                    if _ks:
+                        _mc_keystone = _ks[0][:, :, 0:1].clone()
                 _mo_src = _latents.from_dict(sampled)
                 if _mo_src:
                     _mo = _latents.motion_overload_score(_mo_src[0])
@@ -10653,7 +11698,13 @@ class _HandTieClipsImpl:
                 ht_cuts.append(int(write_pos))
                 _prev_ht_win = master_imgs[write_pos:write_pos + overlap_n].clone()
                 master_imgs[write_pos:write_pos + keep_n] = imgs
-                _fstep = _ht.seam_feather(master_imgs, int(write_pos), _prev_ht_win)
+                if HT_V2:
+                    # one tone authority: the Lab step at the join, ramped out
+                    _fstep = None
+                    if write_pos > 0:
+                        _tone.seam_ramp(master_imgs, int(write_pos), int(keep_n))
+                else:
+                    _fstep = _ht.seam_feather(master_imgs, int(write_pos), _prev_ht_win)
                 del _prev_ht_win
                 if _fstep is not None:
                     print(f"[{TAG}] hop {i + 1} seam feather: "
@@ -10905,7 +11956,15 @@ class _HandTieClipsImpl:
             print(f"[{TAG}] note: wrote {write_pos} of {total_frames} planned "
                   f"frames; trimming", flush=True)
             master_imgs = master_imgs[:write_pos]
-        if ht and master_imgs is not None:
+        if ht and master_imgs is not None and HT_V2:
+            # v2: seam_ramp already took each join; the tail guide was released early,
+            # so no tail swell to flatten. Detail settle stays (it is not tone).
+            for _c in ht_cuts:
+                _g = _ht.detail_settle(master_imgs, _c)
+                if _g:
+                    print(f"[{TAG}] hand-tie detail at f{_c}: softest gain {min(_g):.3f}",
+                          flush=True)
+        elif ht and master_imgs is not None:
             # Flatten the closing -22 tail-guide brightness swell on each
             # section's final hop (which no subsequent hop overwrites).
             _ends = ht_section_starts[1:] + [int(write_pos)]
@@ -10980,6 +12039,8 @@ class _HandTieClipsImpl:
                         print(f"[{TAG}] upscale 2nd pass: building 2nd-pass LoRA stack on "
                               "wired refine_model", flush=True)
                     else:
+                        # Under a swap: the wire without the Viggle Remake LoRA.
+                        _boost_base = _post_pass_model()
                         print(f"[{TAG}] upscale 2nd pass: building 2nd-pass LoRA stack on "
                               "the MODEL wire", flush=True)
                     boost_model = _boost_model(_boost_base, boost_loras)
@@ -11015,7 +12076,7 @@ class _HandTieClipsImpl:
                               "the upsample", evict_active=True)
                     _log_upsample_resources(int(master_imgs.shape[0]), _uw, _uh,
                                             regen2k=regen2k_on)
-                    _up_model = model
+                    _up_model = model if upsample_dit is not None else _post_pass_model()
                     if upsample_dit is not None and not regen2k_on:
                         _up_model = _result(_core_call(
                             MiniMaxH3SigmaShift, "the sigma shift (upsample_dit)",
@@ -11749,13 +12810,11 @@ class HandTieClips(io.ComfyNode, _HandTieClipsImpl):
                     default="auto",
                     tooltip="How hops are joined. auto (recommended): Motion-Context when "
                                 "installed, else AddGuide. motion_context / addguide: force one; "
-                                "it stops with an error rather than fall back. hand_tie "
-                                "(experimental): renders a small preview of each section and ties "
-                                "every hop to it, so drift does not build up; needs a shot plan. "
-                                "hand_tie_mc: hand_tie with the preview as a Motion-Context "
-                                "guide. sand_tie: each take (up to an anchor: restart) renders as "
-                                "one continuous video with no joins; needs a recent ComfyUI and "
-                                "overlap 0.9 s. windowed is the old name of sand_tie.",
+                                "it stops with an error rather than fall back. sand_tie: each take "
+                                "(up to an anchor: restart) renders as one continuous video with "
+                                "no joins; needs a recent ComfyUI and overlap 0.9 s. windowed is "
+                                "the old name of sand_tie. hand_tie / hand_tie_mc are retired: "
+                                "saved graphs that name them render as auto.",
                 ),
                 # APPENDED, never inserted -- see the note above `pin_mech`.
                 io.Combo.Input(
@@ -12465,7 +13524,10 @@ class HandTieClips(io.ComfyNode, _HandTieClipsImpl):
     @classmethod
     def execute(cls, **kwargs):
         kwargs['unique_id'] = cls.hidden.unique_id
-        result = _HandTieClipsImpl().run(**kwargs)
+        impl = _HandTieClipsImpl()
+        result = _swap_chunked_or_none(impl.run, kwargs)
+        if result is None:
+            result = impl.run(**kwargs)
         if isinstance(result, dict):
             return io.NodeOutput.from_dict(result)
         return io.NodeOutput(*result) if result is not None else io.NodeOutput()

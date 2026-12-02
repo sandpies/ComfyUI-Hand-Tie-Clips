@@ -507,6 +507,86 @@ def _video_window_spec(vs, start, end):
     return src_fps, n_total, secs, lo, first, last
 
 
+def source_frame_index(src_fps, lo, first, k, target_fps=TARGET_VIDEO_FPS):
+    """The source frame `load_video` emits as its output frame `k` (trimmed,
+    24 fps): `first + k` for a 24 fps clip, else the nearest source frame of
+    output time `lo + k / 24`. One formula with load_video's loop."""
+    if abs(float(src_fps) - target_fps) > 0.05:
+        return int(round((float(lo) + int(k) / target_fps) * float(src_fps)))
+    return int(first) + int(k)
+
+
+def clip_frame(name, k, start=0.0, end=0.0):
+    """Output frame `k` of `load_video(name, start=start, end=end)` at the
+    clip's full resolution, as an RGB uint8 array -> `(array, source index)`,
+    or `(None, -1)`. Decoded by counting, like load_video (a seek can land a
+    keyframe away); a `k` past the window gives the window's last frame."""
+    path = resolve(name, kinds={"video"})
+    if path is None:
+        return None, -1
+    import av  # noqa: PLC0415
+
+    with av.open(path) as container:
+        vs = container.streams.video[0]
+        src_fps, _n, _secs, lo, first, last = _video_window_spec(vs, start, end)
+        want = source_frame_index(src_fps, lo, first, max(0, int(k)))
+        if last:
+            want = min(want, last - 1)
+        got, gi = None, -1
+        for i, frame in enumerate(container.decode(video=0)):
+            got, gi = frame, i
+            if i >= want:
+                break
+        if got is None:
+            return None, -1
+        return got.to_ndarray(format="rgb24"), gi
+
+
+def clip_frames(name, ks, start=0.0, end=0.0, max_side=0):
+    """`{k: RGB uint8 array}` for several output frames `ks`, ONE decode pass
+    (`clip_frame` counts from the file start per call: k frames each). Same
+    counting as `clip_frame`; `max_side` > 0 downscales each kept frame."""
+    path = resolve(name, kinds={"video"})
+    if path is None or not ks:
+        return {}
+    import av  # noqa: PLC0415
+
+    out = {}
+    with av.open(path) as container:
+        vs = container.streams.video[0]
+        src_fps, _n, _secs, lo, first, last = _video_window_spec(vs, start, end)
+        want = {}
+        for k in ks:
+            si = source_frame_index(src_fps, lo, first, max(0, int(k)))
+            if last:
+                si = min(si, last - 1)
+            want.setdefault(si, []).append(int(k))
+        top = max(want)
+        prev = None
+        for i, frame in enumerate(container.decode(video=0)):
+            prev = frame
+            if i in want:
+                if max_side and max(frame.width, frame.height) > max_side:
+                    s = max_side / float(max(frame.width, frame.height))
+                    arr = frame.reformat(width=max(2, int(frame.width * s) // 2 * 2),
+                                         height=max(2, int(frame.height * s) // 2 * 2),
+                                         format="rgb24").to_ndarray()
+                else:
+                    arr = frame.to_ndarray(format="rgb24")
+                for k in want[i]:
+                    out[k] = arr
+            if i >= top:
+                break
+        if prev is not None:
+            # a k past the decodable end gets the last frame, like clip_frame
+            missing = [k for ks_ in want.values() for k in ks_ if k not in out]
+            if missing:
+                arr = prev.to_ndarray(format="rgb24")
+                for k in missing:
+                    out[k] = arr
+    return out
+
+
 def _resampled_frame_count(lo, first, eff_last, src_fps,
                            target_fps=TARGET_VIDEO_FPS):
     """Exact frame count produced by `load_video` after 24 fps reframing."""

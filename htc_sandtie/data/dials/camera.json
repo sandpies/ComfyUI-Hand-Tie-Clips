@@ -1629,6 +1629,102 @@
       "aspect_best": "either",
       "duration_best": "10-12 s",
       "rule": "Open centered straight overhead looking downward onto symmetrical star-and-diamond arm geometry, spiral rapidly downward in a smooth corkscrew descent matching the performer's spinning shoulders down to eye level, and lock tight inches from outstretched fingertips reaching straight toward the glass."
+    },
+    {
+      "id": "cam_kpop_fpv_orbit_beat_cut",
+      "label": "⚡ K-Pop FPV Orbit -> Hard-Cut Snap Zoom",
+      "group": "00 · Multi-Angle, Action-Follow & Coverage",
+      "rule": "opens in a brisk low-angle gimbal orbit sweeping smoothly around the performer's waist-up silhouette, then hard-cuts at the beat drop to a razor-sharp snap-zoom medium close-up locking onto eyes and shoulder isolations",
+      "domain": "general",
+      "aspect_best": "either",
+      "aspect_badge": "⚖️ 9:16 / 16:9",
+      "aspect_tip": "⚖️ FLEXIBLE ASPECT: Works cleanly in 9:16 vertical and 16:9 widescreen.",
+      "duration_best": "6-10 s",
+      "duration_tip": "⏱ BEST LENGTH: 6–10 s — High-energy MV cut."
+    },
+    {
+      "id": "cam_one_take_steadicam_corridor_follow",
+      "label": "🎥 One-Take Steadicam Corridor Lead-Follow",
+      "group": "00 · Vehicle, Rig & Kinetic Transitions",
+      "rule": "continuous gliding Steadicam tracking backward ahead of the walking subject down the corridor, maintaining level horizon and steady medium-wide framing before wrapping smoothly around to a three-quarter profile",
+      "domain": "general",
+      "aspect_best": "16:9",
+      "aspect_badge": "🖥️ 16:9",
+      "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape — Corridor depth and wrap-around blocking.",
+      "duration_best": "8-12 s",
+      "duration_tip": "⏱ BEST LENGTH: 8–12 s — Smooth continuous Steadicam glide."
+    },
+    {
+      "id": "cam_low_dutch_hero_push",
+      "label": "📐 Low-Angle Subtle Dutch Hero Push-In",
+      "group": "00 · Director Co-Pilot & Continuity Laws",
+      "rule": "low-angle medium-wide shot with a crisp 10-degree dramatic Dutch tilt pushing steadily forward toward the subject's chest and chin to amplify stature and tension",
+      "domain": "combat_action",
+      "aspect_best": "either",
+      "aspect_badge": "⚖️ 9:16 / 16:9",
+      "aspect_tip": "⚖️ FLEXIBLE ASPECT: Dramatic hero angle in 9:16 or 16:9.",
+      "duration_best": "6-10 s",
+      "duration_tip": "⏱ BEST LENGTH: 6–10 s — Focused tension push."
+    },
+    {
+      "id": "cam_ots_dialogue_reverse_cut",
+      "label": "🗣️ Dialogue Shot / Reverse-Shot Over-the-Shoulder",
+      "group": "Conversation",
+      "rule": "clean 2-shot conversational coverage opening over the shoulder of <Subject 1> onto <Subject 2> screen-right, then cutting cleanly on the reply to the reverse over-the-shoulder onto <Subject 1> screen-left with matched eye-lines",
+      "domain": "general",
+      "aspect_best": "16:9",
+      "aspect_badge": "🖥️ 16:9",
+      "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape — Clean conversational eye-line geometry.",
+      "duration_best": "8-12 s",
+      "duration_tip": "⏱ BEST LENGTH: 8–12 s — Balanced two-way dialogue cut."
+    },
+    {
+      "id": "cam_overhead_gods_eye_spin",
+      "label": "🦅 Overhead Top-Down Slow Rotation",
+      "group": "Aerial",
+      "rule": "high overhead top-down camera looking straight down at the floor geometry while rotating slowly 45 degrees clockwise around the central axis",
+      "domain": "general",
+      "aspect_best": "either",
+      "aspect_badge": "⚖️ 9:16 / 16:9",
+      "aspect_tip": "⚖️ FLEXIBLE ASPECT: Geometric overhead framing.",
+      "duration_best": "6-10 s",
+      "duration_tip": "⏱ BEST LENGTH: 6–10 s — Smooth overhead reveal."
+    },
+    {
+      "id": "cam_crash_zoom_whip_reaction",
+      "label": "💥 Rapid Whip-Pan -> Crash Zoom Reaction",
+      "group": "00 · Multi-Angle, Action-Follow & Coverage",
+      "rule": "starts in a steady wide-medium two-shot, whips rapidly laterally across the room on the impact cue, and crashes into a tight reaction close-up with crisp micro-shake",
+      "domain": "combat_action",
+      "aspect_best": "16:9",
+      "aspect_badge": "🖥️ 16:9",
+      "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape — Horizontal whip-pan travel.",
+      "duration_best": "6-10 s",
+      "duration_tip": "⏱ BEST LENGTH: 6–10 s — Punchy comedy/action whip."
+    },
+    {
+      "id": "cam_split_diopter_hold_tension",
+      "label": "🔍 Static Split-Diopter Dual-Plane Tension Hold",
+      "group": "00 · Director Co-Pilot & Continuity Laws",
+      "rule": "locked static cinema frame with split-diopter focus holding <Subject 1> crisp in close foreground screen-left and <Subject 2> sharp in deep background screen-right",
+      "domain": "general",
+      "aspect_best": "16:9",
+      "aspect_badge": "🖥️ 16:9",
+      "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape — Wide horizontal separation for foreground/background split-diopter.",
+      "duration_best": "6-10 s",
+      "duration_tip": "⏱ BEST LENGTH: 6–10 s — Taut suspense hold."
+    },
+    {
+      "id": "cam_whip_tilt_sky_reveal",
+      "label": "🚀 Rapid Whip-Tilt Upward Reveal",
+      "group": "00 · Vehicle, Rig & Kinetic Transitions",
+      "rule": "opens at low waist-level framing on the subject, then executes a crisp fast upward whip-tilt to reveal towering architecture, rain sky, or overhead stage lights",
+      "domain": "general",
+      "aspect_best": "either",
+      "aspect_badge": "⚖️ 9:16 / 16:9",
+      "aspect_tip": "⚖️ FLEXIBLE ASPECT: Vertical reveal works in both 9:16 and 16:9.",
+      "duration_best": "6-10 s",
+      "duration_tip": "⏱ BEST LENGTH: 6–10 s — Punchy vertical reveal."
     }
   ]
 }

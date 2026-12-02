@@ -297,6 +297,86 @@
       "words": "clean airy Scandinavian English lilt, gentle sing-song pitch rise, and calm clarity",
       "lang": "English",
       "domain": "general"
+    },
+    {
+      "id": "seoul_korean_english",
+      "label": "🇰🇷 Seoul Korean-Inflected English",
+      "group": "Asia & Africa",
+      "accent": "Seoul Korean-English",
+      "words": "crisp Seoul-cadence English with clean syllable timing, melodic upward phrasing, and poised modern idol clarity",
+      "small": "Yeah, wait, really?, Let's go",
+      "lang": "English",
+      "domain": "general"
+    },
+    {
+      "id": "tokyo_japanese_english",
+      "label": "🇯🇵 Tokyo Japanese-Inflected English",
+      "group": "Asia & Africa",
+      "accent": "Tokyo Japanese-English",
+      "words": "gentle Tokyo-cadence English with neat vowel articulation, polite rhythmic pauses, and soft breathy endings",
+      "small": "Wait a second, Look at this, Ready?",
+      "lang": "English",
+      "domain": "general"
+    },
+    {
+      "id": "stockholm_swedish_deadpan",
+      "label": "🇸🇪 Stockholm Swedish Deadpan",
+      "group": "Europe",
+      "accent": "Swedish",
+      "words": "low, dry Stockholm Swedish-accented English with crisp dental consonants, flat melodic pitch, and unhurried deadpan restraint",
+      "small": "Sure, Right here, Don't rush",
+      "lang": "English",
+      "domain": "general"
+    },
+    {
+      "id": "london_estuary_crisp",
+      "label": "🇬🇧 London Estuary / Urban Crisp",
+      "group": "British Isles",
+      "accent": "London Estuary",
+      "words": "sharp contemporary London Estuary English with snappy glottal rhythms, dry wit, and quick conversational pacing",
+      "small": "Hold on, Listen, Fair enough",
+      "lang": "English",
+      "domain": "general"
+    },
+    {
+      "id": "parisian_french_english",
+      "label": "🇫🇷 Parisian French-Inflected English",
+      "group": "Europe",
+      "accent": "Parisian French",
+      "words": "velvety Parisian-accented English with soft uvular r-coloring, intimate breathy cadence, and unhurried elegance",
+      "small": "Come closer, Wait, Look at me",
+      "lang": "English",
+      "domain": "general"
+    },
+    {
+      "id": "rio_brazilian_portuguese",
+      "label": "🇧🇷 Brazilian Portuguese (Rio)",
+      "group": "Americas",
+      "accent": "native Brazilian Portuguese",
+      "words": "warm, musical Rio de Janeiro Portuguese with flowing nasal vowels and energetic rhythmic bounce",
+      "small": "Vem cá, Olha isso, Perfeito",
+      "lang": "Portuguese",
+      "domain": "general"
+    },
+    {
+      "id": "seoul_native_korean",
+      "label": "🇰🇷 Native Korean (K-Drama / Idol)",
+      "group": "Asia & Africa",
+      "accent": "native Korean",
+      "words": "natural Seoul Korean with expressive K-drama intonation, crisp consonant tension, and smooth emotional delivery",
+      "small": "잠깐만, 진짜?, 가자, 여기 봐",
+      "lang": "Korean",
+      "domain": "general"
+    },
+    {
+      "id": "latam_spanish_expressive",
+      "label": "🇲🇽 Latin American Spanish (Expressive)",
+      "group": "Americas",
+      "accent": "native Latin American Spanish",
+      "words": "warm, crisp Latin American Spanish with clear rolled r-sounds and lively expressive cadence",
+      "small": "Espérame, Mira esto, Vamos",
+      "lang": "Spanish",
+      "domain": "general"
     }
   ]
 }

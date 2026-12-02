@@ -331,7 +331,26 @@ def _unwrap_module(mod):
     return mod
 
 
-def _add_text_span(img: torch.Tensor, layout, delta: torch.Tensor, sign: float) -> torch.Tensor:
+TEXT_TAGS_OPT = "_htc_text_token_tags"
+
+
+def text_rows_mask(tags, n: int):
+    """Bool `[n]`: the text segment's rows that are words (`minimax_token_tags
+    == 1`), or None when there are no tags for exactly `n` rows. Tag 0 is a
+    Qwen vision pad (a picture's patches, the video modality in the DiT)."""
+    if tags is None or not torch.is_tensor(tags):
+        return None
+    t = tags.reshape(-1)
+    if int(t.numel()) != int(n):
+        return None
+    return t == 1
+
+
+def _add_text_span(img: torch.Tensor, layout, delta: torch.Tensor, sign: float,
+                   tags=None) -> torch.Tensor:
+    """Shift the text rows by `delta`, words only when `tags` say which rows are
+    words: a dial is a direction in TEXT space, and the vision pads of every
+    reference picture sat in the same span and took it too."""
     segs = getattr(layout, "segments", None) if layout is not None else None
     if not segs:
         return img
@@ -339,16 +358,34 @@ def _add_text_span(img: torch.Tensor, layout, delta: torch.Tensor, sign: float) 
     d = delta.to(device=out.device, dtype=torch.float32) * float(sign)
     for a, b, kind in segs:
         if kind == "text":
-            out[a:b] = (out[a:b].float() + d).to(dtype=out.dtype)
+            mask = text_rows_mask(tags, b - a)
+            if mask is None:
+                out[a:b] = (out[a:b].float() + d).to(dtype=out.dtype)
+            else:
+                rows = out[a:b]
+                mask = mask.to(device=rows.device)
+                rows[mask] = (rows[mask].float() + d).to(dtype=out.dtype)
     return out
+
+
+def _text_tags_wrapper(executor, x, timestep, context, transformer_options, *args, **kwargs):
+    """Hand the block hooks this step's text token tags (core keeps them in the
+    payload, which block hooks never see)."""
+    tags = (kwargs.get("minimax_payload") or {}).get("text_token_tags")
+    if tags is not None:
+        transformer_options = dict(transformer_options or {})
+        transformer_options[TEXT_TAGS_OPT] = tags
+    return executor(x, timestep, context, transformer_options, *args, **kwargs)
 
 
 def _make_block_text_hook(delta_f64: torch.Tensor, sign: float, prev_patch):
     def _hook(args: dict, orig: dict):
-        lay = args.get("layout") or (args.get("transformer_options") or {}).get("minimax_h3_layout")
+        to = args.get("transformer_options") or {}
+        lay = args.get("layout") or to.get("minimax_h3_layout")
         if lay is not None:
             args = dict(args)
-            args["img"] = _add_text_span(args["img"], lay, delta_f64, sign)
+            args["img"] = _add_text_span(args["img"], lay, delta_f64, sign,
+                                         tags=to.get(TEXT_TAGS_OPT))
         if prev_patch is not None:
             return prev_patch(args, orig)
         return orig["original_block"](args)
@@ -474,6 +511,10 @@ def apply_steering_dials(
             h25._htc_steering_inner = prev25  # type: ignore[attr-defined]
             m.set_model_patch_replace(h0, "dit", "double_block", 0)
             m.set_model_patch_replace(h25, "dit", "double_block", 25)
+            if hasattr(m, "add_wrapper_with_key"):
+                import comfy.patcher_extension as _pe  # noqa: PLC0415
+                m.add_wrapper_with_key(_pe.WrappersMP.DIFFUSION_MODEL,
+                                       "htc_steering_text_tags", _text_tags_wrapper)
             orig_tr = _unwrap_module(m.get_model_object("diffusion_model.token_refiner"))
             m.add_object_patch("diffusion_model.token_refiner", orig_tr)
         else:

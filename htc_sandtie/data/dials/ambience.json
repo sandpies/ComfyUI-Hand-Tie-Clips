@@ -355,6 +355,78 @@
       "domain": "general",
       "rule": "steady rhythmic ocean waves breaking softly against rocks below, warm coastal wind across fabric, and faint distant gulls",
       "world": "steady rhythmic ocean waves breaking softly against rocks below, warm coastal wind across fabric, and faint distant gulls"
+    },
+    {
+      "id": "amb_latenight_diner_fridge_clink",
+      "label": "☕ Late-Night Diner: Espresso Hiss, Fridge Hum & Ceramic Clink",
+      "group": "Indoors",
+      "rule": "low steady hum of the glass display fridge, soft ceramic cup clinks, faint rain tapping the street window",
+      "world": "cozy midnight diner interior",
+      "domain": "general"
+    },
+    {
+      "id": "amb_rainy_alley_neon_buzz",
+      "label": "🌧️ Rainy Neon Alley: Steady Drizzle, Puddle Splashes & Tube Hum",
+      "group": "Nature",
+      "rule": "crisp steady rain pattering on concrete and awning metal, soft neon transformer buzz, distant wet tire hiss",
+      "world": "rain-slicked night alley",
+      "domain": "general"
+    },
+    {
+      "id": "amb_rehearsal_studio_sneaker_squeak",
+      "label": "👟 Dance Studio: Crisp Sneaker Squeaks, Heavy Breath & Floor Thuds",
+      "group": "Indoors",
+      "rule": "sharp rubber sneaker squeaks on hardwood, synchronized footwork stomps, steady rhythmic breathing in an echoing studio",
+      "world": "mirrored dance rehearsal room",
+      "domain": "general"
+    },
+    {
+      "id": "amb_rooftop_wind_distant_traffic",
+      "label": "🌬️ City Rooftop: Brisk Wind Gusts, Jacket Rustle & Distant Sirens",
+      "group": "Nature",
+      "rule": "brisk night wind sweeping across concrete ledges, crisp fabric jacket flutter, faint low urban traffic hum far below",
+      "world": "high-rise city rooftop",
+      "domain": "combat_action"
+    },
+    {
+      "id": "amb_cathedral_stone_echo_candle",
+      "label": "🕯️ Stone Hall: Reverberant Footsteps, Wax Pop & Draft Whisper",
+      "group": "Interiors",
+      "rule": "measured heel clicks echoing softly across high stone arches, quiet candle flame flutter, cool still interior air",
+      "world": "candlelit stone hall",
+      "domain": "general"
+    },
+    {
+      "id": "amb_subway_platform_rumble",
+      "label": "🚇 Subway Platform: Fluorescent Buzz, Distant Rail Rumble & Turnstile",
+      "group": "Indoors",
+      "rule": "cool fluorescent tube hum, deep echoing rumble of an approaching underground train, crisp shoe taps on tiled floor",
+      "world": "late-night underground metro station",
+      "domain": "combat_action"
+    },
+    {
+      "id": "amb_yacht_deck_waves_rigging",
+      "label": "⛵ Yacht Deck: Gentle Hull Laps, Breeze in Linen & Rigging Clink",
+      "group": "Nature",
+      "rule": "clean sea waves lapping softly against the hull, warm ocean breeze rustling linen, subtle metallic rigging clinks",
+      "world": "sunlit superyacht aft deck",
+      "domain": "general"
+    },
+    {
+      "id": "amb_pure_silence_room_tone",
+      "label": "🤫 Crisp Quiet Room Tone (Zero Foley / Pure Voice Focus)",
+      "group": "00 · Silence & Pure Foley",
+      "rule": "ultra-clean quiet interior room air with crisp natural vocal presence and subtle cloth rustle",
+      "world": "quiet intimate room",
+      "domain": "general"
+    },
+    {
+      "id": "amb_thunderstorm_wind_howl",
+      "label": "⛈️ Tempest Storm: Rolling Thunder, Wind Howl & Heavy Rain",
+      "group": "Nature",
+      "rule": "deep rolling thunderclap rumble, fierce wind howling past concrete edges, and heavy driving rain pelting wet surfaces",
+      "world": "storm-lashed exterior",
+      "domain": "combat_action"
     }
   ]
 }

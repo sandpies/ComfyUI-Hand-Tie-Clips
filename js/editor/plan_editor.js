@@ -53,6 +53,7 @@ export function parsePlan(text) {
         steps: s.steps == null ? null : Number(s.steps),
         duration: s.duration || null,
         locked: Boolean(s.locked),
+        keep_after: Boolean(s.keep_after),
         // `tone` and `anchor` are round-tripped, not just parsed. Both are
         // Python-side shot fields with no card control before now, and both
         // were silently DESTROYED by editing any shot: parsePlan dropped them
@@ -85,6 +86,7 @@ export function planToJson(shots) {
         if (s.steps != null) o.steps = s.steps;
         if (s.duration) o.duration = s.duration;
         if (s.locked) o.locked = true;
+        if (s.keep_after) o.keep_after = true;
         if (s.tone) o.tone = s.tone;
         if (s.anchor) o.anchor = s.anchor;
         // Write [] as well as a filled list: omitting it would turn
@@ -948,6 +950,19 @@ simpleNote.appendChild(el("div", "h3e-simple-help",
         lockL.appendChild(cb);
         lockL.appendChild(el("span", null, "locked"));
         grid.appendChild(lockL);
+
+        // Solo retake (CP-13): re-draw this hop, keep every later hop's last render,
+        // and tie this hop's tail onto the kept next hop's opening frames.
+        const keepL = el("label", "h3e-field h3e-check");
+        const kcb = el("input");
+        kcb.type = "checkbox";
+        kcb.checked = Boolean(shot.keep_after);
+        kcb.title = "Solo retake: re-draw this hop, keep every later hop from its last render, "
+            + "and tie this hop's end onto the kept next hop's opening. Needs cache_hops=on.";
+        kcb.addEventListener("change", () => { shot.keep_after = kcb.checked; commit(); });
+        keepL.appendChild(kcb);
+        keepL.appendChild(el("span", null, "keep after"));
+        grid.appendChild(keepL);
 
         // anchor=restart. Hidden on shot 1, where it is invalid: hop 1 is
         // already a chain start.

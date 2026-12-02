@@ -30,7 +30,7 @@ ROLE_PROMPTS = {
         "4) actual face shape and bone structure (jawline, chin, cheekbones, nose bridge/tip, lip fullness/shape); "
         "5) ACTUAL observed eye geometry and iris color (check close-up insets — never default to 'almond' or 'dark': state round, hooded, monolid, deep double-lid, upturned, wide-set, exact iris tint e.g. pale lavender-grey/amber/hazel/espresso, eyeliner/lashes, and brow thickness/arch); "
         "6) honest body build and silhouette from full-body views (never default to 'slim' or 'petite' when curvy — explicitly note curvy hourglass, full/modest bust, narrow waist, wide/narrow hips, athletic muscular, lean, or petite frame); "
-        "7) exact hair color/roots, length (chin, shoulder, mid-back, waist), bangs/sidelocks, parting, texture, facial hair, plus any worn glasses shape, jewelry, choker, headwear, nails, tattoos, piercings, or horns. "
+        "7) exact hair color/roots, length (chin, shoulder, mid-back, waist), bangs/sidelocks, parting, texture, facial hair, plus rear-visible hair/back details when a back view is shown, and any worn glasses shape, jewelry, choker, headwear, nails, tattoos, piercings, or horns (synthesize across all panels if a multi-view turnaround sheet is shown, mentioning zero panel/sheet borders). "
         "Sentence 2 MUST ALWAYS be present whenever clothing, swimwear, or footwear is visible: start with \"Wearing \" (or \"Unclothed\" when bare) and list head-to-toe garment construction, inner/outer layers, cut-outs, ties/straps/closures, fabrics, colors, hosiery, and footwear/bare feet. "
         "Never guess numeric age or body weight, never list absent items (never write 'no jewelry', 'no tattoos', etc.), never use negative words (no, not, never, without, none, lacking), and stay under 110 words total."
     ),
@@ -77,11 +77,11 @@ ROLE_PROMPTS = {
         "Disregard the subject's identity, garments, and background, and never use negative words (no, not, never, without)."
     ),
     "frame": (
-        "This picture is the opening frame of a video. Open with the exact visual medium and rendering style (e.g. live-action cinematic, "
+        "This picture is the opening frame of a video. Open with the exact visual medium, camera height/angle (eye-level, low-angle, high-angle, horizon roll if tilted), and rendering style (e.g. live-action cinematic, "
         "2D cel-shaded anime, 3D CGI render), then state each person's racial/ethnic profile, gender, actual skin tone/marks, and specific facial/eye/brow geometry and build alongside their exact hair color/style "
-        "(observing true eye and face shape rather than generic defaults), what they are wearing, their exact posture, screen position, and hand placement, "
-        "the room/place, the lighting direction/color, and the camera framing. Never guess numeric age or body weight, and "
-        "never use negative words (no, not, never, without). One concrete paragraph under 85 words."
+        "(observing true eye and face shape rather than generic defaults), what they are wearing, their exact screen-left/center/screen-right position, body facing vector (front, three-quarter, profile, rear), posture, and left/right hand placement, "
+        "the room/place, and the lighting direction/color. Never guess numeric age or body weight, and "
+        "never use negative words (no, not, never, without). One concrete paragraph under 95 words."
     ),
 }
 
@@ -128,7 +128,7 @@ You are given chronological Shot-by-Shot Storyboard Contact Strips of a referenc
 
 CRITICAL EXTRACTION LAWS:
 1. MULTI-SUBJECT CONSISTENT CASTING: Scan all images first to see how many distinct people appear anywhere in the clip. Assign `<Subject 1>` (primary lead), `<Subject 2>` (second performer, if any), and `<Subject 3>` (if three+) consistently by persistent role/wardrobe/appearance across EVERY strip. Even when `<Subject 2>` appears alone in a cut, keep labeling them `<Subject 2>`! Whenever 2+ subjects appear together, state exact screen-left / screen-right / front-back positions and any staggered or asymmetric timing rather than merging both into identical copies.
-2. TRACE CHRONOLOGICAL FRAME PROGRESSION: Inside every strip, read frames `#1 -> #2 -> #3 -> ...` in order and describe how the action EVOLVES from start to end (weight shifts, steps, pivots/turns, airborne hops, high kicks, crouches/squats, elbow/wrist/finger trajectories, partner entrances/exits). Note peak moments cleanly without collapsing an evolving sequence into a static pose.
+2. TRACE CHRONOLOGICAL FRAME PROGRESSION & KINETIC PRECISION: Inside every strip, read frames `#1 -> #2 -> #3 -> ...` in order and describe how the action EVOLVES from start to end with concrete biomechanics: weight transfers, footwork steps, pivots/turns (with direction and degrees), airborne hops, high kicks, crouches/squats, hip isolations, shoulder snaps, elbow/wrist trajectories, head/chest/hip facing vectors (`facing straight forward`, `three-quarter left`, `turning 180 degrees away`), and any prop/surface contact. Name exact beat-hit peaks and holds cleanly rather than summarizing with vague labels like "dances energetically".
 3. VISUAL HONESTY & CROP FRAMING: Describe ONLY body parts, faces, and subjects directly visible in that strip. On an isolated detail/limb insert (e.g. forearm and hand against sky) or a tight bust-up/waist-up shot, state the exact framing scale (`extreme close-up of forearm`, `tight bust-up`) and describe ONLY visible parts — never invent off-screen legs, hips, or hidden faces.
 4. CHECK HORIZON & CAMERA ROLL FIRST: Inspect sky/water/horizon, walls, and floor lines before describing body posture. When the horizon or room lines sit tilted or vertical (`Dutch tilt` or `90-degree sideways camera roll`), state the camera roll explicitly while describing the subject's true posture relative to gravity (standing upright in a sideways-rolled frame, rather than falsely claiming they lie flat).
 5. SEPARATE APPEARANCE FROM CHOREOGRAPHY: Keep hair color, skin tone, ethnicity, and clothing descriptions inside `"cast"` and `"outfit"` ONLY (never inside `"shot1"` or `"beats"`, except brief physical garment/prop handling if touched during a move).
@@ -167,8 +167,8 @@ Reply with ONLY a valid JSON object:
     {
       "label": "exact IMAGE / SHOT / BEAT header",
       "shot_size": "extreme_close_up / close_up / medium / wide / extreme_wide / top_down / pov",
-      "camera_move": "camera scale, horizon roll, and movement",
-      "action": "chronological #1->#N progression of visible subjects, posture, limb/hand paths, and gaze"
+      "camera_move": "camera scale, horizon roll, and movement with amplitude",
+      "action": "chronological #1->#N progression of visible subjects, facing vectors (front/3-quarter/rear/turn), footwork/weight transfer, limb/hand paths, prop contact, and gaze"
     }
   ]
 }"""
@@ -254,7 +254,9 @@ def scrub_sheet_leaks(text: str, strip: bool = True) -> str:
 
 
 def _clean_desc(text: str, cap: int = 860, strip_studio: bool = False) -> str:
-    t = re.sub(r"[*#_`>]+", "", text or "")
+    raw_t = re.sub(r"<think>[\s\S]*?</think>", " ", text or "", flags=re.I)
+    raw_t = re.sub(r"^[\s\S]*?</think>\s*", "", raw_t, flags=re.I)
+    t = re.sub(r"[*#_`>]+", "", raw_t)
     t = re.sub(r"^(?:based on|here is|here's|sure|certainly|in this (?:image|picture|frame))[^:.]*[:.]\s*", "", t, flags=re.I)
     t = " ".join(t.split()).strip()
     if strip_studio or t.lower().startswith("anchor:"):
@@ -1242,7 +1244,7 @@ async def _extract_two_pass(complete_fn, strips, strip_headers, strip_meta, prom
         for idx, st_im in enumerate(b_strips):
             hdr = b_hdrs[idx] if idx < len(b_hdrs) else f"IMAGE {start_i + idx + 1}"
             content.append({"type": "text", "text": f"=== {hdr} ==="})
-            content.append({"type": "image_url", "image_url": {"url": encode_pil_mp(st_im, mp=1.15)}})
+            content.append({"type": "image_url", "image_url": {"url": encode_pil_mp(st_im, mp=1.55)}})
         tel_block = "\n".join(m.get("telemetry") or "" for m in b_meta if m.get("telemetry"))
         content.append({"type": "text", "text": f"{STRIP_PASS1_SYSTEM}\n\nTELEMETRY FOR THESE STRIPS:\n{tel_block}"})
         obj_p1, _ = await _extract_json_with_repair(complete_fn, {"role": "user", "content": content}, STRIP_PASS1_SCHEMA, max_tokens=1800)
@@ -1286,7 +1288,7 @@ async def extract_video_to_plan(
     if not video_path or not os.path.isfile(video_path):
         raise ValueError(f"Video file not found: {video_path}")
     mtime = int(os.path.getmtime(video_path))
-    cache_key = f"vidextract_v3|{os.path.abspath(video_path)}|{mtime}|{in_sec:.2f}|{out_sec:.2f}|{max_seconds:.1f}"
+    cache_key = f"vidextract_v4|{os.path.abspath(video_path)}|{mtime}|{in_sec:.2f}|{out_sec:.2f}|{max_seconds:.1f}"
     cached = _load_cache().get(cache_key)
     if isinstance(cached, dict) and cached.get("beats"):
         return _scrub_extracted_result(cached)
@@ -1332,7 +1334,7 @@ async def extract_video_to_plan(
         for idx, st_im in enumerate(strips):
             hdr = strip_headers[idx] if idx < len(strip_headers) else f"IMAGE {idx + 1}"
             content.append({"type": "text", "text": f"=== {hdr} ==="})
-            content.append({"type": "image_url", "image_url": {"url": encode_pil_mp(st_im, mp=1.35)}})
+            content.append({"type": "image_url", "image_url": {"url": encode_pil_mp(st_im, mp=1.55)}})
         content.append({"type": "text", "text": prompt_txt})
         user_msg = {"role": "user", "content": content}
         try:

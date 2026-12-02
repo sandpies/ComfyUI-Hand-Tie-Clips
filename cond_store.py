@@ -44,19 +44,49 @@ def root():
 _CORE_HASH = {}
 
 
-def core_hash(node_cls):
-    """sha256 of the file that defines core's node, so a core update that changes
-    how conditioning is built misses instead of serving the old encode."""
-    try:
-        path = sys.modules[node_cls.__module__].__file__
-        st = os.stat(path)
-    except Exception:  # noqa: BLE001
-        return "?"
+# The text encoder builds the embeddings the cache stores: a core update to
+# either file changes the encode as surely as one to the node's own file did.
+ENCODER_MODULES = ("comfy.text_encoders.minimax", "comfy.text_encoders.qwen3vl")
+
+
+def _file_digest(path):
+    st = os.stat(path)
     k = (path, st.st_size, int(st.st_mtime))
     if k not in _CORE_HASH:
         with open(path, "rb") as fh:
             _CORE_HASH[k] = hashlib.sha256(fh.read()).hexdigest()[:16]
     return _CORE_HASH[k]
+
+
+def _module_file(name):
+    mod = sys.modules.get(name)
+    path = getattr(mod, "__file__", None)
+    if path:
+        return path
+    try:
+        import importlib.util  # noqa: PLC0415
+        spec = importlib.util.find_spec(name)
+        return getattr(spec, "origin", None) if spec else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def core_hash(node_cls):
+    """sha256 of the file that defines core's node and of the MiniMax / Qwen3-VL
+    text encoder files, so a core update that changes how conditioning is built
+    misses instead of serving the old encode."""
+    try:
+        node_d = _file_digest(sys.modules[node_cls.__module__].__file__)
+    except Exception:  # noqa: BLE001
+        return "?"
+    parts = [node_d]
+    for name in ENCODER_MODULES:
+        path = _module_file(name)
+        try:
+            parts.append(_file_digest(path) if path else "-")
+        except OSError:
+            parts.append("-")
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
 
 
 def disk_key(content, clip_fp, vae_fp, audio_vae_fp, core):

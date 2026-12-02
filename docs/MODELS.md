@@ -40,6 +40,7 @@ These call a **local language model** that you run yourself, on any server that 
 | Needs | Folder |
 |---|---|
 | [`viggle_remake_swap_comfyui`](https://huggingface.co/Viggle/Viggle-Remake/blob/main/comfyui/viggle_remake_swap_comfyui.safetensors) (person / head swap) and [`viggle_remake_edit_comfyui`](https://huggingface.co/Viggle/Viggle-Remake/blob/main/comfyui/viggle_remake_edit_comfyui.safetensors) (scene edit), 3.77 GB each. The node loads the right one. | `loras` |
+| *Optional, for **1. Track People** and **2. Paint Shot Pins**:* SAM 3.1 [`sam3.1_multiplex_fp16.safetensors`](https://huggingface.co/Comfy-Org/sam3.1) (1.75 GB), run by ComfyUI's own SAM3 nodes (a ComfyUI recent enough to have them). A plain swap without painted pins does not need it. | `checkpoints` |
 
 ## RefMod tab
 
@@ -102,6 +103,6 @@ hf download openai/whisper-small
 
 The five dials (`htc_motion`, `htc_expression`, `htc_energy`, `htc_life`, `htc_sound`) are built on your machine the first time you use them with `clip` wired to the H3 text encoder, and saved in `models/loras/dials/`. Nothing to download. `HTCMakeSteeringDial` builds your own from `A ||| B` prompt pairs the same way.
 
-## Hand-tie previs (`pin_mech = hand_tie`)
+## Hand-tie previs (`pin_mech = hand_tie`, retired)
 
-Any `qwen3vl_4b*` or `qwen3vl_8b*` text encoder in `text_encoders` (e.g. [`qwen3vl_4b_fp8_scaled`](https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors) or [`qwen3vl_8b_int8_convrot`](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors), which the Qwen Image Forge engines also use).
+`hand_tie` was retired on 2026-12-03: saved graphs that name it render as `auto`, and the previs never loads. Nothing to download. Before that it used any `qwen3vl_4b*` or `qwen3vl_8b*` text encoder in `text_encoders` (e.g. [`qwen3vl_4b_fp8_scaled`](https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors) or [`qwen3vl_8b_int8_convrot`](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/blob/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors), which the Qwen Image Forge engines also use).

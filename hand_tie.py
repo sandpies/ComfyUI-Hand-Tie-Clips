@@ -300,13 +300,32 @@ def quote_spans(text):
     letters or digits is not a quote ("doesn't"), and neither is a possessive on a
     label: the compiler turns "@boss's" into "<Subject 1>'s", and that apostrophe
     shifted every pair after it, so the narration read as the line (10-26).
+
+    Read left to right: a line can only OPEN on an apostrophe that does not
+    follow a letter or digit, so a plural possessive ("the girls' room") is
+    skipped instead of opening a line and swapping narration and line for the
+    rest of the beat; and apostrophes inside an official `<d>...</d>` line
+    ("<d>[English] I don't know</d>") are words, not delimiters.
     """
     text = str(text or "")
-    marks = [m.start() for m in re.finditer(r"'", text)]
-    delims = [i for i in marks
-              if not (i > 0 and (text[i - 1].isalnum() or text[i - 1] == ">")
-                      and i + 1 < len(text) and text[i + 1].isalnum())]
-    return list(zip(delims[0::2], delims[1::2]))
+    dspans = [(m.start(), m.end()) for m in re.finditer(r"<d>.*?</d>", text, re.S)]
+    out, open_at = [], None
+    for m in re.finditer(r"'", text):
+        i = m.start()
+        if any(a <= i < b for a, b in dspans):
+            continue
+        prev = text[i - 1] if i > 0 else ""
+        nxt = text[i + 1] if i + 1 < len(text) else ""
+        if (prev.isalnum() or prev == ">") and nxt.isalnum():
+            continue
+        if open_at is None:
+            if prev.isalnum():
+                continue
+            open_at = i
+        else:
+            out.append((open_at, i))
+            open_at = None
+    return out
 
 
 def quotes_to_d(text):

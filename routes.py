@@ -68,6 +68,13 @@ MV_SONGMAP_STATUS_ROUTE = "/h3_ref_chain/mv/song_map_status"
 MV_SOLVE_ROUTE = "/h3_ref_chain/mv/solve"
 MV_GRAPH_ROUTE = "/h3_ref_chain/mv/build_graph"
 MV_EXTRACT_FRAME_ROUTE = "/h3_ref_chain/mv/extract_frame"
+SWAP_PICK_ROUTE = "/h3_ref_chain/swap/pick_frames"
+SWAP_PAINT_PROMPT_ROUTE = "/h3_ref_chain/swap/paint_prompt"
+SWAP_CHECK_PIN_ROUTE = "/h3_ref_chain/swap/check_pin"
+SWAP_TRACK_SUMMARY_ROUTE = "/h3_ref_chain/swap/track_summary"
+SWAP_PLAN_PINS_ROUTE = "/h3_ref_chain/swap/plan_pins"
+SWAP_PREP_CROP_ROUTE = "/h3_ref_chain/swap/prep_crop"
+SWAP_STITCH_CROP_ROUTE = "/h3_ref_chain/swap/stitch_crop"
 MV_IMPORT_ROUTE = "/h3_ref_chain/mv/import_output"
 STEERING_DIALS_ROUTE = "/h3_ref_chain/dials/list"
 
@@ -1888,6 +1895,24 @@ def register():
                 elif t_name == wardrobe_tag:
                     plate_notes.append(f"Wardrobe plate @{t_name} (<Picture {pic_idx}>): {clean_look}.")
 
+        raw_cuts = (
+            body.get("cuts")
+            if isinstance(body.get("cuts"), list) and body.get("cuts")
+            else None
+        )
+        opening_n = 0
+        if video and (raw_cuts is None or len(ident_tags) >= 2):
+            try:
+                from . import swap_pick as _sp
+                if raw_cuts is None:
+                    raw_cuts = await asyncio.get_running_loop().run_in_executor(
+                        None, lambda: _sp.detect_cuts(video, start_s=start, end_s=end))
+                if len(ident_tags) >= 2:
+                    opening_n = await asyncio.get_running_loop().run_in_executor(
+                        None, lambda: _sp.opening_person_count(video, start_s=start, end_s=end))
+            except Exception:
+                pass
+
         clean_wtext = _planner.scrub_swap_negations(_planner.scrub_swap_pronouns(wardrobe_text))
         try:
             out = await _planner.write_swap_plan(
@@ -1907,7 +1932,11 @@ def register():
                 ident_looks=ident_looks,
                 plate_looks=plate_notes,
                 video_telemetry=clip.get("telemetry") or "",
-                clip_window_s=clip.get("window_s"))
+                clip_window_s=clip.get("window_s"),
+                painted_pins=body.get("painted_pins") if isinstance(body.get("painted_pins"), list) else None,
+                cuts=raw_cuts,
+                include_raw_sheets=bool(body.get("include_raw_sheets")),
+                opening_count=opening_n)
         except _llm.LLMError as exc:
             return web.json_response({"ok": False, "error": str(exc)})
         except Exception as exc:
@@ -2402,6 +2431,18 @@ def register():
                         vocals_only=bool(body.get("vocals_only")),
                         filename_prefix=str(body.get("filename_prefix") or "audio/mv_yue2"),
                     ))
+            elif kind == "sam3_track":
+                got = await asyncio.get_running_loop().run_in_executor(
+                    None,
+                    lambda: _mvs.build_sam3_track_graph(
+                        video=str(body.get("video") or "").strip(),
+                        start_s=float(body.get("start_s") or 0.0),
+                        end_s=float(body.get("end_s") or 0.0),
+                        aspect=str(body.get("aspect") or "").strip(),
+                        max_objects=int(body.get("max_objects") or 6),
+                        threshold=float(body.get("threshold") or 0.5),
+                        force=bool(body.get("force")),
+                    ))
             else:
                 got = await asyncio.get_running_loop().run_in_executor(
                     None,
@@ -2437,14 +2478,195 @@ def register():
         fidx = int(body.get("frame_idx") or 0)
         ts = _secs_or_none(body.get("time_s"))
         out_name = str(body.get("out_name") or "").strip()
+        # The SWAP's own clip window and aspect: frame N here is source[N].
+        start_s = _secs_or_none(body.get("start_s")) or 0.0
+        end_s = _secs_or_none(body.get("end_s")) or 0.0
+        aspect = str(body.get("aspect") or "").strip()
         try:
             got = await asyncio.get_running_loop().run_in_executor(
                 None,
                 lambda: _mvs.extract_clip_frame(
-                    video, frame_idx=fidx, time_s=ts, out_name=out_name))
+                    video, frame_idx=fidx, time_s=ts, out_name=out_name,
+                    start_s=start_s, end_s=end_s, aspect=aspect))
             return web.json_response(got)
         except Exception as exc:  # noqa: BLE001
             print(f"[{TAG}] mv extract_frame failed: {exc!r}", flush=True)
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+    @instance.routes.post(SWAP_PICK_ROUTE)
+    async def _swap_pick_frames(request):
+        import asyncio
+        from . import swap_pick as _sp
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        try:
+            got = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: _sp.pick_frames(
+                    str(body.get("video") or "").strip(),
+                    start_s=_secs_or_none(body.get("start_s")) or 0.0,
+                    end_s=_secs_or_none(body.get("end_s")) or 0.0,
+                    aspect=str(body.get("aspect") or "").strip(),
+                    max_pins=int(body.get("max_pins") or 3),
+                    identities=[i for i in (body.get("identities") or []) if isinstance(i, dict)],
+                    who=[str(w or "") for w in (body.get("who") or [])]))
+            return web.json_response(got)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{TAG}] swap pick_frames failed: {exc!r}", flush=True)
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+    @instance.routes.post(SWAP_PAINT_PROMPT_ROUTE)
+    async def _swap_paint_prompt(request):
+        from . import swap_pick as _sp
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        try:
+            ids = [i for i in (body.get("identities") or []) if isinstance(i, dict)]
+            who = [str(w or "") for w in (body.get("who") or [])]
+            ppl = int(body.get("people") or 0)
+            return web.json_response({"ok": True, "prompt": _sp.paint_prompt(ids, who, ppl),
+                                      "prompts": _sp.pass_prompts(ids, who, ppl)})
+        except Exception as exc:  # noqa: BLE001
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+    @instance.routes.post(SWAP_CHECK_PIN_ROUTE)
+    async def _swap_check_pin(request):
+        import asyncio
+        from . import swap_pick as _sp
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        try:
+            got = await asyncio.get_running_loop().run_in_executor(
+                None, lambda: _sp.check_paint(str(body.get("src") or ""),
+                                              dict(body.get("file") or {})))
+            return web.json_response(got)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{TAG}] swap check_pin failed: {exc!r}", flush=True)
+            return web.json_response({"ok": False, "problem": str(exc)}, status=400)
+
+    @instance.routes.post(SWAP_TRACK_SUMMARY_ROUTE)
+    async def _swap_track_summary(request):
+        import asyncio
+        from . import swap_pick as _sp
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        try:
+            got = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: _sp.track_summary(
+                    str(body.get("track_key") or "").strip(),
+                    video_name=str(body.get("video") or "").strip(),
+                    start_s=_secs_or_none(body.get("start_s")),
+                    end_s=_secs_or_none(body.get("end_s")),
+                    aspect=str(body.get("aspect") or "").strip()))
+            return web.json_response(got)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{TAG}] swap track_summary failed: {exc!r}", flush=True)
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+    @instance.routes.post(SWAP_PLAN_PINS_ROUTE)
+    async def _swap_plan_pins(request):
+        import asyncio
+        from . import swap_pick as _sp
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        try:
+            def _run():
+                key = str(body.get("track_key") or "").strip()
+                meta, _masks = _sp.load_track(key)
+                if meta is None:
+                    raise FileNotFoundError(f"SAM3 track '{key}' not found")
+                vid = str(body.get("video") or meta.get("video") or "").strip()
+                ss = float(_secs_or_none(body.get("start_s")) or meta.get("start_s") or 0.0)
+                es = float(_secs_or_none(body.get("end_s")) or meta.get("end_s") or 0.0)
+                raw_cuts = body.get("cuts")
+                cuts = ([int(c) for c in raw_cuts] if isinstance(raw_cuts, list)
+                        else (_sp.detect_cuts(vid, start_s=ss, end_s=es, n_frames=meta.get("n_frames", 0)) if vid else []))
+                ids = [i for i in (body.get("identities") or []) if isinstance(i, dict)]
+                who = [str(w or "") for w in (body.get("who") or [])]
+                cast = body.get("cast") if isinstance(body.get("cast"), dict) else None
+                max_pins = max(1, min(6, int(body.get("max_pins") or 4)))
+                plan = _sp.plan_from_track(meta, cuts, ids, who=who, max_pins=max_pins, cast=cast)
+                return {"ok": True, "track_key": key, "cuts": cuts, **plan}
+
+            got = await asyncio.get_running_loop().run_in_executor(None, _run)
+            return web.json_response(got)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{TAG}] swap plan_pins failed: {exc!r}", flush=True)
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+    @instance.routes.post(SWAP_PREP_CROP_ROUTE)
+    async def _swap_prep_crop(request):
+        import asyncio
+        from . import swap_pick as _sp
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        try:
+            got = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: _sp.prep_crop_job(
+                    str(body.get("base_file") or "").strip(),
+                    int(body.get("frame_idx") or 0),
+                    str(body.get("track_key") or "").strip(),
+                    int(body.get("obj_id") or 0),
+                    str(body.get("ref_file") or "").strip(),
+                    dict(body.get("ident") or {}),
+                    who_text=str(body.get("who") or ""),
+                    mode=str(body.get("mode") or "replace_person"),
+                    pad=float(body.get("pad") or 0.30)))
+            return web.json_response(got)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{TAG}] swap prep_crop failed: {exc!r}", flush=True)
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+    @instance.routes.post(SWAP_STITCH_CROP_ROUTE)
+    async def _swap_stitch_crop(request):
+        import asyncio
+        from . import swap_pick as _sp
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        try:
+            got = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: _sp.stitch_crop_job(
+                    str(body.get("base_file") or "").strip(),
+                    dict(body.get("painted_file") or {}),
+                    str(body.get("track_key") or "").strip(),
+                    int(body.get("frame_idx") or 0),
+                    int(body.get("obj_id") or 0),
+                    list(body.get("crop_rect") or []),
+                    out_name=str(body.get("out_name") or "").strip()))
+            return web.json_response(got)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{TAG}] swap stitch_crop failed: {exc!r}", flush=True)
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
 
     @instance.routes.post(MV_IMPORT_ROUTE)

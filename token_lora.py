@@ -129,6 +129,28 @@ def parse(sd, dtype=torch.bfloat16):
     return blocks, refiner, other
 
 
+def split_text_by_tags(segments, tags):
+    """`segments` with the "text" span cut into its tag runs: words stay
+    "text" (`minimax_token_tags == 1`), Qwen vision pads (tag 0, a reference
+    picture's patches) become "text_vision", which no strength covers -- the
+    `text` strength is for words. Unchanged when the tags do not match the
+    span's length (or are absent)."""
+    if tags is None or not torch.is_tensor(tags):
+        return list(segments)
+    t = tags.reshape(-1).tolist()
+    out = []
+    for a, b, kind in segments:
+        if kind != "text" or len(t) != b - a:
+            out.append((a, b, kind))
+            continue
+        start = 0
+        for i in range(1, b - a + 1):
+            if i == b - a or t[i] != t[start]:
+                out.append((a + start, a + i, "text" if int(t[start]) == 1 else "text_vision"))
+                start = i
+    return out
+
+
 def spans_for(segments, strengths):
     """[(start, stop, kind)] -> merged [(start, stop, s)] with s != 0."""
     out = []
@@ -265,8 +287,9 @@ class Session:
     def _rows(self, idx, tgt, n):
         key = (idx, tgt)
         c = self.cursor.get(key, 0)
-        if c == 0 and n == self.seq_len:
-            return ("slice", 0)
+        # The VSA tile order first: a permuted qkv call that happens to be
+        # exactly seq_len rows long is still permuted, and the slice shortcut
+        # gave its rows the strengths of the rows in their OLD places.
         if tgt == "attn.qkv_proj" and self.gather is not None:
             total = int(self.gather.numel())
             sel = self.gather[c:c + n]
@@ -275,6 +298,8 @@ class Session:
                                    f"sparse tile order ({c}/{total})")
             self.cursor[key] = 0 if c + n >= total else c + n
             return ("gather", sel)
+        if c == 0 and n == self.seq_len:
+            return ("slice", 0)
         if c + n > self.seq_len:
             raise RuntimeError(f"{TAG}: blocks.{idx}.{tgt} got {n} rows at row {c} of "
                                f"{self.seq_len}: another node changed how H3 feeds this layer")
@@ -572,14 +597,17 @@ class Runtime:
             self._dev[k] = packed
         return self._dev[k]
 
-    def _plan_for(self, lay, spans, packed, dev, dt):
-        """Compile per-rank-signature span execution ops once per layout signature."""
-        pk = (tuple(lay.segments), tuple(tuple(sp) for sp in spans), str(dev), dt)
+    def _plan_for(self, lay, spans, packed, dev, dt, segs=None):
+        """Compile per-rank-signature span execution ops once per layout signature.
+        `segs`: the layout's segments with text split by token tag
+        (`split_text_by_tags`); the layout's own when None."""
+        segs = list(segs) if segs is not None else list(lay.segments)
+        pk = (tuple(segs), tuple(tuple(sp) for sp in spans), str(dev), dt)
         cached = self._step_plans.get(pk)
         if cached is not None:
             return cached
         seg_groups = []
-        for a, b, kind in lay.segments:
+        for a, b, kind in segs:
             grp = KIND_GROUP.get(kind, "")
             act = tuple(
                 (sp_idx, float(sp.strengths.get(grp, 0.0)))
@@ -650,14 +678,18 @@ class Runtime:
             self._step_plans.clear()
 
     def diffusion_wrapper(self, executor, x, timestep, context, transformer_options, *args, **kwargs):
+        if (transformer_options or {}).get("_htc_swap_bypass_token_lora"):
+            return executor(x, timestep, context, transformer_options, *args, **kwargs)
         dm = executor.class_obj
         lay = layout_for(dm, x, context, kwargs.get("minimax_payload"))
-        spans = [spans_for(lay.segments, sp.strengths) for sp in self.specs]
+        segs = split_text_by_tags(
+            lay.segments, (kwargs.get("minimax_payload") or {}).get("text_token_tags"))
+        spans = [spans_for(segs, sp.strengths) for sp in self.specs]
         if not any(spans):
             return executor(x, timestep, context, transformer_options, *args, **kwargs)
         dev, dt = x[0].device, x[0].dtype
         packed = self._on(dev, dt)
-        grouped = self._plan_for(lay, spans, packed, dev, dt)
+        grouped = self._plan_for(lay, spans, packed, dev, dt, segs=segs)
         if not grouped:
             return executor(x, timestep, context, transformer_options, *args, **kwargs)
         patch = _sparse_patch(transformer_options or {})

@@ -20,6 +20,11 @@ python scripts/build_graph.py TEMPLATE.json OUT.json \
   `prompt`.
 - `--sla-heavy` sets `H3SLAAttention` `reference_protection` to Heavy Enforcement when the graph
   has that node; MVs and films with sheets want it.
+- **Films (no `master_audio_file`)**: `--sla htc` (default) replaces the template's
+  `H3SLAAttention` with HTC's `HTCSparseAttention` (manual SLA, keep = the template's
+  sparsity, `sink_mode exact_prefix_rows`: text, reference pictures, voice clips and the
+  target audio stay exact). `--sla plaguekind` keeps `H3SLAAttention` with `protect_audio` on.
+  Unproven on a render until its 8-step A/B; MVs are untouched.
 - **The audit gate:** with `--shot`/`--ref` the script runs `check_plan.py` on the plan with the
   map and writes nothing while any error, warning or lint is unresolved. Errors must be fixed.
   Anything else is fixed or listed in `waivers.json` as `{"match": "text of the line", "why": "the

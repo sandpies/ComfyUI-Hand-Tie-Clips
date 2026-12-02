@@ -62,17 +62,18 @@ ASPECT_DIMENSIONS: dict[str, dict[str, tuple[int, int]]] = {
 }
 
 IMAGE_PROFILE_ORDER = (
+    "minimax_h3_image_swap",
+    "krea2_identity_edit",
+    "minimax_h3_image",
+    "minimax_h3_image_pdmd",
+    "ph3_image",
+    "ph3_image_pdmd",
     "qwen_viggle_6step",
     "qwen_turbo_8step",
     "qwen_unlocked_6step",
     "qwen_base_25step",
     "moss_5gb",
     "pk_h3_image_edit",
-    "minimax_h3_image",
-    "minimax_h3_image_pdmd",
-    "minimax_h3_image_swap",
-    "ph3_image",
-    "ph3_image_pdmd",
 )
 
 SECTION_KINDS = (
@@ -300,6 +301,7 @@ def _detect_image_profiles() -> list[dict[str, Any]]:
         family: str,
         unet: str,
         lora: str = "",
+        lora_2: str = "",
         clip: str = "",
         clip_type: str = "",
         vae: str = "",
@@ -332,6 +334,7 @@ def _detect_image_profiles() -> list[dict[str, Any]]:
             "files": {
                 "unet": unet,
                 "lora": lora,
+                "lora_2": lora_2,
                 "clip": clip,
                 "clip_type": clip_type,
                 "vae": vae,
@@ -638,6 +641,56 @@ def _detect_image_profiles() -> list[dict[str, Any]]:
         note="Pruna P-H3-Image + pDMD 2-NFE LoRA (4 steps at baseline quality, shift 12).",
     )
 
+    has_krea2_nodes = (
+        "Krea2EditModelPatch" in mappings
+        and "Krea2EditGroundedEncode" in mappings
+        and "EmptySD3LatentImage" in mappings
+    )
+    krea2_unet = _pick_first(dm, (
+        "krea2",
+        "kroma-v0.3.1-turbo-opd_int8_convrot_learned.safetensors",
+        "kroma-v0.3.1",
+        "kroma",
+    ))
+    krea2_lora = _pick_first(loras, (
+        "krea2_identity_edit_v1_2_r64.safetensors",
+        "krea2_identity_edit",
+    ))
+    krea2_te = _pick_first(te, (
+        "qwen3vl_4b_int8_convrot.safetensors",
+        "qwen3vl_4b",
+        "qwen3-vl-4b",
+    ))
+    krea2_vae = _pick_first(vaes, (
+        "flux2-vae.safetensors",
+        "flux2-vae_small.safetensors",
+    ))
+    krea2_clip_ok = bool(krea2_te and ("krea2" in ctypes or not ctypes))
+    add_profile(
+        "krea2_identity_edit",
+        "Swap · Krea 2 Identity Edit v1.2 (8-step)",
+        ready=bool(has_krea2_nodes and krea2_unet and krea2_lora and krea2_clip_ok and krea2_vae),
+        supports_edit=True,
+        steps=8,
+        cfg=1.0,
+        sampler="euler",
+        scheduler="simple",
+        family="krea2",
+        unet=krea2_unet,
+        lora=krea2_lora,
+        clip=krea2_te,
+        clip_type="krea2" if "krea2" in ctypes else "qwen_image",
+        vae=krea2_vae,
+        missing=[
+            "" if has_krea2_nodes else "comfyui-krea2edit nodes (Krea2EditModelPatch + Krea2EditGroundedEncode)",
+            "" if krea2_unet else "Krea 2 / Kroma UNET in models/diffusion_models",
+            "" if krea2_lora else "krea2_identity_edit_v1_2_r64.safetensors in models/loras",
+            "" if krea2_te else "qwen3vl_4b text encoder",
+            "" if krea2_vae else "flux2-vae.safetensors",
+        ],
+        note="Krea 2 Identity Edit v1.2 (fit_mode=fit, grounding_px=1024, ref_boost=1.0).",
+    )
+
     return profiles
 
 
@@ -871,6 +924,14 @@ def build_image_graph(
                 "strength_model": 1.0,
             })
         model_ref = [lora_id, 0]
+    lora_2_name = str(files.get("lora_2") or "")
+    if lora_2_name:
+        lora2_id = add_node("LoraLoaderModelOnly", {
+            "model": model_ref,
+            "lora_name": lora_2_name,
+            "strength_model": 1.0,
+        })
+        model_ref = [lora2_id, 0]
 
     if prof.get("adaln_fix"):
         if "HTCAdaLNFix" in mappings:
@@ -951,6 +1012,44 @@ def build_image_graph(
             latent_ref = [lat_id, 0]
         pos_ref = [enc_id, 0]
         neg_ref = [enc_id, 1]
+
+    elif prof["family"] == "krea2":
+        if not refs:
+            raise ValueError("Krea 2 Identity Edit requires at least 1 reference image (<image 1>).")
+        ld_ids = []
+        enc_lat_ids = []
+        for rpath in refs[:2]:
+            ld_id = add_node("LoadImage", {"image": rpath})
+            ev_id = add_node("VAEEncode", {"pixels": [ld_id, 0], "vae": [vae_id, 0]})
+            ld_ids.append(ld_id)
+            enc_lat_ids.append(ev_id)
+        patch_inputs: dict[str, Any] = {
+            "model": model_ref,
+            "source_latent": [enc_lat_ids[0], 0],
+            "vae": [vae_id, 0],
+            "source_image": [ld_ids[0], 0],
+            "fit_mode": "fit",
+            "ref_boost": 1.0,
+            "ref_boost_a": 1.0,
+        }
+        enc_inputs_k2: dict[str, Any] = {
+            "clip": [clip_id, 0],
+            "prompt": txt,
+            "image": [ld_ids[0], 0],
+            "grounding_px": 1024,
+        }
+        if len(ld_ids) > 1:
+            patch_inputs["source_latent_b"] = [enc_lat_ids[1], 0]
+            patch_inputs["source_image_b"] = [ld_ids[1], 0]
+            enc_inputs_k2["image_b"] = [ld_ids[1], 0]
+        patch_id = add_node("Krea2EditModelPatch", patch_inputs)
+        model_ref = [patch_id, 0]
+        pos_id = add_node("Krea2EditGroundedEncode", enc_inputs_k2)
+        zero_id = add_node("ConditioningZeroOut", {"conditioning": [pos_id, 0]})
+        lat_id = add_node("EmptySD3LatentImage", {"width": w, "height": h, "batch_size": 1})
+        pos_ref = [pos_id, 0]
+        neg_ref = [zero_id, 0]
+        latent_ref = [lat_id, 0]
 
     elif prof["family"] == "moss":
         pos_id = add_node("CLIPTextEncode", {"clip": [clip_id, 0], "text": txt})
@@ -1197,6 +1296,81 @@ def build_song_graph(
         "output_kind": "audio",
         "engine": "yue2_core",
         "seed": use_seed,
+    }
+
+
+def build_sam3_track_graph(
+    *,
+    video: str,
+    start_s: float = 0.0,
+    end_s: float = 0.0,
+    aspect: str = "",
+    max_objects: int = 6,
+    threshold: float = 0.5,
+    force: bool = False,
+) -> dict[str, Any]:
+    """Construct a ComfyUI API graph for `HTCSam3Track`, or short-circuit if cached."""
+    from . import sam3_track as _st
+
+    vid = str(video or "").strip()
+    if not vid:
+        raise ValueError("SAM3 track requires a reference clip (`video`).")
+
+    key = _st.track_key(vid, float(start_s or 0.0), float(end_s or 0.0), str(aspect or ""))
+    td = _st.track_dir()
+    jp = os.path.join(td, key + ".json")
+    npz = os.path.join(td, key + ".npz")
+    if not force and os.path.isfile(jp) and os.path.isfile(npz):
+        print(f"[{TAG}] SAM3 track cache hit: {key}", flush=True)
+        return {
+            "cached": True,
+            "output_kind": "track",
+            "track_key": key,
+        }
+
+    mappings = _node_mappings()
+    for need in ("CheckpointLoaderSimple", "CLIPTextEncode", "HTCSam3Track"):
+        if need not in mappings:
+            raise ValueError(f"Missing ComfyUI node '{need}' for SAM3 people tracking.")
+
+    ckpts = _safe_list("checkpoints")
+    sam_ckpt = _pick_first(ckpts, (
+        "sam3.1_multiplex_fp16.safetensors",
+        "sam3.1",
+        "sam3",
+    ))
+    if not sam_ckpt:
+        raise ValueError("SAM3 checkpoint (sam3.1_multiplex_fp16.safetensors) not found in models/checkpoints.")
+
+    graph: dict[str, Any] = {
+        "1": {
+            "class_type": "CheckpointLoaderSimple",
+            "inputs": {"ckpt_name": sam_ckpt},
+        },
+        "2": {
+            "class_type": "CLIPTextEncode",
+            "inputs": {"clip": ["1", 1], "text": "person"},
+        },
+        "3": {
+            "class_type": "HTCSam3Track",
+            "inputs": {
+                "model": ["1", 0],
+                "conditioning": ["2", 0],
+                "video": vid,
+                "start_s": float(start_s or 0.0),
+                "end_s": float(end_s or 0.0),
+                "aspect": str(aspect or ""),
+                "max_objects": max(1, min(16, int(max_objects or 6))),
+                "threshold": max(0.05, min(0.95, float(threshold or 0.5))),
+            },
+        },
+    }
+    return {
+        "prompt": graph,
+        "output_node": "3",
+        "output_kind": "track",
+        "track_key": key,
+        "cached": False,
     }
 
 
@@ -1581,54 +1755,73 @@ def extract_clip_frame(
     frame_idx: int = 0,
     time_s: float | None = None,
     out_name: str = "",
+    start_s: float = 0.0,
+    end_s: float = 0.0,
+    aspect: str = "",
 ) -> dict[str, Any]:
-    """Extract one PNG frame from a video clip in `input/h3_refs/` for Qwen-Viggle painting."""
+    """Extract one PNG frame from a video clip in `input/h3_refs/` for Qwen-Viggle painting.
+
+    `frame_idx` (or `time_s`, seconds) counts on the timeline the SWAP renders
+    from: `media.load_video`'s trimmed (`start_s`/`end_s`) 24 fps clock, so a
+    pin painted on frame N lands on `source[N]` whatever the file's own frame
+    rate. The old seek counted raw file frames from the file's start (a 30 fps
+    clip trimmed at 2 s painted a frame ~2.6 s away from its pin). `aspect`
+    ("9:16 portrait", "16:9", ...) centre-crops like the render's own resize.
+    """
     src = _media.resolve(video_name, kinds={"video"})
     if not src:
         raise FileNotFoundError(f"Video '{video_name}' not found in input/h3_refs/.")
 
     import cv2  # noqa: PLC0415
 
-    cap = cv2.VideoCapture(src)
-    if not cap.isOpened():
-        raise RuntimeError(f"Could not open video '{video_name}'.")
-    try:
-        fps = float(cap.get(cv2.CAP_PROP_FPS) or 24.0)
-        total = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 1))
-        if time_s is not None and float(time_s) >= 0:
-            idx = int(round(float(time_s) * fps))
-        else:
-            idx = int(frame_idx or 0)
-        idx = max(0, min(total - 1, idx))
-        cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
-        ok, bgr = cap.read()
-        if not ok or bgr is None:
-            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-            ok, bgr = cap.read()
-            idx = 0
-        if not ok or bgr is None:
-            raise RuntimeError(f"Failed to decode frame {idx} from '{video_name}'.")
-        dest_dir = _media.refs_dir(create=True)
-        stem = _SAFE_NAME.sub("_", os.path.splitext(os.path.basename(video_name))[0]).strip("_") or "clip"
-        target_base = _SAFE_NAME.sub("_", os.path.basename(out_name or f"_swap_src_{stem}_f{idx}.png"))
-        if not target_base.lower().endswith(".png"):
-            target_base += ".png"
-        out_path = os.path.join(dest_dir, target_base)
-        if not cv2.imwrite(out_path, bgr):
-            raise RuntimeError(f"Failed writing extracted frame '{target_base}'.")
-        h, w = bgr.shape[:2]
-    finally:
-        cap.release()
+    if time_s is not None and float(time_s) >= 0:
+        idx = int(round(float(time_s) * _media.TARGET_VIDEO_FPS))
+    else:
+        idx = max(0, int(frame_idx or 0))
+    rgb, src_i = _media.clip_frame(video_name, idx, start=float(start_s or 0.0),
+                                   end=float(end_s or 0.0))
+    if rgb is None:
+        raise RuntimeError(f"Failed to decode frame {idx} from '{video_name}'.")
+    rgb = center_crop_to_aspect(rgb, aspect)
+    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    dest_dir = _media.refs_dir(create=True)
+    stem = _SAFE_NAME.sub("_", os.path.splitext(os.path.basename(video_name))[0]).strip("_") or "clip"
+    target_base = _SAFE_NAME.sub("_", os.path.basename(out_name or f"_swap_src_{stem}_f{idx}.png"))
+    if not target_base.lower().endswith(".png"):
+        target_base += ".png"
+    out_path = os.path.join(dest_dir, target_base)
+    if not cv2.imwrite(out_path, bgr):
+        raise RuntimeError(f"Failed writing extracted frame '{target_base}'.")
+    h, w = bgr.shape[:2]
 
     return {
         "ok": True,
         "filename": os.path.basename(out_path),
         "frame_idx": idx,
-        "total_frames": total,
-        "fps": round(fps, 3),
+        "source_frame": int(src_i),
+        "fps": _media.TARGET_VIDEO_FPS,
         "width": int(w),
         "height": int(h),
     }
+
+
+def center_crop_to_aspect(arr, aspect):
+    """`arr` `[H,W,C]` centre-cropped to `aspect` the way `common_upscale(...,
+    "center")` crops before it scales (the SWAP source resize). No-op when
+    `aspect` has no `W:H` in it."""
+    m = re.search(r"(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)", str(aspect or ""))
+    if not m or float(m.group(2)) <= 0:
+        return arr
+    new_aspect = float(m.group(1)) / float(m.group(2))
+    h, w = int(arr.shape[0]), int(arr.shape[1])
+    old_aspect = w / float(h)
+    if old_aspect > new_aspect:
+        x = round((w - w * (new_aspect / old_aspect)) / 2)
+        return arr[:, x:w - x] if x > 0 else arr
+    if old_aspect < new_aspect:
+        y = round((h - h * (old_aspect / new_aspect)) / 2)
+        return arr[y:h - y] if y > 0 else arr
+    return arr
 
 
 def _safe_output_path(filename: str, subfolder: str = "", output_type: str = "output") -> str:

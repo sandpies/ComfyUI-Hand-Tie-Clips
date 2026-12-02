@@ -31,7 +31,7 @@ then change the line here.
 - Closes written "alone in the frame, nobody else is in the frame", with a short place, not the wide's full spot phrase.
 - Three speakers in a chosen order, each line its own shot with the speaker alone; after the last line, the mouth closed and a sound named.
 - Voiced rows on speaking hops only; five voiced characters across a film, at most three per hop, about two words a second.
-- A lower-face skull half-mask that sings or speaks through the jaw ("the jaw ... working with every word"); a masked character masked from the first frame, the phrase naming what shows round the mask.
+- A lower-face skull half-mask that sings or speaks through the jaw ("the jaw ... working with every word"); a masked character masked from the first frame, the phrase naming what shows round the mask. It works, but the mask's teeth open and close like a mouth; the user did not want that on Ghosty (Sulphur 12-01). For a rigid mask write it as one fixed piece ("its skull teeth clenched shut and unmoving"), the voice "coming from behind the rigid skull mask", and the brows and eyes acting. Not yet rendered.
 - Named pose hits that land on the downbeat and freeze, in place of "dances".
 - Symmetric character designs hold identity across angles.
 - Simultaneous actions bound with "and / while / as / ;", sequence with "then".
@@ -58,8 +58,13 @@ then change the line here.
 - A plate's contents listed in the beat: the shot went wide to show it all.
 - "Into the camera": the camera travelled toward the lens. Write "her eyes on the lens".
 - A close carrying the wide's full spot phrase: a second full-body copy appeared behind.
+- A single "alone in the frame" whose spot names the thing a neighbour is working at ("just to the right of the espresso machine" while @b's hands are on it): the shot went wide enough to draw the machine, with nobody at it, and @b read as gone from the scene (Sulphur EP03 hop 3). A tighter close with the short place still left a gap at the frame edge (re-render, same complaint). When the neighbour stands right beside the speaker, cover the line as a two-shot with both in frame, each with business and a mouth state.
 - A hop's end state in its own short last window: a hard cut there.
+- A continuation's first line at 1.0 s: sound runs early, so its first words fell inside the dropped 0.92 s join and were cut ("Silver comes" lost, Sulphur EP03 r6 hop 2). Start a continuation's first line at 2 s or later.
 - A recurring prop held by words alone: the design changed every time.
+- An entrance through the street door shot from the plate's REVERSE panel ("pushes the glass street door open"): a second, invented door appeared at the frame edge and he came in through it (Sulphur EP03, twice). Open the shot with him already a step inside, or keep the door out of the frame.
+- Speaker numbers changing between a hop and its continuation (each hop numbered S1 = first to speak): the continuation's voices followed the previous hop's numbers, so the timbres swapped (Sulphur EP03 heavyref hops 2-3; hops with unchanged numbers held). The node now puts every hop in speaking order: the first speaker is Picture 1, Audio 1 and S1 (the passing three-voice test had exactly that; EP03 v7's mixed hops 1, 4, 5, 6 had the first speaker at Audio 2 / S2).
+- Timed windows (`At mm:ss-mm:ss`) in multi-shot dialogue hops: lines landed in the shot before or after their own and on the wrong mouth (Sulphur EP03 heavyref); the same lines written as shots in order with no timestamps held in a single-hop test.
 - A run away from the camera without "her back to the camera": played in reverse. A run toward a place shot from in front: the place came out behind her.
 - "From beside @b" with the two apart: @b drawn at the speaker's shoulder.
 - A masked face with no mouth state, or nodding in a close, on a speaking hop: the mask spoke.
@@ -83,6 +88,7 @@ then change the line here.
 - A near-photographic plate in an anime piece: the body came out realistic.
 - One gesture for a whole window ("slicing one hand on every beat"): it looped. Many short timed windows inside one take: stutter cuts.
 - The same to-lens rap clause on every shot of an MV: a slideshow.
+- A multi-view location sheet of one interior written loosely (angle names per panel, rotation left to the model): across five image models the free-standing furniture moved between panels (Sulphur Coughy 11-30). What then held (12-01, first try): a header "strictly consistent across all panels"; solid windowless side walls (fewer things to place); counts as "strictly three", "one single"; furniture fixed absolutely ("squared straight against the front-left wall, never angled"); every panel listing what sits left and right in it. A bad panel is blanked, the rest kept.
 - Post: a short speed ramp, a breathing letterbox, colour isolation from a loose matte, a kaleidoscope over a face, a text ring at face height. Edit grade: `colorhold` on flames leaked onto skin.
 
 ## Unproven: one failure each, test before a piece depends on it
@@ -94,7 +100,9 @@ then change the line here.
 - A `motion_context` restart on a stack with sheets put the sheet in frame 0; the hard-cut continuation (above) is the alternative, not yet A/B'd.
 - `sand_tie` dialogue with one line per timed sentence and every window ending on a line-free action.
 - Dialogue at about two words a second without gibberish or swapped mouths.
-- Voices kept clearly apart in pitch and texture (close voices swapped timbre).
+- Three voice clips on one hop: held on `heavyref_handtie_anatomy` (Sulphur 12-01 single-hop test, no timestamps, user: "every sound came out good"), but both passes were one seed, and the 7-hop EP03 v7 on the same stack still mixed voices; on the user's hybrid stack (Sulphur 12-01 voice tests, real clips 224/160/131 Hz, all lines tagged) one of the three lost its clip and took another's timbre (Silver drifted into SP's range mid-line); stock ref2va and Singularity v2 with a turbo did worse. Two voices per hop held. Until retested: at most two voiced rows per hop, the third person silent (voiceless row) on that hop.
+- Voices kept clearly apart in pitch and texture (close voices swapped timbre). Sulphur EP03 r6: Ghosty (146 Hz, masked) vs SP (152 Hz): rough voice-print check put 6 of 9 Ghosty lines in another voice; Silver (84 Hz) 5 of 5 held, even with every line tagged `(Sx) <d>[...]` and a voice map on every hop.
+- A missing accent can be a swapped voice: Ghosty's clip is clearly Latino, yet his accent was faint in EP03 r6, because most of his lines came out in SP's voice. Fix the swap first.
 - Three plates of one room from one floor plan, or edited from one master picture.
 - `dialogue_lock` on `motion_context`: safe, never yet seen removing babble.
 - A prop sheet for a prop that changes state.

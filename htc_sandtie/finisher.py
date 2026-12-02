@@ -163,21 +163,29 @@ _EACH_PLURAL_RX = re.compile(
 
 
 def _scrub_multi_subject_pronouns(text: str, subject_count: int) -> str:
-    """Rewrite plural pronouns (`they`/`them`/`their`) and subject-level `both` in 2+ subject prose."""
+    """Rewrite vague pronouns (`they`/`them`/`their`, `he`/`she`/`his`) and `each performer` to `<Subject N>` handles."""
     n_subj = int(subject_count or 0)
-    if n_subj < 2:
-        return str(text or "")
-    pair_lbl = "<Subject 1> and <Subject 2>" if n_subj == 2 else "the performers"
-    poss_plural = "both performers'" if n_subj == 2 else "the performers'"
     c = str(text or "")
+    if n_subj == 1:
+        c = re.sub(r"\b(?:he|she|they)\s+(?:is|are)\b|\b(?:he's|she's|they're)\b", "<Subject 1> is", c, flags=re.I)
+        c = re.sub(r"\b(?:he|she|they)\s+(?:was|were)\b", "<Subject 1> was", c, flags=re.I)
+        c = re.sub(r"\b(?:he|she|they)\s+(?:has|have)\b|\b(?:they've)\b", "<Subject 1> has", c, flags=re.I)
+        c = re.sub(r"\b(?:theirs?|his|hers)\b", "<Subject 1>'s", c, flags=re.I)
+        c = re.sub(r"\b(?:himself|herself|themselves|them|they|him|he|she)\b", "<Subject 1>", c, flags=re.I)
+        return c
+    if n_subj < 2:
+        return c
+    pair_lbl = "<Subject 1> and <Subject 2>" if n_subj == 2 else "the subjects"
+    poss_lbl = "<Subject 1> and <Subject 2>'s" if n_subj == 2 else "the subjects'"
     if n_subj == 2:
         c = _BOTH_SUBJ_ACT_RX.sub(pair_lbl, c)
     c = re.sub(r"\bthey(?:\s+are|'re)\b", f"{pair_lbl} are", c, flags=re.I)
     c = re.sub(r"\bthey\s+were\b", f"{pair_lbl} were", c, flags=re.I)
     c = re.sub(r"\bthey(?:\s+have|'ve)\b", f"{pair_lbl} have", c, flags=re.I)
-    c = _THEIR_PLURAL_RX.sub(poss_plural, c)
-    c = re.sub(r"\btheirs?\b", "each performer's", c, flags=re.I)
-    c = _EACH_PLURAL_RX.sub(poss_plural, c)
+    c = _THEIR_PLURAL_RX.sub(poss_lbl, c)
+    c = re.sub(r"\btheirs?\b", poss_lbl, c, flags=re.I)
+    c = _EACH_PLURAL_RX.sub(poss_lbl, c)
+    c = re.sub(r"\beach\s+performer(?:'s|\u2019s)\b", poss_lbl, c, flags=re.I)
     c = re.sub(r"\bthemselves\b", "each other", c, flags=re.I)
     c = re.sub(r"\b(?:them|they)\b", pair_lbl, c, flags=re.I)
     return c
@@ -493,6 +501,9 @@ def _sanitize_audio_sections(block: str, silent: bool = False) -> str:
         cleaned = re.sub(r"<d>.*?</d>", "", cleaned, flags=re.S | re.I)
         cleaned = re.sub(r"</?d>", "", cleaned, flags=re.I)
         cleaned = re.sub(r"\{[^{}\n]{2,60}\}", "", cleaned)
+        cleaned = re.sub(r",?\s*\bcomma-separated(?:\s+(?:while|no|without)\s+semicolons?)?\b[^.\n]*", "", cleaned, flags=re.I)
+        cleaned = re.sub(r"\(\s*no\s+semicolons?\s*\)", "", cleaned, flags=re.I)
+        cleaned = re.sub(r",\s*,+", ", ", cleaned).strip(" ,")
         if fld == "overall_soundscape:":
             if cleaned.strip().upper() == "N/A":
                 cleaned = "N/A"
@@ -1466,6 +1477,10 @@ def build_pass2_audit_checklist(
                 for wo in ward_opts
             )
             checks.append(f"WARDROBE LOCK: Keep the selected attire ({w_clean}) consistent across EVERY beat, preserving any explicit displacement state.")
+    if len(lab.get("subjects") or {}) >= 2:
+        checks.append(
+            "PER-SUBJECT WARDROBE & FOOTWEAR ISOLATION: Keep each subject's garments and footwear (or bare feet) strictly bound to their own `<Subject N>`; never merge two subjects' outfits or shoes into `both performers'` / `each performer's` / `their`."
+        )
 
     place_opts = _cat.resolve_dial_opts("place", flavors.get("place"))
     if place_opts:

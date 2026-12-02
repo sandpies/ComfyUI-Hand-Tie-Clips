@@ -333,11 +333,14 @@ const REFINE_V2_HIDDEN = new Set([
 // remaining in Python's INPUT_TYPES so older saved workflows and unit tests
 // still validate cleanly.
 const HIDDEN_COMBO_OPTIONS = {
-    pin_mech: new Set(["addguide", "hand_tie_mc", "windowed"]),
+    // hand_tie / hand_tie_mc retired 12-02: the node renders them as auto.
+    pin_mech: new Set(["addguide", "hand_tie", "hand_tie_mc", "windowed"]),
     upsample_redraw: new Set(["regen2k", "recipe", "ic"]),
+    dry_run: new Set(["previs"]),   // hand-tie's previs; retired with it
 };
 const COMBO_UI_ALIAS = {
-    pin_mech: { hand_tie_mc: "hand_tie", addguide: "auto", windowed: "sand_tie" },
+    pin_mech: { hand_tie: "auto", hand_tie_mc: "auto", addguide: "auto", windowed: "sand_tie" },
+    dry_run: { previs: "on" },
     upsample_redraw: {
         regen2k: "open_h3_regenerate_2k_r256pp_bf16.safetensors",
         recipe: "open_h3_regenerate_2k_r256pp_bf16.safetensors",

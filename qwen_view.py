@@ -144,6 +144,22 @@ def register(tensor, retention, path=None, render_area=0, tag="", qwen_mp=0.0):
     return None
 
 
+def register_view(tensor, view, tag=""):
+    """Show Qwen `view` (`[1,H,W,3]`, 0..1) for `tensor`: a RefMod picture
+    already made at its row's `qwen_mp`. Without this, `ref_image_size=match`
+    shrank it to the render's area before Qwen saw it, whatever the row said."""
+    if tensor is None or view is None or getattr(view, "ndim", 0) != 4:
+        return None
+    v = view[:1].float().clamp(0, 1)
+    h, w = int(v.shape[1]), int(v.shape[2])
+    th, tw = _fit(h, w, h * w)
+    v = _resize(v, th, tw)
+    _REGISTRY[id(tensor)] = (tensor, v)
+    print(f"[{TAG}] @{tag}: Qwen sees the RefMod picture at {tw}x{th} "
+          f"(row qwen_mp)", flush=True)
+    return v
+
+
 def cap_refmod_looks(looks, max_frames=4):
     """Down-sample multi-frame RefMod `looks` `[N,H,W,3]` for Qwen vision efficiency."""
     if looks is None or looks.ndim != 4 or int(looks.shape[0]) <= int(max_frames or 4):

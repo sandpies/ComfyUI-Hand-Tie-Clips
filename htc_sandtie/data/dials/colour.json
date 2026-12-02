@@ -341,6 +341,86 @@
       "group": "Natural & Film Stocks",
       "domain": "general",
       "rule": "candid 16mm documentary color balance with natural mixed tungsten-and-daylight temperature, honest muted shadow tones, and crisp natural contrast bite"
+    },
+    {
+      "id": "colour_a24_warm_shadow_film",
+      "label": "🎞️ A24 Warm Film (Cream Highlights & Deep Olive Blacks)",
+      "group": "Film & Natural",
+      "key": "warm film",
+      "rule": "rich organic film grade with creamy sunlit highlights, true natural skin tones, and velvety deep olive-charcoal shadows",
+      "domain": "general"
+    },
+    {
+      "id": "colour_hongkong_emerald_amber",
+      "label": "🏮 HK Neon Noir (Emerald Shadows & Tungsten Gold)",
+      "group": "Stylized, Neon & Monochrome",
+      "key": "emerald amber",
+      "rule": "lush 90s Hong Kong tungsten-and-emerald color grade with deep jade shadows and glowing amber-red practical highlights",
+      "domain": "general"
+    },
+    {
+      "id": "colour_bleach_bypass_grit",
+      "label": "⚔️ Bleach-Bypass Action Grit (High Contrast Silver)",
+      "group": "Cool & Night",
+      "key": "bleach bypass",
+      "rule": "desaturated silver-retained bleach-bypass grade with steely highlights, crushed obsidian shadows, and visceral tactile contrast",
+      "domain": "combat_action"
+    },
+    {
+      "id": "colour_fuji_eterna_soft",
+      "label": "🌸 Fuji Eterna Soft Pastel Daylight",
+      "group": "Natural & Film Stocks",
+      "key": "fuji eterna",
+      "rule": "gentle Fujifilm Eterna cinema grade with airy pastel highlights, clean milky skin tones, and soft low-contrast shadow roll-off",
+      "domain": "general"
+    },
+    {
+      "id": "colour_b_w_silver_gelatin",
+      "label": "🖤 Silver-Gelatin Monochrome Cinema",
+      "group": "Stylized, Neon & Monochrome",
+      "key": "monochrome",
+      "rule": "crisp high-contrast black-and-white silver-gelatin cinema grade with luminous skin highlights and deep velvet blacks",
+      "domain": "general"
+    },
+    {
+      "id": "colour_synthwave_magenta_cyan",
+      "label": "🕹️ Synthwave Electric Magenta & Cyan",
+      "group": "Stylized, Neon & Monochrome",
+      "key": "magenta cyan",
+      "rule": "saturated electric magenta and icy cyan dual-tone color grade with glowing neon midtones and deep midnight violet blacks",
+      "domain": "general"
+    },
+    {
+      "id": "colour_desert_ochre_teal",
+      "label": "🏜️ Sun-Bleached Ochre & Deep Teal Sky",
+      "group": "Warm & Golden",
+      "key": "ochre teal",
+      "rule": "sun-baked desert ochre and copper skin warmth balanced against crisp deep teal sky gradients",
+      "domain": "combat_action"
+    },
+    {
+      "id": "colour_velvet_espresso_gold",
+      "label": "☕ Velvet Espresso & Warm Amber Cream",
+      "group": "Warm & Golden",
+      "key": "espresso gold",
+      "rule": "rich roasted espresso browns, warm honeyed amber highlights, and cozy late-night tungsten skin tones",
+      "domain": "general"
+    },
+    {
+      "id": "colour_giallo_crimson_cobalt",
+      "label": "🔪 Giallo Crimson, Cobalt & Deep Velvet Black",
+      "group": "Stylized, Neon & Monochrome",
+      "key": "giallo crimson",
+      "rule": "saturated 70s Giallo color palette pairing rich blood-crimson highlights with deep cobalt-blue shadows and glossy obsidian blacks",
+      "domain": "general"
+    },
+    {
+      "id": "colour_nordic_ice_slate",
+      "label": "🧊 Nordic Desaturated Ice-Slate & Pale Flesh",
+      "group": "Cool & Night",
+      "key": "nordic slate",
+      "rule": "crisp Nordic thriller grade with cool desaturated slate-blues, clean silver highlights, and restrained natural skin tones",
+      "domain": "general"
     }
   ]
 }

@@ -283,6 +283,104 @@
       "group": "00 · Cinema & Action Leads",
       "rule": "a tall graceful European woman in her mid-twenties with luminous fair skin, sculpted cheekbones, copper-auburn waves, and emerald eyes",
       "domain": "general"
+    },
+    {
+      "id": "arch_kpop_main_dancer_idol",
+      "label": "🎤 K-Pop Main Dancer Idol (Razor-Sharp Stage Presence)",
+      "group": "00 · Glamour, Ethnic & Cosplay Archetypes",
+      "rule": "poised, hyper-expressive Korean pop main-dancer energy with crisp posture, laser-focused lens eye contact, and effortless athletic precision",
+      "domain": "general"
+    },
+    {
+      "id": "arch_noir_weary_detective",
+      "label": "🕵️ Noir Weary Detective (Dry, Guarded & Observant)",
+      "group": "00 · Cinema & Action Leads",
+      "rule": "measured, world-weary noir investigator demeanor with unhurried weight shifts, sharp scanning eyes, and understated gravelly poise",
+      "domain": "general"
+    },
+    {
+      "id": "arch_cyber_courier_runner",
+      "label": "⚡ Cyber Street-Runner (Agile, Alert & Kinetic)",
+      "group": "00 · Cinema & Action Leads",
+      "rule": "wiry, hyper-alert urban street-runner with coiled athletic posture, quick head-checks, and razor-sharp parkour reflexes",
+      "domain": "combat_action"
+    },
+    {
+      "id": "arch_deadpan_barista_skeptic",
+      "label": "☕ Deadpan Late-Night Barista (Dry Wit & Tired Charm)",
+      "group": "00 · Cinema & Action Leads",
+      "rule": "dry, deadpan late-night counter worker with minimal wasted motion, raised-brow skepticism, and effortless comedic timing",
+      "domain": "general"
+    },
+    {
+      "id": "arch_high_fashion_muse",
+      "label": "📸 High-Fashion Runway Muse (Sculptural & Commanding)",
+      "group": "00 · Glamour, Ethnic & Cosplay Archetypes",
+      "rule": "cool, sculptural editorial model presence with elongated neck lines, unblinking lens command, and fluid runway stride",
+      "domain": "general"
+    },
+    {
+      "id": "arch_tactical_cqb_specialist",
+      "label": "🔫 Tactical CQB Specialist (Calm Precision Under Fire)",
+      "group": "00 · Cinema & Action Leads",
+      "rule": "disciplined close-quarters tactical operator with squared shoulders, tight elbows, economy of motion, and ice-cold focus",
+      "domain": "combat_action"
+    },
+    {
+      "id": "arch_villainy_sinister",
+      "label": "🖤 Villainy: Sinister & Calculating Mastermind",
+      "group": "00 · Villainy & Dark Moods",
+      "rule": "menacing, unhurried predatory stillness with half-lidded calculating eyes, subtle knowing smirk, and poised deliberate posture",
+      "domain": "general"
+    },
+    {
+      "id": "arch_villainy_creepy",
+      "label": "🕸️ Villainy: Creepy & Unsettlingly Still",
+      "group": "00 · Villainy & Dark Moods",
+      "rule": "eerie unnatural stillness with wide unblinking eyes, slight slow head-tilts, and softly whispered intensity",
+      "domain": "general"
+    },
+    {
+      "id": "arch_villainy_cold",
+      "label": "🧊 Villainy: Ice-Cold & Detached Aristocrat",
+      "group": "00 · Villainy & Dark Moods",
+      "rule": "glacial emotional detachment with razor-straight spine, minimal blinking, clipped chin-up gaze, and zero wasted motion",
+      "domain": "general"
+    },
+    {
+      "id": "arch_villainy_unhinged",
+      "label": "⚡ Villainy: Unhinged & Volatile Manic Energy",
+      "group": "00 · Villainy & Dark Moods",
+      "rule": "erratic volatile tension with sudden sharp head snaps, widening manic eyes, tight jaw grins, and unpredictable weight shifts",
+      "domain": "combat_action"
+    },
+    {
+      "id": "arch_villainy_seductive",
+      "label": "🌹 Villainy: Seductive & Velvet-Voiced Temptress",
+      "group": "00 · Villainy & Dark Moods",
+      "rule": "languid hypnotic allure with slow-lidded gaze, knowing curved smile, unhurried shoulder lean, and magnetic proximity",
+      "domain": "general"
+    },
+    {
+      "id": "arch_villainy_corrupted",
+      "label": "🟣 Villainy: Corrupted & Shadow-Tainted Vessel",
+      "group": "00 · Villainy & Dark Moods",
+      "rule": "heavy darkened presence with shadowed brow, strained clenched posture, and pulsing dark-aura intensity",
+      "domain": "combat_action"
+    },
+    {
+      "id": "arch_villainy_dread",
+      "label": "🌑 Villainy: Oppressive Dread & Looming Threat",
+      "group": "00 · Villainy & Dark Moods",
+      "rule": "heavy looming gravity with slow deliberate forward steps, bowed-brow stare, and suffocating silent pressure",
+      "domain": "general"
+    },
+    {
+      "id": "arch_villainy_impish",
+      "label": "😈 Villainy: Impish & Mischievous Trickster",
+      "group": "00 · Villainy & Dark Moods",
+      "rule": "playful wicked mischief with raised-brow side-glances, cocky crooked grin, and light springy step",
+      "domain": "general"
     }
   ]
 }

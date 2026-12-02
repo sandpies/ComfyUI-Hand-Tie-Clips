@@ -43,14 +43,14 @@ tags:
   </video>
 </div>
 <div align="center">
-  <p><strong>Hand-Tie 10x8s example</strong></p>
+  <p><strong>Hand-Tie 10x8s example (<code>hand_tie</code>, now retired)</strong></p>
   <video controls preload="metadata" width="50%" style="max-width:480px; border-radius:8px;" src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/hand-tie-10hop-00138.mp4">
     <source src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/hand-tie-10hop-00138.mp4" type="video/mp4">
     <source src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/hand-tie-10hop-00138.mp4" type="video/mp4">
   </video>
 </div>
 <div align="center">
-  <p><strong>Hand-Tie music video: 12x15s, one take, the song locked (<code>master_audio_file</code>)</strong></p>
+  <p><strong>Hand-Tie music video: 12x15s, one take, the song locked (<code>master_audio_file</code>; <code>hand_tie</code>, now retired)</strong></p>
   <video controls preload="metadata" width="40%" style="max-width:360px; border-radius:8px;" src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/hand-tie-mv-hold-me-anyway.mp4">
     <source src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/hand-tie-mv-hold-me-anyway.mp4" type="video/mp4">
     <source src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/hand-tie-mv-hold-me-anyway.mp4" type="video/mp4">
@@ -73,12 +73,12 @@ tags:
 
 ---
 
-## Three Ways to Join Shots (`pin_mech`)
+## Ways to Join Shots (`pin_mech`)
 
 | Mode | Status & Best Use Case | How It Works & Honest Tradeoffs |
 |---|---|---|
 | **`motion_context`** *(Default — Built-In)* | **Stable** — Continuous relays (~5–6 hops on Turbo, ~7–8 hops on non-Turbo with Refine) & multi-scene `restart` cuts | Built directly into Hand Tie Clips (no separate node install required; credit to [NikoDemon80's ComfyUI-H3-Motion-Context](https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context) for the latent-slice + end-aligned audio timeline design). Relays the previous hop's sampler AV latent into the next hop with in-latent head inpainting and distribution locking — and resets cleanly on `restart` cuts. |
-| **`hand_tie`** *(Single-Take Previs)* | **Public Experimental** — Continuous one-location walking vlogs & tracking shots ([🎬 10-Hop 72 s Example](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/hand-tie-10hop-00138.mp4)), and one-take music videos on a `master_audio_file` ([🎬 12-Hop 2:51 MV](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/hand-tie-mv-hold-me-anyway.mp4)) | Renders one low-res single-take bridge previs first and ties each full-res hop's opening and closing 0.9 s to those clean windows via 7 per-step Motion-Context keyframes (with muted-window audio stripping and ambient floor locking) so hops never copy texture from each other.<br><br>**Previs Compiler Model (Recommended in `ComfyUI/models/text_encoders/`):** Drop any `qwen3vl_4b*.safetensors` or `qwen3vl_8b*.safetensors` into `models/text_encoders/` — e.g. [`qwen3vl_4b_fp8_scaled.safetensors` (Comfy-Org)](https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors), [`qwen3vl_4b` (silveroxides/K2Q)](https://huggingface.co/silveroxides/K2Q/tree/main/qwen3vl_4b), or [`qwen3vl_8b_int8_convrot.safetensors` (Comfy-Org)](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors). It loads at the start of the run to compile your beats into continuous bridge moments and unloads from VRAM before H3 starts.<br><br>**Caveat:** Because every hop must meet its bridge window, beats that ask for a sudden location change, hard camera angle jump, or fast prop action across a join can cause the previs to cut or morph. It works best when the camera and subject flow continuously in one setting, and may occasionally need a seed re-roll if a beat moves too far. |
+| **`hand_tie`** *(Retired 2026-12-03)* | **Retired** — no longer in the RUN list. Saved graphs that name `hand_tie` / `hand_tie_mc` still load and render as `auto` (the log says so); for one continuous shot use `sand_tie`. | The previs bridge never became reliable enough to recommend, so it is off until a better mechanism exists. Older showcase renders: [🎬 10-Hop 72 s](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/hand-tie-10hop-00138.mp4), [🎬 12-Hop 2:51 MV](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/hand-tie-mv-hold-me-anyway.mp4). |
 | **`sand_tie`** *(One Continuous Take)* | **New** — Long continuous takes with no joins: a whole song as one walking shot ([🎬 2:03 One-Take MV](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/sand-tie-mv-walk-me-through-the-night.mp4)), a two-person scene that moves from street to boardwalk to bench ([🎬 52 s Two-Person Take](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/sand-tie-two-person-place-change-52s.mp4)), selfie vlogs ([🎬 65 s Walking Selfie, upsampled](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/sand-tie-walking-selfie-65s.mp4)). Song-locked (`master_audio_file`) takes keep lip sync for the whole song. | Each take (every hop up to the next `anchor: restart`) is rendered as **one video**: its hops are overlapping windows, each drawn continuing the one before it, then the whole take is finished together, so there is no join to see. Retake one hop and only that hop's window is re-drawn between its kept neighbours. `tone_lock` keeps a long take from drifting brighter window after window. Write every hop of a take with the same camera sentence and the action on an `At mm:ss-mm:ss,` timeline (PROMPTING.md, "One continuous take"); WRITE does this for you.<br><br>**Needs** a ComfyUI with MiniMax H3 context windows ([Comfy-Org/ComfyUI#17425](https://github.com/Comfy-Org/ComfyUI/pull/17425)) and `overlap` 0.9 s; without it the node says so before encoding anything. A take decodes into a self-deleting temp file on disk, so a 2-minute take does not have to fit in RAM. |
 
 **How references are shown to the text encoder.** Core hands Qwen3-VL the same small copy of a reference that the video model gets, so a big character sheet reaches it as a thumbnail. HTC shows Qwen its own view instead, chosen by the row's retention: character sheets and garments (`fully_preserved`, `partially_copy`) from the original file at about 1 MP (or the render's size, if larger), props small, everything else as Core sends it. The video model's copy is unchanged, so render time barely moves. To override it for one picture, set the `qwen` box on its REFS row (0.3-8 MP; blank = auto). The log shows `@tag: Qwen sees the original at WxH`.
@@ -147,14 +147,13 @@ The Starter note lists the files a plain chain run loads. Everything else is opt
 |---|---|
 | **Upsample** (RUN tab) | Latent upscaler (`latent_upscale_models`) + Regen2K LoRA; `ic` adds the IC + HyperFlow LoRAs on the plain ref2va DiT |
 | **WRITE, SandTie (STANDARD), Studio lyrics** | A local language model on any OpenAI-compatible server (LM Studio, llama.cpp, Ollama, KoboldCpp, vLLM…), loaded with **16k+ context**; a **vision** model for Eye Scan and start-image reading |
-| **SWAP tab** | Viggle Remake `swap` + `edit` LoRAs (`loras`) |
+| **SWAP tab** | Viggle Remake `swap` + `edit` LoRAs (`loras`); for Track People / Paint Shot Pins also SAM 3.1 `sam3.1_multiplex_fp16` (`checkpoints`) |
 | **RefMod Sheet → Single Shot, Studio asset images** | One Image Forge engine: Qwen-Image 2.1 (+ Viggle Turbo LoRA), MOSS-Image, MiniMax-H3-Image or P-H3-Image. The tab marks which ones it finds and names what is missing. |
 | **RefMod cut-outs** | SAM in `models/sams` (+ `segment_anything`), or `pip install rembg` |
 | **RefMod Shots → Sheet, beat editor, steering dials** | Nothing to download (dials are built on first use with `clip` wired) |
 | **Studio song generation** | YuE2 nodes + `yue2_3b_int8_convrot` (`checkpoints`); SheetSage2 for song → sheet |
 | **Lip-sync `auto:vocals`, song Listen, `dialogue_lock` drafts** | HDemucs and/or Whisper, fetched once by hand (the pack never downloads them) |
 | **`face_pass`** | YuNet (232 KB, downloads itself) + `opencv-python` |
-| **`hand_tie` previs** | Any `qwen3vl_4b` / `qwen3vl_8b` text encoder |
 
 <details>
 <summary>Recommended Companion Packs & Optional Models</summary>
@@ -165,7 +164,6 @@ The Starter note lists the files a plain chain run loads. Everything else is opt
 | **Ref2VA Checkpoints (CleanTie / HandTie / SilkTie)** | [sandpies/cleantie-v2Sing-hybrid (HF)](https://huggingface.co/sandpies/cleantie-v2Sing-hybrid) — 8-step baked Ref2VA checkpoints (`bf16`, `int8_minmaxxed` 20.96 GiB, and `w6_g16_hq` 18.39 GiB for 24 GB GPUs) + PureTurbo LoRA |
 | **Upscaler LoRA & Standalone Pack** | [sandpies/ComfyUI-H3-Video-Upsampler (HF)](https://huggingface.co/sandpies/ComfyUI-H3-Video-Upsampler) · [GitHub](https://github.com/sandpies/ComfyUI-H3-Video-Upsampler) |
 | **Latent Upscaler Weights (3D / 2D)** | [LBH-123-AI/Minimax_h3_latent_Upscaler](https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler) (`models/latent_upscale_models/`) |
-| **Hand-Tie Previs Compiler (`models/text_encoders/`)** | [`qwen3vl_4b_fp8_scaled.safetensors` (5.2 GB)](https://huggingface.co/Comfy-Org/Krea-2/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors) · [`silveroxides/K2Q (4B)`](https://huggingface.co/silveroxides/K2Q/tree/main/qwen3vl_4b) · [`qwen3vl_8b_int8_convrot.safetensors` (9.3 GB)](https://huggingface.co/Comfy-Org/Qwen-Image-2.1/resolve/main/text_encoders/qwen3vl_8b_int8_convrot.safetensors) |
 
 </details>
 

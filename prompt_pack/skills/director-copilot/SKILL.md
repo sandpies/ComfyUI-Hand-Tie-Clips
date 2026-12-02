@@ -82,8 +82,10 @@ For every scene, reason in this order, in things the user can read:
 did with a kind of wording and why, so you can predict the frame. When a shot needs something a
 rule warns about, you can still do it: know what the model will likely do, say so, and write the
 words that steer it. "Never" and "always" mean "every time it was tried, this happened". Every
-example is an idea, not a menu: never reuse the same moves, transitions or set-pieces from piece
-to piece, or twice in one piece.
+example is an idea, not a menu: never fall back on the same few moves. The camera has NO limits:
+every move, lens, rig and angle is open in every piece (including ones used before) and the aim is
+to use more of them, drawing from the whole camera catalog. What a piece must not copy from another
+is its signature story device or set-piece (the gimmick it is remembered by).
 
 ## Before anything else
 

@@ -11,6 +11,9 @@ SANDTIE_EXTRACT_ROUTE = "/h3_ref_chain/sandtie/extract_video"
 SANDTIE_PRESET_ROUTE = "/h3_ref_chain/sandtie/preset"
 SANDTIE_REFBANK_ROUTE = "/h3_ref_chain/sandtie/ref_bank"
 SANDTIE_THUMB_ROUTE = "/h3_ref_chain/sandtie/thumb"
+SANDTIE_DIRECTOR_VISION_ROUTE = "/h3_ref_chain/sandtie/director_vision"
+SANDTIE_TWEAK_ROUTE = "/h3_ref_chain/sandtie/tweak_shot"
+SANDTIE_TIGHTEN_ROUTE = "/h3_ref_chain/sandtie/tighten"
 
 TAG = "HandTieClips-SandTie"
 
@@ -655,3 +658,286 @@ def register_sandtie_routes(instance, web) -> None:
             except Exception:
                 pass
         return web.json_response(out)
+
+    @instance.routes.post(SANDTIE_DIRECTOR_VISION_ROUTE)
+    async def _sandtie_director_vision(request):
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"ok": False, "error": "expected JSON"}, status=400)
+        if not isinstance(body, dict):
+            return web.json_response({"ok": False, "error": "expected JSON object"}, status=400)
+
+        from .. import llm as _llm
+        from . import beat_grid as _bg
+        from . import catalogs as _cat
+        from . import refs as _refs
+        from . import writer as _wr
+
+        brief = str(body.get("brief") or "").strip()
+        flavors = body.get("flavors") if isinstance(body.get("flavors"), dict) else {}
+        locked_dials = body.get("locked_dials") if isinstance(body.get("locked_dials"), dict) else (flavors.get("locked_dials") if isinstance(flavors.get("locked_dials"), dict) else {})
+        aspect_str = str(body.get("aspect") or "").strip()
+        ref_plan = str(body.get("ref_plan") or "")
+        raw_vf = body.get("voice_files")
+        voice_files = [str(v or "").strip() for v in (raw_vf if isinstance(raw_vf, list) else ()) if str(v or "").strip()]
+        use_llm = bool(body.get("use_llm", True))
+
+        asp_bucket = _bg.aspect_bucket(aspect_str)
+        try:
+            lab = _refs.sandtie_labels(ref_plan, voice_files=voice_files)
+        except Exception:
+            lab = {"subjects": {}, "pictures": []}
+        n_subj = max(1, len(lab.get("subjects") or {}))
+
+        cands = _cat.director_vision_candidates(
+            brief=brief,
+            flavors=flavors,
+            locked_dials=locked_dials,
+            aspect_bucket=asp_bucket,
+            n_subj=n_subj,
+            per_dial_cap=14,
+        )
+
+        treatments = []
+        mode_used = "heuristic"
+        conn = _llm.load_conn()
+        llm_ready = use_llm and await _llm.server_running_async(conn.get("backend"))
+        if llm_ready and not conn.get("model"):
+            try:
+                found = await _llm.models(conn["server_url"])
+                if found:
+                    conn["model"] = found[0]["id"]
+            except Exception:
+                pass
+
+        if llm_ready and conn.get("model"):
+            menu_lines = []
+            for dk, opts in cands.items():
+                if not opts:
+                    continue
+                pairs = ", ".join(f"{o['id']} ({_wr._clean_ui_label(o.get('label') or o['id'])})" for o in opts[:12])
+                menu_lines.append(f"- {dk}: {pairs}")
+
+            locked_summary = []
+            for dk in _cat.DIRECTOR_VISION_DIALS:
+                if flavors.get(dk):
+                    lbls = [_wr._clean_ui_label(o.get("label") or o["id"]) for o in _cat.resolve_dial_opts(dk, flavors.get(dk))]
+                    if lbls:
+                        locked_summary.append(f"{dk}={', '.join(lbls)}")
+            for dk in ("explicit", "combat", "pose", "wardrobe"):
+                if flavors.get(dk):
+                    lbls = [_wr._clean_ui_label(o.get("label") or o["id"]) for o in _cat.resolve_dial_opts(dk, flavors.get(dk))]
+                    if lbls:
+                        locked_summary.append(f"{dk}={', '.join(lbls)}")
+
+            schema = {
+                "type": "object",
+                "properties": {
+                    "treatments": {
+                        "type": "array",
+                        "minItems": 2,
+                        "maxItems": 3,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "title": {"type": "string"},
+                                "rationale": {"type": "string"},
+                                "dials": {
+                                    "type": "object",
+                                    "properties": {dk: {"type": "string"} for dk in cands.keys()},
+                                },
+                            },
+                            "required": ["title", "rationale", "dials"],
+                        },
+                    }
+                },
+                "required": ["treatments"],
+            }
+            prompt_msg = (
+                f"Scene Brief: {brief or '(none — infer from locked dials & cast)'}\n"
+                f"Aspect: {aspect_str or asp_bucket} | Cast Count: {n_subj}\n"
+                f"Active / Locked Dials: {'; '.join(locked_summary) or 'none'}\n\n"
+                "Choose 3 distinct, cohesive Director Treatments (e.g. Grounded Cinema, Stylized/High-Energy, Moody/Atmospheric) "
+                "using ONLY exact option IDs from the Candidate Menu below. Leave a dial key out if it is not in the menu.\n\n"
+                "CANDIDATE MENU:\n" + "\n".join(menu_lines)
+            )
+            try:
+                raw_reply = await _llm.complete(
+                    conn["server_url"],
+                    conn["model"],
+                    [
+                        {"role": "system", "content": "You are an elite Film Director & Cinematographer curating cohesive visual/audio dial packages. Reply with ONLY valid JSON."},
+                        {"role": "user", "content": prompt_msg},
+                    ],
+                    temperature=0.45,
+                    max_tokens=1200,
+                    schema=schema,
+                )
+                parsed = _wr._parse_json_obj(raw_reply)
+                raw_treats = (parsed or {}).get("treatments") if isinstance(parsed, dict) else None
+                if isinstance(raw_treats, list):
+                    for tr in raw_treats[:3]:
+                        if not isinstance(tr, dict):
+                            continue
+                        raw_dials = tr.get("dials") if isinstance(tr.get("dials"), dict) else {}
+                        clean_dials = {}
+                        for dk, oid in raw_dials.items():
+                            if dk not in cands:
+                                continue
+                            s_oid = str(oid or "").strip()
+                            if _cat.dial_option(dk, s_oid) is not None:
+                                clean_dials[dk] = s_oid
+                        if clean_dials:
+                            treatments.append({
+                                "title": str(tr.get("title") or "Director Treatment").strip(),
+                                "rationale": str(tr.get("rationale") or "").strip(),
+                                "source": "llm",
+                                "dials": clean_dials,
+                            })
+                    if treatments:
+                        mode_used = "llm"
+            except Exception:
+                treatments = []
+
+        if not treatments:
+            treatments = _cat.recommend_director_treatments(
+                brief=brief,
+                flavors=flavors,
+                locked_dials=locked_dials,
+                aspect_bucket=asp_bucket,
+                n_subj=n_subj,
+            )
+            mode_used = "heuristic"
+
+        return web.json_response({"ok": True, "mode": mode_used, "treatments": treatments})
+
+    @instance.routes.post(SANDTIE_TWEAK_ROUTE)
+    async def _sandtie_tweak_shot(request):
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"ok": False, "error": "expected JSON"}, status=400)
+        if not isinstance(body, dict):
+            return web.json_response({"ok": False, "error": "expected JSON object"}, status=400)
+
+        from .. import llm as _llm
+        from .. import mv_studio as _mvs
+        from . import writer as _wr
+
+        current_block = str(body.get("current_block") or "").strip()
+        target_label = str(body.get("target_label") or "").strip()
+        instruction = str(body.get("instruction") or "").strip()
+        ref_plan = str(body.get("ref_plan") or "")
+        dur_label = str(body.get("duration") or "").strip()
+        raw_vf = body.get("voice_files")
+        voice_files = [str(v or "").strip() for v in (raw_vf if isinstance(raw_vf, list) else ()) if str(v or "").strip()]
+        flavors = body.get("flavors") if isinstance(body.get("flavors"), dict) else {}
+        auto_wake = bool(flavors.get("wake_writer", flavors.get("auto_wake", True)))
+
+        frames = _mvs.DURATION_FRAMES.get(dur_label)
+        try:
+            duration_s = (frames / 24.0) if frames else float(dur_label.split()[0])
+        except Exception:
+            duration_s = 10.0
+
+        ready, wake_msg = await ensure_writer_ready(_llm, auto_wake=auto_wake)
+        if not ready:
+            return web.json_response({"ok": False, "error": wake_msg})
+
+        conn = _llm.load_conn()
+        if not conn.get("model"):
+            found = await _llm.models(conn["server_url"])
+            if found:
+                conn["model"] = found[0]["id"]
+            else:
+                return web.json_response({"ok": False, "error": "no model selected — pick one in Writer settings."})
+
+        async def complete_fn(messages, schema=None, temperature=None, max_tokens=None):
+            return await _llm.complete(
+                conn["server_url"],
+                conn["model"],
+                messages,
+                temperature=temperature if temperature is not None else 0.35,
+                max_tokens=max_tokens or 2600,
+                schema=schema,
+            )
+
+        try:
+            res = await _wr.tweak_shot_in_block(
+                current_block=current_block,
+                target_label=target_label,
+                instruction=instruction,
+                complete_fn=complete_fn,
+                ref_plan=ref_plan,
+                voice_files=voice_files,
+                duration_s=duration_s,
+                flavors=flavors,
+            )
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"ok": False, "error": str(exc)})
+
+    @instance.routes.post(SANDTIE_TIGHTEN_ROUTE)
+    async def _sandtie_tighten(request):
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"ok": False, "error": "expected JSON"}, status=400)
+        if not isinstance(body, dict):
+            return web.json_response({"ok": False, "error": "expected JSON object"}, status=400)
+
+        from .. import llm as _llm
+        from .. import mv_studio as _mvs
+        from . import writer as _wr
+
+        current_block = str(body.get("current_block") or "").strip()
+        target_chars = int(body.get("target_chars") or 6300)
+        ref_plan = str(body.get("ref_plan") or "")
+        dur_label = str(body.get("duration") or "").strip()
+        raw_vf = body.get("voice_files")
+        voice_files = [str(v or "").strip() for v in (raw_vf if isinstance(raw_vf, list) else ()) if str(v or "").strip()]
+        flavors = body.get("flavors") if isinstance(body.get("flavors"), dict) else {}
+        auto_wake = bool(flavors.get("wake_writer", flavors.get("auto_wake", True)))
+
+        frames = _mvs.DURATION_FRAMES.get(dur_label)
+        try:
+            duration_s = (frames / 24.0) if frames else float(dur_label.split()[0])
+        except Exception:
+            duration_s = 10.0
+
+        ready, wake_msg = await ensure_writer_ready(_llm, auto_wake=auto_wake)
+        if not ready:
+            return web.json_response({"ok": False, "error": wake_msg})
+
+        conn = _llm.load_conn()
+        if not conn.get("model"):
+            found = await _llm.models(conn["server_url"])
+            if found:
+                conn["model"] = found[0]["id"]
+            else:
+                return web.json_response({"ok": False, "error": "no model selected — pick one in Writer settings."})
+
+        async def complete_fn(messages, schema=None, temperature=None, max_tokens=None):
+            return await _llm.complete(
+                conn["server_url"],
+                conn["model"],
+                messages,
+                temperature=temperature if temperature is not None else 0.25,
+                max_tokens=max_tokens or 2800,
+                schema=schema,
+            )
+
+        try:
+            res = await _wr.tighten_block(
+                current_block=current_block,
+                target_chars=target_chars,
+                complete_fn=complete_fn,
+                ref_plan=ref_plan,
+                voice_files=voice_files,
+                duration_s=duration_s,
+                flavors=flavors,
+            )
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"ok": False, "error": str(exc)})

@@ -1393,6 +1393,106 @@
       "rule": "a raw basement utility and laundry room with matte grey painted cinderblock walls, poured concrete floor with faint sweep marks, matte white front-load washer and dryer holding a woven wicker laundry basket and folded cotton towels, exposed copper water pipes along the timber joist ceiling, and a single overhead utility light casting crisp downward contrast",
       "life": "cool overhead utility tube illuminates painted cinderblock texture and concrete floor grain evenly",
       "sound": "low utility room air stillness and subtle basement pipe hum"
+    },
+    {
+      "id": "plate_subway_car_midnight_fluorescent",
+      "label": "🚇 Midnight Subway Car (Flickering Steel & Reflections)",
+      "group": "00 · Everyday Simple Plates",
+      "rule": "inside a late-night brushed-steel subway car with scuffed composite flooring, overhead handrails, cool flickering fluorescent strips, and dark tunnel glass reflections",
+      "character": "grounded urban commuter atmosphere",
+      "life": "subtle train sway and passing tunnel lights",
+      "sound": "rhythmic steel track clatter and overhead fluorescent hum",
+      "domain": "combat_action"
+    },
+    {
+      "id": "plate_rooftop_helipad_rain_skyline",
+      "label": "🏙️ Rain-Slicked Skyscraper Rooftop & Neon Skyline",
+      "group": "00 · Combat & Action Arenas",
+      "rule": "atop a rain-slicked concrete high-rise rooftop bordered by steel vents and glowing neon tower billboards rising through mist in the background",
+      "character": "high-altitude urban action arena",
+      "life": "wind-blown mist and glistening puddle ripples",
+      "sound": "brisk rooftop wind and steady rain patter on concrete",
+      "domain": "combat_action"
+    },
+    {
+      "id": "plate_cozy_espresso_bar_booth",
+      "label": "☕ Warm Midnight Espresso Bar & Window Booth",
+      "group": "00 · Everyday Simple Plates",
+      "rule": "inside a compact wooden espresso bar beside a rain-streaked front window, brass espresso machine steaming behind the counter, and warm amber pendant bulbs",
+      "character": "intimate late-night conversation nook",
+      "life": "gentle steam wisps and soft street reflections on glass",
+      "sound": "low fridge hum, espresso steam hiss, and soft rain on glass",
+      "domain": "general"
+    },
+    {
+      "id": "plate_led_cube_kpop_stage",
+      "label": "🎤 Seamless LED-Cube K-Pop Performance Stage",
+      "group": "Contemporary",
+      "rule": "inside a sleek black-box soundstage lined with glowing geometric LED floor and wall panels, atmospheric haze, and overhead motorized truss spotlights",
+      "character": "high-budget idol music-video soundstage",
+      "life": "sweeping spot beams and drifting low-lying stage haze",
+      "sound": "crisp studio acoustics and clean footwork on glossy floor",
+      "domain": "general"
+    },
+    {
+      "id": "plate_brutalist_art_gallery",
+      "label": "🏛️ Minimalist Brutalist Concrete Art Gallery",
+      "group": "Contemporary",
+      "rule": "inside a cavernous poured-concrete brutalist gallery with soaring skylight shafts, polished terrazzo floors, and clean sculptural sightlines",
+      "character": "editorial high-fashion architectural space",
+      "life": "clean natural daylight shafts across smooth concrete",
+      "sound": "crisp reverberant footsteps in quiet architectural space",
+      "domain": "general"
+    },
+    {
+      "id": "plate_neon_laundromat_midnight",
+      "label": "🧺 Retro 24-Hour Neon Laundromat at Midnight",
+      "group": "00 · Everyday Simple Plates",
+      "rule": "inside a quiet 24-hour laundromat lined with humming stainless-steel front-load washers, pale mint tile walls, and pink-cyan neon street glow through plate glass",
+      "character": "moody indie cinema night plate",
+      "life": "slowly spinning washer drums and soft neon reflections",
+      "sound": "steady low washer drum hum and cool fluorescent buzz",
+      "domain": "general"
+    },
+    {
+      "id": "plate_tokyo_shibuya_crosswalk_rain",
+      "label": "🌧️ Rainy Neon Crosswalk & Towering LED Facades",
+      "group": "00 · Combat & Action Arenas",
+      "rule": "on a wet asphalt city crosswalk surrounded by towering glowing LED storefronts, steaming manhole vents, and glistening umbrella reflections",
+      "character": "electric Tokyo/Seoul night street energy",
+      "life": "falling raindrops catching neon signage on wet pavement",
+      "sound": "steady city rain, distant crosswalk chime, and wet tire hiss",
+      "domain": "general"
+    },
+    {
+      "id": "plate_penthouse_fireplace_lounge",
+      "label": "🔥 Penthouse Slate Fireplace & Velvet Lounge",
+      "group": "00 · Intimate, Boudoir & Nightlife",
+      "rule": "inside a shadowy luxury penthouse lounge beside a wide slate fireplace flickering with warm orange flames, low velvet sofa, and floor-to-ceiling night city glass",
+      "character": "warm intimate evening sanctuary",
+      "life": "dancing hearth embers and distant city skyline twinkle",
+      "sound": "soft wood crackle in the hearth and quiet penthouse air",
+      "domain": "bedroom"
+    },
+    {
+      "id": "plate_stormy_cliffside_lighthouse",
+      "label": "⛈️ Storm-Lashed Coastal Cliff & Lighthouse Beam",
+      "group": "00 · Combat & Action Arenas",
+      "rule": "atop a wet dark basalt coastal cliff beside crashing white sea spray while a bright rotating lighthouse beam sweeps through driving night rain",
+      "character": "dramatic tempestuous coastal thriller setting",
+      "life": "sweeping lighthouse beam and wind-whipped sea mist",
+      "sound": "crashing ocean surf, fierce cliff wind, and heavy rain",
+      "domain": "combat_action"
+    },
+    {
+      "id": "plate_abandoned_greenhouse_rain",
+      "label": "🌿 Overgrown Glass Conservatory in Steady Rain",
+      "group": "00 · Everyday Simple Plates",
+      "rule": "inside a weathered Victorian iron-and-glass conservatory filled with lush dark ferns, wet stone pavers, and steady rain streaming down misted panes",
+      "character": "atmospheric botanical cinema sanctuary",
+      "life": "dripping condensation and shifting rainlight through glass",
+      "sound": "soft steady rain pattering across glass roof panes",
+      "domain": "general"
     }
   ]
 }

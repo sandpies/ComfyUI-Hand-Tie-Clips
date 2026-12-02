@@ -80,6 +80,31 @@ FOREIGN_OWNER_KEYS = (
 )
 
 
+LOW_VRAM_BYTES = 2 * 1024 ** 3
+CONTROL_EPS = 1e-3
+
+
+def _free_vram(device):
+    try:
+        import comfy.model_management as mm  # noqa: PLC0415
+        return int(mm.get_free_memory(device))
+    except Exception:  # noqa: BLE001
+        return LOW_VRAM_BYTES   # unknown: keep it on the device
+
+
+def _controls(to):
+    spans = tuple(float(s) for _a, _b, s in (to.get("_htc_ref_video_v_spans") or ()))
+    curve = tuple(float(w) for w in (to.get("_htc_step_curve_w") or ()))
+    return spans, curve
+
+
+def _controls_delta(a, b):
+    if len(a[0]) != len(b[0]) or len(a[1]) != len(b[1]):
+        return float("inf")
+    d = [abs(x - y) for x, y in zip(a[0] + a[1], b[0] + b[1])]
+    return max(d) if d else 0.0
+
+
 class H3CacheState:
     """Reuse the residual produced by the complete MiniMax H3 block stack."""
 
@@ -119,6 +144,7 @@ class H3CacheState:
         self.step_counter = 0
         self.accumulated_relative_l1 = 0.0
         self.consecutive_skips = 0
+        self.last_controls = None
         self.run_count = 0
         self.skip_count = 0
 
@@ -181,6 +207,10 @@ class H3CacheState:
             )
 
         target_device = torch.device("cpu") if self.device == "cpu" else residual.device
+        if (self.device == "auto" and target_device.type == "cuda"
+                and _free_vram(target_device) < LOW_VRAM_BYTES):
+            # Under 2 GB free: the residual waits in pinned host memory instead.
+            target_device = torch.device("cpu")
         residual = residual.detach()
         want_pin = target_device.type == "cpu" and residual.device.type == "cuda"
         try:
@@ -263,6 +293,15 @@ class H3CacheState:
         skip_reason = "initial step"
 
         current_signature = None
+        # RefMod controls that move every step (V-row fade, step-curve weights) change the
+        # reference rows without moving the hidden-state signature much: a cached
+        # residual from other controls is not reused.
+        controls = _controls(args.get("transformer_options") or {})
+        controls_moved = (self.last_controls is not None
+                          and _controls_delta(controls, self.last_controls) > CONTROL_EPS)
+        self.last_controls = controls
+        if controls_moved:
+            self._cache_valid = False
         if self.cached_residual is not None and self.previous_feature_signature is not None:
             current_signature = self._feature_signature(hidden_states, cache_ranges)
             prev_sig = self.previous_feature_signature

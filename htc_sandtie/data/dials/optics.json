@@ -605,6 +605,62 @@
       "group": "Lens",
       "rule": "Shot on a sharp 50mm cinema prime lens at f/2.8 with honest edge-to-edge optical resolution, crisp micro-contrast, deep neutral shadow toe, gentle unclipped highlight rolloff, and natural depth falloff",
       "domain": "general"
+    },
+    {
+      "id": "optics_anamorphic_40mm_streak",
+      "label": "🎬 40mm Anamorphic Wide + Horizontal Blue Flares",
+      "group": "Lens",
+      "rule": "40mm anamorphic cinema lens with gentle barrel curvature, oval bokeh highlights, and clean horizontal cyan-blue lens streaks",
+      "domain": "general"
+    },
+    {
+      "id": "optics_85mm_f14_creamy_portrait",
+      "label": "📸 85mm f/1.4 Creamy Shallow-DOF Portrait",
+      "group": "Lens",
+      "rule": "85mm fast prime at f/1.4 isolating crisp eyelash focus against creamy melting background bokeh",
+      "domain": "general"
+    },
+    {
+      "id": "optics_24mm_kinetic_wide",
+      "label": "🎥 24mm Dynamic Wide-Angle Action Prime",
+      "group": "Lens",
+      "rule": "24mm wide-angle cinema prime keeping foreground limbs and full room architecture sharp with energetic perspective depth",
+      "domain": "combat_action"
+    },
+    {
+      "id": "optics_black_promist_halation",
+      "label": "✨ 1/4 Black Pro-Mist Highlight Bloom",
+      "group": "Atmosphere",
+      "rule": "1/4 Black Pro-Mist optical diffusion blooming specular highlights and practical bulbs into silky warm halos while keeping blacks rich",
+      "domain": "general"
+    },
+    {
+      "id": "optics_rack_focus_foreground_reveal",
+      "label": "🔍 Crisp Foreground-to-Subject Rack Focus",
+      "group": "Focus",
+      "rule": "smooth optical rack focus pulling cleanly from a soft foreground silhouette onto razor-sharp eyes in the midground",
+      "domain": "general"
+    },
+    {
+      "id": "optics_macro_100mm_texture",
+      "label": "🔬 100mm Macro Detail & Micro-Texture",
+      "group": "Lens",
+      "rule": "100mm macro cinema lens revealing crisp fabric weave, water droplets, skin pores, and metallic surface glint",
+      "domain": "general"
+    },
+    {
+      "id": "optics_split_diopter_dual_plane",
+      "label": "🔍 Split-Diopter Dual-Plane Foreground + Background Focus",
+      "group": "Focus",
+      "rule": "classic cinema split-diopter lens keeping both a tight foreground face/hand and a deep background subject razor-sharp simultaneously",
+      "domain": "general"
+    },
+    {
+      "id": "optics_anamorphic_65mm_vintage",
+      "label": "🎞️ 65mm Vintage Panavision Soft-Edge Anamorphic",
+      "group": "Lens",
+      "rule": "vintage 65mm Panavision anamorphic glass with gentle edge falloff, creamy skin rendering, and warm golden horizontal flare streaks",
+      "domain": "general"
     }
   ]
 }

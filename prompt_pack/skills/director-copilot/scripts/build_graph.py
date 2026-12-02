@@ -42,6 +42,33 @@ SCALARS = ("INT", "FLOAT", "STRING", "BOOLEAN")
 SLA_LEVELS = ("Off", "Light", "Medium", "Heavy Enforcement")
 
 
+def swap_to_htc_sparse(n, vals):
+    """Turn an H3SLAAttention node into HTCSparseAttention in place (same
+    model in/out links), manual SLA at the template's keep ratio with
+    sink_mode exact_prefix_rows. Returns the change line."""
+    try:
+        sparsity = float(vals[0])
+    except (IndexError, TypeError, ValueError):
+        sparsity = 0.5
+    sparsity = min(0.95, max(0.0, sparsity))
+    keep = round((1.0 - sparsity) * 100.0, 1)
+    try:
+        dense_last = max(1, int(vals[3]))
+    except (IndexError, TypeError, ValueError):
+        dense_last = 1
+    n["type"] = "HTCSparseAttention"
+    n.setdefault("properties", {})["Node name for S&R"] = "HTCSparseAttention"
+    # Widget order = HTCSparseAttention's schema (sparse_attn.py).
+    n["widgets_values"] = [
+        "manual", "sla", keep, -1.0, 1.35, -1.0, True, 0, "exact_prefix_rows",
+        1, 0.0, dense_last, "0", 12288, True, 1, "comfy_kitchen_int8", True,
+        0.0, 1.0, False,
+    ]
+    n["inputs"] = [i for i in (n.get("inputs") or []) if i.get("name") == "model"]
+    return (f"SLA: H3SLAAttention -> HTCSparseAttention (film; exact_prefix_rows, "
+            f"keep {keep:g}% = template sparsity {sparsity:g})")
+
+
 V3_WIDGETS = {"Int": "INT", "Float": "FLOAT", "String": "STRING", "Boolean": "BOOLEAN",
               "Combo": "COMBO", "MultiCombo": "COMBO"}
 
@@ -206,6 +233,10 @@ def main():
     ap.add_argument("--title")
     ap.add_argument("--sla-heavy", action="store_true",
                     help="set H3SLAAttention reference_protection to Heavy Enforcement")
+    ap.add_argument("--sla", choices=("htc", "plaguekind"), default="htc",
+                    help="films (no song): htc swaps the template's H3SLAAttention for "
+                         "HTCSparseAttention (exact_prefix_rows); plaguekind keeps it "
+                         "(with protect_audio on)")
     ap.add_argument("--lora", nargs="*", action="extend", default=[], metavar="file[:strength]",
                     help="replace the LoRA loader's stack with these LoRAs (in order)")
     ap.add_argument("--list", action="store_true")
@@ -292,6 +323,17 @@ def main():
             changed.append(f"LoRA stack: {', '.join(x['lora'] for x in stack)}")
         if n.get("type") == "H3SLAAttention":
             vals = n.get("widgets_values") or []
+            _song = (bool(str(w[slot["master_audio_file"]]).strip())
+                     if "master_audio_file" in slot else False)
+            if not _song and a.sla == "htc":
+                # A film (no song): HTC's own sparse attention, whose
+                # exact_prefix_rows keeps text, reference pictures, voice clips
+                # and the target audio rows exact. H3SLA's protect_audio still
+                # left the lines' text tokens sparse (voices drifted, accents
+                # faded: Sulphur voice tests 12-01). Same keep ratio as the
+                # template's sparsity. --sla plaguekind keeps H3SLAAttention.
+                changed.append(swap_to_htc_sparse(n, vals))
+                continue
             hit = [k for k, v in enumerate(vals) if v in SLA_LEVELS]
             cur = vals[hit[0]] if hit else "not found"
             if a.sla_heavy and hit:
@@ -299,6 +341,12 @@ def main():
                 changed.append(f"SLA reference_protection {cur} -> Heavy Enforcement")
             else:
                 print(f"SLA reference_protection: {cur}")
+            # A film (no song) keeps its voice clips and lines out of the sparse
+            # attention: protect_audio, widget 5. Off, voices drifted and accents
+            # faded (Sulphur voice tests 12-01).
+            if not _song and len(vals) > 4 and vals[4] is False:
+                vals[4] = True
+                changed.append("SLA protect_audio off -> on (film: voice clips and lines)")
     if a.shot or a.ref:
         audit(a, pack, w, slot)
     Path(a.out).write_text(json.dumps(g, indent=1, ensure_ascii=False), encoding="utf-8")

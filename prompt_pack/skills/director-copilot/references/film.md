@@ -51,15 +51,23 @@ with hop numbers and running time, plus the viewer pass, before any beats.
 
 - Each speaking character gets a voice clip on their ref row (`"voice": "name_voice.mp3"`). It
   carries timbre only; write emotion, accent and pace in the beat.
-- Each speaking character also gets a **voiceless row** (same sheet, same `subject`, another tag)
-  for the hops where they do not speak: a voice riding a silent hop turns into speech.
+- **Voices follow the lines.** On a hop with lines the node sends only the voices of the people
+  who say them (log: `@x voice off: no line of theirs on this hop`). A hop with no lines at all
+  still takes the row's voice, so give a silent hop a **voiceless row** (same sheet, same
+  `subject`, another tag): a voice riding a silent hop turns into speech.
 - **Name the side of one-sided features** in `locked` ("a white streak over her right eye"), on a
   sheet whose every view agrees.
 - **A masked or faceless character never speaks.** On a hop with lines his shot still needs a
   mouth state ("his mouth hidden behind the mask, his jaw still") and a loud sound of its own, and
   his moves start already done. A mask with a mouth shape that moves in a close got lip-synced;
   a mask with no mouth on the sheet is the likely cure. Never ask him a question.
-- Graph: no `master_audio_file`, `voice_every_hop` = `speaking`, SLA Heavy Enforcement.
+- Graph: no `master_audio_file`, `voice_every_hop` = `speaking`, SLA Heavy Enforcement and
+  `protect_audio` on (`build_graph.py` sets it for a film).
+- **Each hop runs in speaking order** (the node does it): whoever speaks first in the hop is
+  `<Picture 1>`, `<Audio 1>` and `(S1)`, the second speaker is 2, then the silent people, then
+  places. That is the form of the one three-voice hop that held; hops whose first speaker sat at
+  Audio 2 / S2 mixed the voices (Sulphur EP03 v7). The log prints `refs in speaking order: ...`
+  and `hop N: voices <Audio 1> = Subject 2 (S1), ...`; read them against the script.
 - `dialogue_lock` (`lines+hold`) on a `motion_context` hop that babbles; off by default, and it
   does nothing under `hand_tie`.
 
@@ -68,6 +76,14 @@ with hop numbers and running time, plus the viewer pass, before any beats.
 - **Delivery and face outside the quote:** `@a leans back and says in a low, amused voice, his
   eyes on @b, 'You play like a man with nothing to lose.'`
 - **One delivery per line;** "excited, whispered and fast" fights itself.
+- **The node tags every line in the official form** (`prompt_pack/standard/references/base-en.md`
+  4.4): `@a (S1) leans in and says in a low voice with a Latino accent, <d>[English] ...</d>`.
+  The ID goes after the first person named in the line's sentence (S1 = first to speak in
+  that hop); inside `<d>` only the language tag and the words; delivery, pitch, timbre
+  and accent stay outside `<d>`, in the speaker's phrase. Continuation hops get a `Voices:` map
+  naming each person as the prose does. Do not write IDs by hand.
+  So keep the speaker first in the sentence and the accent in the speaker's voice phrase on every
+  line. Check the tags in the dry run.
 - **About ten words, one sentence per quote,** single quotes, no ellipses or dashes, plain English
   spelling ("cafe", not "café"); hard names go outside the quote.
 - **An action you only threaten is done.** "Grips the letter to tear it" renders the letter torn:
@@ -78,6 +94,11 @@ with hop numbers and running time, plus the viewer pass, before any beats.
   may say it, and the first quote in a hop decides the speaker IDs, so a quoted screen name in a
   sentence about one person makes that person S1 for the hop. In a dry run, check every hop's
   `<Subject N> (Sx)` stays the same across the film.
+- **No `At mm:ss` times in a multi-shot hop with lines** (lint `timed-lines`). Write the shots in
+  order: each shot's action, then its line, then the closed mouth and a sound. Timed, the lines
+  landed in the wrong shots and on the wrong mouths; untimed, the same lines held (Sulphur EP03).
+  On a dialogue continuation the node does not carry the previous hop's sound, so the last voice
+  does not bleed into the next hop (`DIALOGUE_CONT_NO_AUDIO_CARRY`, not yet A/B'd).
 - **Enough talk.** The ten words cap each quote, not the scene. A dialogue scene runs about two
   spoken words a second: three or four turns per 10 s hop, each in its own window, a turn of two
   quotes allowed. Count the words per hop before you build; a hop with one short line plays as a

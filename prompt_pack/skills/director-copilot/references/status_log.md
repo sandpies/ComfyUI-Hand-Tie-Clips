@@ -324,3 +324,11 @@ them went well"; the post: "i like it")
 - Failed: sheets lifted in hop 10 shot 3 were gone after the cut to shot 4 (1:28): a changed state named in one shot only. Fixed by carry phrases in every later shot.
 - Failed: hop 8, a cut to a close on the axis where the bullet-time half circle had just stopped on her face (1:06): "a very small angle cut ... kind killed the vibe". Audit found seven same-axis size steps; five folded into takes, two moved to a new side.
 - Note: hop 5 shot 3 drew her walking DOWN the stairs toward the camera because the plate looks up the flight and the beat had her face the camera; a climb on that plate is "her back to the camera".
+
+- 12-01 Sulphur EP03 render 1 (stopped in hop 5): hop 3 last shot, SP single written with the full SP-BAR spot ("just to the right of the chrome espresso machine") + "alone in the frame" while Ghosty stood at the machine: medium close showing the machine with nobody at it; user: "ghosty kinda not in the scene anymore". Failed line added.
+
+## 2026-12-01, Sulphur EP03 heavyref render (7 hops, timed windows)
+- User's listen: hop 2 "Do not touch it" in Ghosty's timbre; hop 3 both lines swapped; hop 4 timbres right, lines on the wrong mouth; hop 5 "Fixed it, mostly" in Silver's timbre; hop 6 "Everything looks red to you" said while the shot was still on Ghosty; hop 7 last line right. Dry-run IDs: h1 Ghosty S1, h2 SP S1, h3-4 Ghosty S1, h5-7 Silver S1. Swaps match the continuations whose numbering flipped. Same day the single-hop no-timestamp test with all three voices on heavyref: "perfect".
+
+## 2026-12-02, Sulphur EP03 v8 (directed, all fresh hops, node speaking-order fix)
+- Handtie hybrid: user "dynamic is a lot better", "did ok". Heavyref, same graph with only the model swapped: "lots of clones", Silver entered through an invented door again. Episode parked by the user.

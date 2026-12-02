@@ -200,8 +200,10 @@ def compute_shot_topology(
         if get_dial_mode(flavors, k_dial, "sequence") == "sequence":
             max_seq_picks = max(max_seq_picks, len(parse_multi_ids(flavors.get(k_dial))))
 
+    raw_cc = str(flavors.get("cut_count") or "auto").strip().lower()
     is_single_continuous_ask = (
-        any(e.startswith("cont_") or e in ("deepthroat_to_smile_facial", "stage_aftercare_cooldown_whisper", "stage_slow_grind_lap_tease_insertion") for e in eids)
+        raw_cc == "1"
+        or any(e.startswith("cont_") or e in ("deepthroat_to_smile_facial", "stage_aftercare_cooldown_whisper", "stage_slow_grind_lap_tease_insertion") for e in eids)
         or any(c in ("oner", "static_close", "push_in", "slow_push", "copilot_hand_tie_calm_join") for c in cids)
         or bool(re.search(r"\b(?:one\s+(?:continuous|unbroken)\s+(?:shot|take)|single\s+(?:continuous\s+|unbroken\s+)?(?:shot|take)|zero\s+cuts|no\s+cuts)\b", brief or "", re.I))
     )
@@ -216,6 +218,48 @@ def compute_shot_topology(
         or re.search(r"(?:^|[\s_-])(?:kpop|choreo|danc(?:e|ing|er))(?:$|[\s_-])", f"{flavors.get('pose') or ''} {brief or ''}", re.I)
     )
     is_sex_scene = _dir.is_sexual(brief, explicit_id or str(flavors.get("explicit") or ""), str(flavors.get("wardrobe") or ""), fetish_id=str(flavors.get("fetish") or ""))
+
+    if raw_cc in ("2", "3", "4") and T >= int(raw_cc) * 1.8:
+        n_sh = int(raw_cc)
+        sh_weights = [1.0] * n_sh
+        sh_spans = _allocate_weighted_spans(0.0, T, sh_weights, min_seg=1.5)
+        bpm_ov = _detect_music_bpm(flavors)
+        if bpm_ov:
+            bar2 = 120.0 / float(bpm_ov)
+            snapped = list(sh_spans)
+            for i in range(len(snapped) - 1):
+                tc = snapped[i][1]
+                ts = round(round(tc / bar2) * bar2, 2)
+                if abs(ts - tc) <= 0.45 and (ts - snapped[i][0]) >= 1.2 and (snapped[i + 1][1] - ts) >= 1.2:
+                    snapped[i] = (snapped[i][0], ts)
+                    snapped[i + 1] = (ts, snapped[i + 1][1])
+            sh_spans = snapped
+        genre_ov = "sex" if is_sex_scene else ("combat" if is_combat_scene else ("dance" if is_dance_scene else "cinema"))
+        shots_ov = []
+        for si, (sa, sb) in enumerate(sh_spans, 1):
+            dur_s = sb - sa
+            if dur_s >= 3.6:
+                subs = _allocate_weighted_spans(sa, sb, [0.46, 0.54], min_seg=1.2)
+                b_list = [
+                    {"role": "setup_contact", "role_label": f"Shot {si} Opening", "weight": 0.46, "t0": subs[0][0], "t1": subs[0][1], "audio_fg": "foley", "quotes": []},
+                    {"role": "drive_settle", "role_label": f"Shot {si} Peak / Settle", "weight": 0.54, "t0": subs[1][0], "t1": subs[1][1], "audio_fg": "foley", "quotes": []},
+                ]
+            else:
+                b_list = [{"role": "main_beat", "role_label": f"Shot {si} Action", "weight": 1.0, "t0": sa, "t1": sb, "audio_fg": "foley", "quotes": []}]
+            shots_ov.append({"shot_n": si, "t0": sa, "t1": sb, "beats": b_list})
+        # Skip jumpcut/auto-cut heuristics and pack immediately
+        spans_ov = []
+        cuts_ov = []
+        for s_i, sh in enumerate(shots_ov):
+            if s_i > 0:
+                cuts_ov.append(len(spans_ov))
+            for b in sh["beats"]:
+                spans_ov.append((b["t0"], b["t1"]))
+        q_map_ov = {}
+        if qs and spans_ov:
+            for qi, q in enumerate(qs):
+                q_map_ov.setdefault(min(len(spans_ov) - 1, qi), []).append(q)
+        return {"duration_s": T, "genre": genre_ov, "source": f"cut_override_{n_sh}", "shots": shots_ov, "spans": spans_ov, "cuts": cuts_ov, "q_map": q_map_ov}
 
     def _pack_result(genre: str, shots_spec: list[dict], source: str) -> dict:
         spans_out: list[tuple[float, float]] = []

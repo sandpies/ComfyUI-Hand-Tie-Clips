@@ -34,10 +34,10 @@
     },
     {
       "id": "world_cyberpunk_megacity",
-      "label": "⚡ Rain-Soaked Cyberpunk Megacity",
+      "label": "🌆 Cyberpunk Neon Megacity",
       "group": "Sci-Fi & Fantasy",
-      "world": "towering rain-drenched holographic alleys, chrome cybernetics, electric cyan-magenta puddles, and humid night steam",
-      "domain": "general"
+      "world": "rain-slicked vertical megacity alleys, towering holographic kanji billboards, steaming street vents, and chrome-and-leather kinetic grit",
+      "domain": "combat_action"
     },
     {
       "id": "world_wuxia_martial",
@@ -59,6 +59,83 @@
       "group": "Action Worlds",
       "world": "grounded live-action fighters colliding inside hyper-vivid hand-drawn elemental shockwaves, water dragons, and glowing aura blades",
       "domain": "combat_action"
+    },
+    {
+      "id": "world_kpop_mv_soundstage",
+      "label": "🎤 K-Pop 4K Music Video Soundstage",
+      "group": "Performance Worlds",
+      "world": "glossy high-budget Seoul music-show soundstage, synchronized LED floor panels, sweeping crane spotlights, and razor-sharp idol styling",
+      "domain": "general"
+    },
+    {
+      "id": "world_hong_kong_90s_noir",
+      "label": "🏮 90s Hong Kong Neon Noir",
+      "group": "Cinema Genres",
+      "world": "Wong Kar-wai inspired emerald-and-amber tungsten hallways, step-printed motion blur, rain-streaked noodle stalls, and smoky longing",
+      "domain": "general"
+    },
+    {
+      "id": "world_shonen_anime2real",
+      "label": "⚔️ Shonen Anime-to-Real Arena",
+      "group": "Action Worlds",
+      "world": "photorealistic live-action physical stunts colliding with blazing elemental anime energy arcs, wind-torn dust rings, and crater impacts",
+      "domain": "combat_action"
+    },
+    {
+      "id": "world_luxury_penthouse_drama",
+      "label": "🥂 High-Stakes Penthouse Drama",
+      "group": "Cinema Genres",
+      "world": "glass-walled skyscraper penthouse overlooking city lights, warm champagne-amber practicals, tailored evening wear, and razor-sharp tension",
+      "domain": "general"
+    },
+    {
+      "id": "world_underground_fight_pit",
+      "label": "🥊 Underground Fight Pit",
+      "group": "Action Worlds",
+      "world": "raw sweat-and-chalk concrete basement ring lit by a single harsh overhead cage bulb, rhythmic crowd roar, and bone-rattling impacts",
+      "domain": "combat_action"
+    },
+    {
+      "id": "world_cozy_latenight_diner",
+      "label": "☕ Late-Night Diner / Cafe",
+      "group": "Cinema Genres",
+      "world": "warm tungsten booth lamps against wet midnight street glass, ceramic coffee clinks, intimate hushed conversation, and lived-in realism",
+      "domain": "general"
+    },
+    {
+      "id": "world_high_fashion_editorial",
+      "label": "📸 High-Fashion Runway & Editorial",
+      "group": "Performance Worlds",
+      "world": "architectural brutalist gallery, razor-sharp beauty key light, sculptural couture silhouettes, and confident editorial poise",
+      "domain": "general"
+    },
+    {
+      "id": "world_gothic_candlelit_manor",
+      "label": "🕯️ Gothic Candlelit Manor",
+      "group": "Historical Worlds",
+      "world": "soaring stone arches, flickering tallow candelabra, velvet drapes, swirling hearth smoke, and dramatic chiaroscuro contrast",
+      "domain": "general"
+    },
+    {
+      "id": "world_retro_synthwave_arcade",
+      "label": "🕹️ 80s Retro Synthwave Arcade",
+      "group": "Sci-Fi & Fantasy",
+      "world": "magenta-and-cyan CRT glow, chrome trim, analog VHS scan warmth, and pulsing electronic nostalgia",
+      "domain": "general"
+    },
+    {
+      "id": "world_sun_drenched_yacht",
+      "label": "⛵ Mediterranean Golden-Hour Yacht",
+      "group": "Cinema Genres",
+      "world": "glistening azure sea spray, polished teak decks, billowing white linen, and warm late-afternoon bronze sunlight",
+      "domain": "general"
+    },
+    {
+      "id": "world_horror_found_footage",
+      "label": "📹 Gritty Found-Footage Thriller",
+      "group": "Cinema Genres",
+      "world": "raw handheld camcorder immediacy, harsh practical flashlight beams, tight claustrophobic hallways, and palpable breath-held suspense",
+      "domain": "general"
     }
   ]
 }

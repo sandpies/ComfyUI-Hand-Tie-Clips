@@ -97,9 +97,13 @@ function formatPromptErrors(j) {
  * Unload writer VRAM, compile a graph via `/h3_ref_chain/mv/build_graph`, queue it on ComfyUI,
  * stream live progress, and resolve with the output media metadata from `/history/{prompt_id}`.
  */
-export async function runForgeGraph(buildBody, { onStatus, onProgress } = {}) {
-    onStatus?.("Freeing writer VRAM & compiling graph...");
-    await unloadWriterForGpu({ auto: true });
+export async function runForgeGraph(buildBody, { onStatus, onProgress, skipUnload = false } = {}) {
+    if (!skipUnload) {
+        onStatus?.("Freeing writer VRAM & compiling graph...");
+        await unloadWriterForGpu({ auto: true });
+    } else {
+        onStatus?.("Compiling graph...");
+    }
 
     const buildRes = await fetch("/h3_ref_chain/mv/build_graph", {
         method: "POST",
@@ -107,6 +111,18 @@ export async function runForgeGraph(buildBody, { onStatus, onProgress } = {}) {
         body: JSON.stringify(buildBody || {}),
     });
     const buildJson = await buildRes.json();
+    if (buildRes.ok && buildJson?.ok && buildJson?.cached && buildJson?.output_kind === "track") {
+        onStatus?.("Using cached SAM3 track...");
+        return {
+            ok: true,
+            cached: true,
+            output_kind: "track",
+            track_key: buildJson.track_key || "",
+            file: null,
+            files: [],
+            meta: buildJson,
+        };
+    }
     if (!buildRes.ok || !buildJson?.ok || !buildJson?.prompt) {
         throw new Error(buildJson?.error || `Failed to build graph (HTTP ${buildRes.status})`);
     }
@@ -184,6 +200,17 @@ export async function runForgeGraph(buildBody, { onStatus, onProgress } = {}) {
                                 prompt_id: promptId,
                                 output_kind: "refmod",
                                 refmod_name: buildJson.refmod_name || "",
+                                file: null,
+                                files: [],
+                                meta: buildJson,
+                            };
+                        }
+                        if (buildJson.output_kind === "track" && (nodeOut?.text?.length || entry.status?.completed || done)) {
+                            return {
+                                ok: true,
+                                prompt_id: promptId,
+                                output_kind: "track",
+                                track_key: (nodeOut?.text && nodeOut.text[0]) || buildJson.track_key || "",
                                 file: null,
                                 files: [],
                                 meta: buildJson,

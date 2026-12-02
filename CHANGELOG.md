@@ -3,10 +3,43 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## 4.0.0 hotfixes — 2026-11-17 to 2026-11-29
+## 4.0.0 hotfixes — 2026-11-17 to 2026-12-03
 
-Eight hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
+Nine hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
 The newest is first.
+
+### Hotfix 9 — 2026-12-03
+- **`hand_tie` is retired.** It is gone from the RUN tab's `pin_mech` list (with `dry_run = previs`).
+  Saved graphs that name `hand_tie` or `hand_tie_mc` still load and render as `auto`; the log says
+  `pin_mech=hand_tie is retired; rendering as auto`. For one continuous shot use `sand_tie`.
+- **SWAP tab rework.**
+  - **1. Track People (SAM3):** tracks everyone in the clip once (cached), shot by shot, and shows
+    numbered cast boxes so each reference is assigned to a person in one click. Needs
+    `sam3.1_multiplex_fp16.safetensors` in `checkpoints` (see `docs/MODELS.md`).
+  - **2. Paint Shot Pins:** one keyframe per shot, each assigned person painted from their own
+    reference and put back inside their tracked outline, so a pin no longer turns into a collage
+    or a new scene.
+  - Clips longer than one take are split into two takes by default, each with its own slice of
+    the shot list.
+  - SWAP renders now switch to dense attention and set the slider LoRAs aside by themselves, so the
+    Starter graph swaps cleanly without unplugging anything.
+  - The SWAP writer finds the cuts itself when none are given, counts who is on screen at the first
+    frame (a solo opening is no longer described as a duo), and names people as `<Subject 1>` /
+    `<Subject 2>` instead of "he", "she" or "both performers".
+  - Keep & Pin no longer fails with `unknown field(s) ['legacy_slot']`.
+  - A clip shorter than the hop now ends the hop instead of playing back and forth; painted pins are
+    cropped to the render's aspect.
+- **Dialogue.**
+  - The speaker of each line is read more reliably (names with titles such as "Dr.", colons,
+    possessives, a name later in the sentence), and each hop's references and voices are ordered
+    by who speaks first, so Picture 1, Audio 1 and S1 are the same person. People who do not speak
+    in a hop have their voice switched off for it.
+  - A hop that continues a line of dialogue no longer carries the previous hop's audio in, which
+    stopped the line being heard twice.
+- **RefMod:** the step progress was capped early at high shift and now runs to the end; a row's
+  `qwen` size is honoured; very long video mods are capped so they cannot crowd out the scene.
+- **Cache:** two different checkpoints of the same model type no longer share cached hops.
+- **Director co-pilot skill:** film graphs get HTC Sparse Attention; skill pages updated.
 
 ### Hotfix 8 — 2026-11-29
 - **MV Studio times your own lyrics.** With **Listen** on, the lyrics in the studio are timed against

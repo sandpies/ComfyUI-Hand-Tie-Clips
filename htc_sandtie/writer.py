@@ -42,7 +42,7 @@ Your prompt feeds directly into H3's joint video-and-audio encoder at CFG 1: eve
 ## 4. AFFIRMATIVE WORDING & FOREGROUND AUDIO PRIORITY
 - **100% Affirmative English Outside `<d>`:** Phrase every visual and audio description outside `<d>...</d>` strictly in positive terms of what IS visible, moving, and sounding.
 - **One Audio Foreground Per Beat:** Give each beat one primary audio driver—either crisp spoken `<d>[tone] ...</d>` OR kinetic foley/music while mouths stay closed (omit `<d>` completely on non-speaking beats).
-- **Spoken Dialogue Format:** Write inline `(DIALOGUE) <Subject 1> Name (S1) ...: <d>[delivery tone] Spoken line.</d>` with ASCII apostrophes. Follow `<scene_brief>` directly rather than cliché lines, size lines to beat duration (~2–2.5 words/sec, or name physical sound for silent seconds), keep every beat distinct, and connect clauses inside `<d>` with simple commas or periods (never `...` or `—`). When a non-English language / Accent dial is active, write ALL spoken words inside `<d>...</d>` strictly in that language's authentic native script, keeping surrounding prose in English.
+- **Spoken Dialogue Format:** Write inline `(DIALOGUE) <Subject 1> Name (S1) speaks with [delivery tone]: <d>[English] Spoken line.</d>` using ASCII apostrophes, keeping `(Sx)` on the speaker phrase outside `<d>` and at most 2 voiced speakers per clip. Follow `<scene_brief>` directly rather than cliché lines, size lines to beat duration (~2–2.5 words/sec), close each finished line with a positive closed-mouth state plus a specific narrowband sound, keep every beat distinct, and connect clauses inside `<d>` with simple commas or periods only. When a non-English language / Accent dial is active, write ALL spoken words inside `<d>...</d>` strictly in that language's authentic native script, keeping surrounding prose in English.
 - **Audio Fields:** Put diegetic environmental/physical foley in `overall_soundscape:` (or `N/A` on pure-music clips) and music prose in `non_diegetic_music:` (or `N/A` when diegetic-only), comma-separated and semicolon-free.
 
 ## 5. OUTPUT FORMAT
@@ -89,12 +89,15 @@ def build_system_prompt(
             out.append("- **T2VA JSON Structure (<7,000 chars total):** Fill `shots[]` (`opening_camera` without `[Shot N]` + chronological `beats[]`), `overall_soundscape`, and `non_diegetic_music`.")
         else:
             out.append("- **T2VA Fields (exact order, <7,000 chars total):** `integrated_multimodal_description:`, `overall_soundscape:`, `non_diegetic_music:`.")
-    out.append("- **Single-Timeline Clock (`[Shot N]`):** `[Shot 1]` opens at `00:00.000` with opening state and camera move (timestamps on beats beneath). Later cuts open as `[Shot N] At MM:SS.mmm,` along one continuous clock. Honor blueprint cut boundaries and `Carried State Into Shot` invariants.")
+    if not use_structured_schema:
+        out.append("- **Single-Timeline Clock (`[Shot N]`):** `[Shot 1]` opens at `00:00.000` with opening state and camera move (timestamps on beats beneath). Later cuts open as `[Shot N] At MM:SS.mmm,` along one continuous clock. Honor blueprint cut boundaries and `Carried State Into Shot` invariants.")
+    else:
+        out.append("- **Shot Continuity:** Honor blueprint cut boundaries, `Carried State Into Shot` invariants, and exact `shots[]` count without adding `[Shot N]` or `At MM:SS.mmm` prefixes inside JSON fields.")
 
     out.append("")
     out.append("## 2. KINETIC STAGING, CAMERA & CONTINUITY")
     out.append("- **Hands & Cheeks:** Each hand gets one job per beat, stated once (a palm, fist, arm or shoulder move); no finger-by-finger choreography (finger-guns, finger-frames, pinky-to-thumb waves, tutting) unless the shot is a close-up about the hands -- it renders as tangled fingers. Cheeks keep their own colour: no blush or flush unless the brief asks.")
-    out.append("- **Action -> Contact -> Secondary Reaction:** Write concrete visible physics—screen-left/right placement, hand grips, body orientation, cloth/hair/spark recoil, and practical light.")
+    out.append("- **Action -> Contact -> Secondary Reaction:** Write concrete visible physics—screen-left/right placement, hand grips, body orientation, cloth/hair/spark recoil, and practical light. Whenever a beat transitions into a finish, pullout, disarm, or climax, direct the entire physical bridge step-by-step (slowing/releasing grip -> shifting weight or stepping back -> re-gripping or settling into the terminal pose) so the resolution flows naturally.")
     if need_3d_geom or nsfw:
         out.append("- **3D Geometry (Prompt Description Is King):** Never rely on pose/move shorthand (`cowgirl`, `against the wall`, `mounted`, `kote-gaeshi`, `waacking`, etc.)—spell out camera distance showing support surfaces, vertical vs horizontal orientation, head/chest/hip facing vectors (zero contradictory lens stares on face-to-face poses), exact knee/foot/hand anchors, and physical turns before side-switches. On `cont_*` single takes, bridge shifts step-by-step; keep two subjects' assigned poses and timing distinct.")
     else:
@@ -120,7 +123,7 @@ def build_system_prompt(
             else ""
         )
         out.append(
-            "- **One Audio Foreground Per Beat:** Either crisp spoken `(DIALOGUE) <Subject 1> Name (S1) ...: <d>[tone] Spoken line.</d>` (ASCII apostrophes, distinct per beat, ~2–2.5 words/sec sized to the beat, commas/periods only—never `...` or `—`) OR kinetic foley/music peaks while mouths stay closed."
+            "- **One Audio Foreground Per Beat:** Either crisp spoken `(DIALOGUE) <Subject 1> Name (S1) speaks with [tone]: <d>[English] Spoken line.</d>` (keep `(Sx)` outside `<d>`, max 2 voiced speakers, ASCII apostrophes, distinct per beat, ~2–2.5 words/sec, commas/periods only, ending on a closed-mouth state + crisp narrowband sound) OR kinetic foley/music peaks while lips stay closed."
             + nat_rule
         )
     if llm_stage != "plan":
@@ -439,6 +442,10 @@ def build_flavor_facts(
                 facts.append(
                     f"WARDROBE LOCK: Keep `{w_desc}`{w_tail} consistent across `[Shot 1]` and every cut unless an explicit undress/displacement beat moves it aside."
                 )
+    if len(lab.get("subjects") or {}) >= 2:
+        facts.append(
+            "PER-SUBJECT WARDROBE & FOOTWEAR ISOLATION: Keep each subject's garments, accessories, and footwear (or bare feet) strictly bound to that specific `<Subject N>` — NEVER merge two subjects' clothing or shoes into a shared clause (never write `their`/`both`/`each performer's` combining items from different subjects). If a subject is barefoot or has no shoes shown in their `<Picture N>`, describe bare feet or omit footwear for them rather than borrowing shoes from another subject."
+        )
 
     # Aspect lock
     canvas_asp = _bg.detect_canvas_aspect(brief=brief, node_aspect=str(flavors.get("aspect") or ""), camera_id=cam_id, plan=plan, plan_hint=plan_hint)
@@ -691,7 +698,7 @@ def build_flavor_facts(
     )
     if is_dance_active:
         facts.append(
-            "FULL-BODY CHOREOGRAPHY & ANTI-SWAY LOCK (ZERO JELLYFISH DRIFT): Default to full-body head-to-footwear framing so shoes and floor travel stay visible. Ground every beat in concrete foot-to-floor weight transfer (planted heels, cross-steps, lunges, level drops, pivot turns) paired with crisp hit-and-stop freezes (dime-stops) rather than continuous vague swaying or stationary hip oscillation."
+            "FULL-BODY CHOREOGRAPHY & ANTI-SWAY LOCK (ZERO JELLYFISH DRIFT): Default to full-body head-to-foot framing so feet (strictly matching each subject's own reference footwear or bare feet) and floor travel stay visible. Ground every beat in concrete foot-to-floor weight transfer (planted heels, cross-steps, lunges, level drops, pivot turns) paired with crisp hit-and-stop freezes (dime-stops) rather than continuous vague swaying or stationary hip oscillation."
         )
     if is_dance_active and music_opts:
         m_bpm_hit = re.search(r"\b(\d{2,3})\s*BPM\b", " ".join(f"{o.get('label','')} {o.get('rule','')}" for o in music_opts), re.I)
@@ -1965,6 +1972,10 @@ async def run_sandtie_write(
         )
         if pass1_errs:
             checklist = [f"CONTRACT REPAIR: Fix `{pe}` cleanly in Pass 2." for pe in pass1_errs[:4]] + checklist
+        if len(blk) > 6800:
+            checklist.append(f"LENGTH BUDGET: Pass-1 draft is {len(blk)} chars; tighten redundant adjectives while keeping every shot, dialogue, and spatial anchor so total stays under 6,800 chars.")
+        if len(lab.get("subjects") or {}) >= 2 and re.search(r"\b(?:stands?|standing|kneels?|kneeling)\s+(?:directly\s+|closely\s+)?(?:above|ahead)\b", blk, re.I):
+            checklist.append("SPATIAL AXIS FIX: Replace ambiguous `stands above` / `kneels ahead` with explicit `screen-left` / `screen-right` floor or surface placement.")
         if checklist:
             p2_user = "Audit Checklist:\n" + "\n".join(f"- {c}" for c in checklist) + "\n\nPass-1 Draft:\n" + blk
             try:
@@ -2025,4 +2036,156 @@ async def run_sandtie_write(
         "duration_advisory": dur_adv,
         "domain_conflicts": dom_conflicts,
         **({"updated_ref_plan": updated_ref_plan} if updated_ref_plan != ref_plan else {}),
+    }
+
+
+TWEAK_DESC_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "description": {"type": "string"},
+    },
+    "required": ["description"],
+}
+
+
+async def tweak_shot_in_block(
+    *,
+    current_block: str,
+    target_label: str,
+    instruction: str,
+    complete_fn,
+    ref_plan: str = "",
+    voice_files: tuple | list = (),
+    duration_s: float = 10.0,
+    flavors: dict | None = None,
+) -> dict:
+    """Surgically rewrite only the targeted [Shot N] or beat inside an existing H3 block."""
+    flavors = dict(flavors or {})
+    blk = str(current_block or "").strip()
+    if not blk:
+        return {"ok": False, "error": "No prompt in Prompt Block to tweak."}
+    instr = str(instruction or "").strip()
+    if not instr:
+        return {"ok": False, "error": "Enter a tweak instruction first."}
+
+    try:
+        lab = _refs.sandtie_labels(ref_plan, voice_files=voice_files)
+    except Exception:
+        lab = {"subjects": {}, "pictures": [], "audios": []}
+    mode = _std.mode_for(lab)
+    desc_fld = "detailed_description:" if mode == "Ref2VA" else "integrated_multimodal_description:"
+    desc_body = (_std._field(blk, desc_fld) or "").strip()
+    if not desc_body:
+        alt_fld = "integrated_multimodal_description:" if desc_fld == "detailed_description:" else "detailed_description:"
+        alt_body = (_std._field(blk, alt_fld) or "").strip()
+        if alt_body:
+            desc_fld, desc_body = alt_fld, alt_body
+    mode = "Ref2VA" if desc_fld == "detailed_description:" else "T2VA"
+    if not desc_body:
+        return {"ok": False, "error": f"Could not find {desc_fld} in current prompt."}
+
+    next_flds = ("overall_soundscape:", "non_diegetic_music:")
+    sys_msg = (
+        "You are a surgical MiniMax H3 prompt editor. Rewrite ONLY the targeted shot or beat requested by the user "
+        "inside the provided description, preserving every other shot/beat, exact timestamps, `<Subject N>` tags, "
+        "carried clothing/orientation state, and 100% affirmative wording outside `<d>...</d>`. "
+        "Reply with ONLY valid JSON: {\"description\": \"...\"}."
+    )
+    usr_msg = (
+        f"Target to rewrite: {target_label or 'the most relevant beat'}\n"
+        f"User Tweak Instruction: {instr}\n\n"
+        f"Current {desc_fld}\n{desc_body}"
+    )
+    raw = await complete_fn(
+        [{"role": "system", "content": sys_msg}, {"role": "user", "content": usr_msg}],
+        schema=TWEAK_DESC_SCHEMA,
+        temperature=0.35,
+        max_tokens=2600,
+    )
+    new_desc = _extract_json_field(raw, "description").strip()
+    if not new_desc or len(new_desc) < 40:
+        return {"ok": False, "error": "Model returned an empty tweaked description."}
+
+    patched = _fin._replace_section_body(blk, desc_fld, new_desc, next_flds)
+    silent = str(flavors.get("talk_mode") or "auto").lower() == "silent"
+    finished = _fin.finish_block(
+        patched,
+        mode=mode,
+        lab=lab,
+        duration_s=duration_s,
+        silent=silent,
+        brief=instr,
+        flavors=flavors,
+    )
+    out_fmt = str(flavors.get("output_format") or "h3_auto")
+    formatted = _fin.format_h3_output(finished, output_format=out_fmt, duration_s=duration_s)
+    errs = _std.contract_errors(finished, mode=mode, lab=lab, duration_s=duration_s)
+    desc_val = _std._field(finished, desc_fld) or new_desc
+    out_plan = "\n".join(
+        ln.strip() for ln in desc_val.splitlines()
+        if re.match(r"^(?:\[Shot\s+\d+\]|At\s+\d{2}:\d{2}\.\d{3})", ln.strip())
+    ).strip()
+    return {
+        "ok": len(errs) == 0,
+        "block": formatted,
+        "plan": out_plan,
+        "errors": errs,
+    }
+
+
+async def tighten_block(
+    *,
+    current_block: str,
+    target_chars: int = 6300,
+    complete_fn,
+    ref_plan: str = "",
+    voice_files: tuple | list = (),
+    duration_s: float = 10.0,
+    flavors: dict | None = None,
+) -> dict:
+    """Compress verbose adjectives/filler across an H3 block to fit under target_chars while keeping all shots, tags, and <d>."""
+    flavors = dict(flavors or {})
+    blk = str(current_block or "").strip()
+    if not blk:
+        return {"ok": False, "error": "No prompt in Prompt Block to tighten."}
+
+    try:
+        lab = _refs.sandtie_labels(ref_plan, voice_files=voice_files)
+    except Exception:
+        lab = {"subjects": {}, "pictures": [], "audios": []}
+    desc_body_ref = (_std._field(blk, "detailed_description:") or "").strip()
+    mode = "Ref2VA" if desc_body_ref else ("T2VA" if (_std._field(blk, "integrated_multimodal_description:") or "").strip() else _std.mode_for(lab))
+    desc_fld = "detailed_description:" if mode == "Ref2VA" else "integrated_multimodal_description:"
+
+    sys_msg = (
+        f"You are a precision MiniMax H3 prompt editor. Compress the prompt below to under {int(target_chars)} characters "
+        "by trimming redundant adjectives and filler while keeping EVERY section header, `[Shot N]`, exact `At MM:SS.mmm` timestamp, "
+        "`<Subject N>` / `<Picture N>` / `<Audio N>` tag, screen-left/right spatial anchor, `<d>...</d>` dialogue line, "
+        "and 100% affirmative wording intact. Reply with ONLY valid JSON: {\"block\": \"...\"}."
+    )
+    raw = await complete_fn(
+        [{"role": "system", "content": sys_msg}, {"role": "user", "content": blk}],
+        schema=BLOCK_WRAP_SCHEMA,
+        temperature=0.25,
+        max_tokens=2800,
+    )
+    cand = _extract_json_field(raw, "block").strip()
+    if not cand or len(cand) < 60:
+        return {"ok": False, "error": "Model returned an empty tightened prompt."}
+
+    silent = str(flavors.get("talk_mode") or "auto").lower() == "silent"
+    finished = _fin.finish_block(cand, mode=mode, lab=lab, duration_s=duration_s, silent=silent, flavors=flavors)
+    out_fmt = str(flavors.get("output_format") or "h3_auto")
+    formatted = _fin.format_h3_output(finished, output_format=out_fmt, duration_s=duration_s)
+    errs = _std.contract_errors(finished, mode=mode, lab=lab, duration_s=duration_s)
+    desc_val = _std._field(finished, desc_fld) or ""
+    out_plan = "\n".join(
+        ln.strip() for ln in desc_val.splitlines()
+        if re.match(r"^(?:\[Shot\s+\d+\]|At\s+\d{2}:\d{2}\.\d{3})", ln.strip())
+    ).strip()
+    return {
+        "ok": len(errs) == 0,
+        "block": formatted,
+        "plan": out_plan,
+        "errors": errs,
     }

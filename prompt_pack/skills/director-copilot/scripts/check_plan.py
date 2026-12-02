@@ -391,6 +391,12 @@ def main():
         quotes = list(re.finditer(r"(?:^|[\s,])'[A-Z][^']{2,}'", beat))
         tail_txt = beat[quotes[-1].end():] if quotes else ""
         # only when the last line is in the hop's last shot (a later shot moves on to other action)
+        if (not mv and quotes and str(a.pin_mech) not in ("hand_tie", "hand_tie_mc", "sand_tie")
+                and re.search(r"\[Shot\s+2\]", beat) and re.search(r"\bAt \d\d:\d\d\.\d+", beat)):
+            lint.append(f"shot {i}: timed-lines: a multi-shot hop with lines carries At mm:ss times. The "
+                        f"model's timing runs loose and the lines landed in the wrong shots and mouths "
+                        f"(Sulphur EP03); the same lines as shots in order with no times held. Drop the "
+                        f"times: each shot's action, then its line, then the closed mouth and a sound.")
         if not mv and quotes and not re.search(r"\[Shot\s+\d+\]", tail_txt, re.I) and not SOUND.search(tail_txt):
             lint.append(f"shot {i}: after-line: nothing after the hop's last line names a sound. Close the "
                         f"mouth and name one (\"...presses her lips shut, the wind humming\"), or the model "

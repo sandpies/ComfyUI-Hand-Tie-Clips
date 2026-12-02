@@ -521,6 +521,83 @@
       "group": "Light · Warm, Practical & Boudoir",
       "domain": "general",
       "rule": "one bare practical tungsten room lamp as the sole light source in a dim room: warm natural brightness decaying smoothly across contours with dry matte reflectance and rich deep shadow density across background walls"
+    },
+    {
+      "id": "light_sodium_streetlamp_rain",
+      "label": "🌧️ Wet Sodium-Vapor Streetlamp + Cool Sky Fill",
+      "group": "Light · Atmospheric, Fire, Screen & Night",
+      "rule": "warm amber sodium-vapor streetlamp casting pools across wet asphalt against cool slate-blue twilight shadow fill",
+      "domain": "general"
+    },
+    {
+      "id": "light_projector_beam_haze",
+      "label": "📽️ Cinema Projector Beam Through Dust Haze",
+      "group": "Light · Dramatic & Storytelling",
+      "rule": "a single crisp cone of volumetric projector light cutting through suspended room dust and illuminating the subject in sharp relief",
+      "domain": "general"
+    },
+    {
+      "id": "light_fluorescent_diner_tube",
+      "label": "☕ Overhead Cool Fluorescent + Warm Booth Practical",
+      "group": "Light · Natural, Daylight & Golden Hour",
+      "rule": "cool overhead diner fluorescent tubes balanced by warm amber table-lamp practicals kissing skin and ceramic surfaces",
+      "domain": "general"
+    },
+    {
+      "id": "light_strobe_club_freeze",
+      "label": "⚡ High-Contrast Club Strobe & Laser Haze",
+      "group": "Light · Neon, Cyberpunk, Club & SFX",
+      "rule": "punchy rhythmic white-and-cyan strobe flashes slicing through dense concert haze with crisp rim separation",
+      "domain": "general"
+    },
+    {
+      "id": "light_overcast_softbox_sky",
+      "label": "☁️ Overcast Giant Sky Softbox (Zero Harsh Shadow)",
+      "group": "Light · Natural, Daylight & Golden Hour",
+      "rule": "broad even overcast daylight wrapping softly around facial contours with clean natural skin tone and gentle eye catchlights",
+      "domain": "general"
+    },
+    {
+      "id": "light_fireplace_ember_flicker",
+      "label": "🔥 Warm Hearth Firelight Flicker + Cool Moon Rim",
+      "group": "Light · Atmospheric, Fire, Screen & Night",
+      "rule": "dancing orange hearth firelight pulsing warmly across faces and fabrics from screen-left with a cool silver moonlight rim from the window",
+      "domain": "general"
+    },
+    {
+      "id": "light_beautydish_editorial_key",
+      "label": "💎 Crisp Beauty-Dish Key + Clean Hair Rim",
+      "group": "Light · Studio, Beauty & Glamour",
+      "rule": "focused overhead studio beauty-dish key light creating luminous cheekbones and crisp catchlights paired with a clean separation rim light",
+      "domain": "general"
+    },
+    {
+      "id": "light_car_headlight_fog",
+      "label": "🚘 Twin Car Headlights Piercing Night Fog",
+      "group": "Light · Atmospheric, Fire, Screen & Night",
+      "rule": "intense twin automotive headlight beams blazing through swirling night mist, throwing dramatic long silhouettes and crisp rim flares",
+      "domain": "combat_action"
+    },
+    {
+      "id": "light_storm_lightning_strobe",
+      "label": "⛈️ Forked Storm Lightning Flash & Cool Rain Rim",
+      "group": "Light · Atmospheric, Fire, Screen & Night",
+      "rule": "deep stormy slate-blue night darkness punctuated by stark blinding white-blue lightning flashes throwing crisp silver rims across wet skin and fabric",
+      "domain": "combat_action"
+    },
+    {
+      "id": "light_bioluminescent_abyss_glow",
+      "label": "🌊 Cool Bioluminescent Cyan-Violet Underlight",
+      "group": "Light · Neon, Cyberpunk, Club & SFX",
+      "rule": "ethereal bioluminescent cyan and soft violet underglow rising softly across cheekbones and collarbone inside deep shadow",
+      "domain": "general"
+    },
+    {
+      "id": "light_sodium_tunnel_flicker",
+      "label": "🚇 Overhead Amber Tunnel Sodium Flicker",
+      "group": "Light · Atmospheric, Fire, Screen & Night",
+      "rule": "pulsing overhead sodium-amber tunnel lamps throwing rhythmic moving pools of warm light and deep passing shadows",
+      "domain": "combat_action"
     }
   ]
 }

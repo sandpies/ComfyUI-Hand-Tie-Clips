@@ -88,6 +88,16 @@ NODE_CLASS_MAPPINGS.update(_VIDEO_UP_NODES)
 NODE_DISPLAY_NAME_MAPPINGS.update(_VIDEO_UP_NAMES)
 NODE_CLASS_MAPPINGS.update(_SAVE_NODES)
 NODE_DISPLAY_NAME_MAPPINGS.update(_SAVE_NAMES)
+try:
+    # Core SAM3 (comfy_extras.nodes_sam3) is imported only when the node runs.
+    from .sam3_track import (
+        NODE_CLASS_MAPPINGS as _SAM3_NODES,
+        NODE_DISPLAY_NAME_MAPPINGS as _SAM3_NAMES,
+    )
+    NODE_CLASS_MAPPINGS.update(_SAM3_NODES)
+    NODE_DISPLAY_NAME_MAPPINGS.update(_SAM3_NAMES)
+except Exception as _e:  # noqa: BLE001
+    print(f"[HandTieClips] HTC SAM3 People Track not loaded: {_e!r}", flush=True)
 
 # The editor's dropdowns are served from directives.VOCAB rather than copied
 # into JS. A failure here costs the dropdowns their tooltips, not the node, so

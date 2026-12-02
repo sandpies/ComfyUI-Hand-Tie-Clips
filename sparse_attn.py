@@ -428,6 +428,8 @@ class SparseAttnPatch:
         return None
 
     def step_dense_reason(self, transformer_options: dict) -> str | None:
+        if transformer_options.get("_htc_swap_force_dense"):
+            return "viggle swap dense"
         if self.method == "dense":
             return "dense_low_vram mode"
         step0, n_steps = resolve_step(transformer_options)
@@ -694,6 +696,35 @@ def _h3_chunked_eligible(attn, x, rope_freqs, transformer_options: dict, patch: 
     return True
 
 
+def _vsa_v_multiplier(patch, plan, v_spans, n):
+    """`(vmul, need)`: a float32 `[n]` V multiplier over the VSA-reordered rows
+    and, per producer chunk, whether any row in it is scaled.
+
+    Built once per `(plan, v_spans)` and kept on the patch: the old per-chunk
+    `bool(mask.any())` was a GPU->CPU sync in every chunk of every layer.
+    One `.cpu()` here, on the first layer only.
+    """
+    spans = tuple((int(a), int(b), float(s)) for a, b, s in v_spans if float(s) < 0.9999)
+    if not spans:
+        return None, None
+    src = plan["src"]
+    key = (id(src), int(n), spans)
+    cache = patch.__dict__.setdefault("_vspan_cache", {})
+    hit = cache.get(key)
+    if hit is not None and hit[0] is src:
+        return hit[1], hit[2]
+    vmul = torch.ones(int(n), dtype=torch.float32, device=src.device)
+    pos = src[:int(n)]
+    for a, b, s in spans:
+        vmul[(pos >= a) & (pos < b)] *= s
+    rows = (vmul != 1.0).cpu()
+    need = [bool(rows[c:c + PRODUCER_CHUNK].any()) for c in range(0, int(n), PRODUCER_CHUNK)]
+    if len(cache) > 8:
+        cache.clear()
+    cache[key] = (src, vmul, need)
+    return vmul, need
+
+
 def _h3_chunked_sparse_attention(attn, x, rope_freqs, transformer_options: dict, patch: SparseAttnPatch, block_index: int | None):
     import comfy.model_management as mm  # noqa: PLC0415
     import comfy.model_prefetch as mp  # noqa: PLC0415
@@ -741,6 +772,9 @@ def _h3_chunked_sparse_attention(attn, x, rope_freqs, transformer_options: dict,
 
     v_spans = transformer_options.get("_htc_ref_video_v_spans")
     inner_dim = heads * head_dim
+    vmul = vneed = None
+    if v_spans and plan is not None:
+        vmul, vneed = _vsa_v_multiplier(patch, plan, v_spans, n)
 
     def chunks():
         for i in range(0, n, PRODUCER_CHUNK):
@@ -755,23 +789,13 @@ def _h3_chunked_sparse_attention(attn, x, rope_freqs, transformer_options: dict,
             if gate is not None:
                 extra["coarse_gate"].view(n, heads * head_dim)[i:i + xc.shape[0]] = gate(xc)
             qkv = attn.qkv_proj(xc)
-            if v_spans:
-                # Map VSA reordered positions back to original token spans
-                pos_slice = idx
-                need = False
-                for a, b, s in v_spans:
-                    if float(s) < 0.9999 and bool(((pos_slice >= int(a)) & (pos_slice < int(b))).any()):
-                        need = True
-                        break
-                if need:
-                    qkv = qkv.clone()
-                    for a, b, s in v_spans:
-                        fs = float(s)
-                        if fs >= 0.9999:
-                            continue
-                        mask_p = (pos_slice >= int(a)) & (pos_slice < int(b))
-                        if bool(mask_p.any()):
-                            qkv[mask_p, 2 * inner_dim:].mul_(fs)
+            if vneed is not None and vneed[i // PRODUCER_CHUNK]:
+                # VSA reorders tokens: the per-position V multiplier was laid
+                # out on the reordered rows once (_vsa_v_multiplier), so no
+                # chunk asks the GPU anything here.
+                qkv = qkv.clone()
+                vv = qkv[:, 2 * inner_dim:]
+                vv.copy_((vv.float() * vmul[i:i + qkv.shape[0]].unsqueeze(1)).to(vv.dtype))
             yield qkv
 
     out, kmean, vscale = ck.sol_attn_chunked(

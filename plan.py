@@ -46,6 +46,9 @@ TAG = "HandTieClips"
 # dropping it on save was how the field died the first time.
 _SHOT_KEYS = {"id", "beat", "directives", "prose",
               "seed", "steps", "duration", "locked", "tone", "anchor", "refs",
+              # solo retake (CP-13): re-draw this hop, keep every later hop's last
+              # render, tie this hop's tail to the kept next hop's opening
+              "keep_after",
               # pin_mech=hand_tie only: the frame at the start of this hop, and
               # (last shot) at the end of it. See hand_tie.compile_previs.
               "moment", "moment_end"}
@@ -207,6 +210,7 @@ def _norm_shot(raw, i):
         "steps": _int("steps"),
         "duration": (str(raw["duration"]).strip() or None) if raw.get("duration") else None,
         "locked": bool(raw.get("locked")),
+        "keep_after": bool(raw.get("keep_after")),
         "tone": _tone_field(raw.get("tone"), where),
         "anchor": _anchor_field(raw.get("anchor"), where),
         "refs": _refs_field(raw.get("refs"), where),

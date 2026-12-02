@@ -25,6 +25,29 @@ from comfy_api.latest import io
 
 TAG = "HandTieClips"
 
+# CP-10. `ref_resolution` (appended last): encode short edge for non-identity roles.
+REF_RESOLUTIONS = ("auto", "512", "768", "1024")
+# Token cap for a video member when max_tokens is 0 ("no limit"). A 5 s video RefMod
+# with no cap measured ~49.5k prefix tokens (+131% of a 5 s 768p generate, OOM risk);
+# 5120 is the research's budget (user 12-02: adopt). Applies when a RefMod is BUILT:
+# files already written keep their tokens. 0 restores "no limit".
+REFMOD_VIDEO_TOKEN_CAP = 5120
+
+
+def _short_edge(canvas, edge):
+    """`canvas` `[N,H,W,C]` scaled down so its short edge is `edge` px (32-px grid);
+    unchanged when `edge` is 0 or the canvas is already that small."""
+    edge = int(edge or 0)
+    h, w = int(canvas.shape[1]), int(canvas.shape[2])
+    if edge <= 0 or min(h, w) <= edge:
+        return canvas
+    s = edge / float(min(h, w))
+    th = max(32, int(round(h * s / 32.0)) * 32)
+    tw = max(32, int(round(w * s / 32.0)) * 32)
+    out = torch.nn.functional.interpolate(canvas.movedim(-1, 1).float(), size=(th, tw),
+                                          mode="bicubic", align_corners=False)
+    return out.movedim(1, -1).clamp(0, 1).to(canvas.dtype)
+
 
 def _v3_accepted(fn, kwargs):
     """The kwargs a V1 hook's signature accepts (all of them if it takes **kw)."""
@@ -88,6 +111,7 @@ class _HTCRefModBuilderImpl:
             return canvas
         if float(masking.get("crop_margin") or 0.0) > 0.0:
             canvas, m = _refmod.crop_to_subject(canvas, m, margin=float(masking["crop_margin"]))
+            canvas, m = _refmod.ensure_min_size(canvas, m)
         return _refmod.isolate_subject(
             canvas, m, masking["retention"], mode=masking.get("bg_mode", "blur_bg"))
 
@@ -111,7 +135,7 @@ class _HTCRefModBuilderImpl:
             return None
 
     def _encode_plan(self, vae, stills, clip, masking=None, fit_mode="crop",
-                     separate=True, max_tokens=0):
+                     separate=True, max_tokens=0, short_edge=0):
         """Encode stills/clip either as separate v5 bundle members (native aspect) or stacked."""
         count = len(stills) + (1 if clip else 0)
         if separate:
@@ -127,6 +151,7 @@ class _HTCRefModBuilderImpl:
                 cw, ch = _refmod.canvas_size(canvas)
                 if (cw, ch) != (int(canvas.shape[2]), int(canvas.shape[1])):
                     canvas = _refmod.to_canvas(canvas, cw, ch, fit_mode="crop")
+                canvas = _short_edge(canvas, short_edge)
                 z = vae.encode(canvas)
                 self._check_encode(z, name)
                 z = _refmod.fit_token_budget(z, max_tokens, name)
@@ -148,9 +173,10 @@ class _HTCRefModBuilderImpl:
                 px = _refmod.snap_video_frames(px)
                 vw, vh = _refmod.canvas_size(px)
                 canvas = self._isolated(_refmod.to_canvas(px, vw, vh, fit_mode=fit_mode), count - 1, count, masking)
+                canvas = _short_edge(canvas, short_edge)
                 z = vae.encode(canvas)
                 self._check_encode(z, clip["file"])
-                z = _refmod.fit_token_budget(z, max_tokens, clip["file"])
+                z = _refmod.fit_token_budget(z, max_tokens or REFMOD_VIDEO_TOKEN_CAP, clip["file"])
                 looks = _refmod.looks_from(canvas, clip=True)
                 members.append({
                     "kind": "video",
@@ -214,11 +240,16 @@ class _HTCRefModBuilderImpl:
               subject_mask="off", background_retention=0.0,
               layout="separate_pictures", role="identity", default_step_curve="full",
               fit_mode="crop", background_mode="blur_bg", crop_margin=0.0,
-              mask=None, audio=None, audio_vae=None, **_retired):
+              mask=None, audio=None, audio_vae=None, ref_resolution="auto", **_retired):
         # `_retired` takes `mode`, `pool`, `latent_frames` and `refine_steps`
         # from a prompt saved before training mode was removed. Pooling
         # averaged a face away; encode is the only mode that ever worked.
         description = _refmod._clean_desc_text(description)
+        # A non-identity role (style, background, wardrobe, helper) can be encoded
+        # smaller: fewer tokens, nothing lost that the role uses. Identity keeps the
+        # full size whatever is set.
+        _short = (int(ref_resolution) if str(ref_resolution) in REF_RESOLUTIONS[1:]
+                  and str(role) != "identity" else 0)
         stem = name
         folder = (subfolder or "").strip().replace("\\", "/").strip("/")
         if folder:
@@ -297,7 +328,8 @@ class _HTCRefModBuilderImpl:
 
         if (stills or clip) and want_separate:
             vis_members = self._encode_plan(
-                vae, stills, clip, masking, fit_mode=fit_mode, separate=True, max_tokens=max_tokens)
+                vae, stills, clip, masking, fit_mode=fit_mode, separate=True, max_tokens=max_tokens,
+                short_edge=_short)
             if audio_member is not None:
                 vis_members.append(audio_member)
             if save:
@@ -319,7 +351,8 @@ class _HTCRefModBuilderImpl:
 
         if stills or clip:
             full, looks = self._encode_plan(
-                vae, stills, clip, masking, fit_mode=fit_mode, separate=False)
+                vae, stills, clip, masking, fit_mode=fit_mode, separate=False,
+                short_edge=_short)
             source = "video" if clip else ("image" if len(stills) == 1 else "images")
         else:
             if images is None and video is None:
@@ -335,6 +368,7 @@ class _HTCRefModBuilderImpl:
                 frames = images[:1]
                 source = "image"
             canvas = self._isolated(_refmod.fit_canvas(frames, fit_mode=fit_mode), 0, 1, masking)
+            canvas = _short_edge(canvas, _short)
             full = vae.encode(canvas)
             self._check_encode(full, stem)
             looks = _refmod.looks_from(canvas, clip=video is not None)
@@ -530,6 +564,15 @@ class HTCRefModBuilder(io.ComfyNode, _HTCRefModBuilderImpl):
                     'audio_vae',
                     optional=True,
                     tooltip="Optional H3 Audio VAE to pre-encode the RefMod voice into a portable v5 bundle.",
+                ),
+                io.Combo.Input(
+                    'ref_resolution',
+                    options=list(REF_RESOLUTIONS),
+                    optional=True,
+                    default="auto",
+                    tooltip="Encode size (short edge, px) for a non-identity role (style, background, "
+                            "wardrobe, helper): fewer tokens. auto = full size. An identity RefMod "
+                            "always keeps full size.",
                 ),
             ],
             outputs=[

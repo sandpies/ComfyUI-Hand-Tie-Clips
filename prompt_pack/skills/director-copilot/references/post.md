@@ -53,6 +53,20 @@ rendered film: it is exact, it can be redone one range at a time, and it never c
   matte read the whole road as a person at that height.
 - **SFX** words (manga sound effects, シーン / ピタッ!) are placed like stickers, off people and faces
   and off the OSD. Plan key `sfx`: `[[t, "シーン", {"vertical": true, "color": "&HFFFFFF&"}]]`.
+- **Game HUD set** (Yoko, a video whose idea is a game level; film time):
+  - **Scroll** (`"default_style": "scroll"` or `"scroll": [words]`): the word slides in from the left
+    at her speed with a ghost trail and speed lines, drifts right, exits right. Never stamps. Keep
+    phrases short (three words or fewer): long English phrases plus the trail found no clear slot.
+  - **Stage map** (`"stagemap": {"visits": [[t, "CANAL"]], "hide": [[a, b]], "end": t}`): a thin top
+    bar; her dot crosses it by `end`; a tick per visit lights on arrival with a "STAGE n NAME" tag
+    for 1.6 s. Words keep off the top band while it is on. Hide it over a montage that cuts every
+    bar, or the tags pile up.
+  - **Chevrons** (`"chevrons": [[t, {"label": "みぎへ"}]]`): three arrows light left to right, one
+    per beat.
+  - **Volume** (`"volume": [[hush_t, go_t]]`): a game volume meter drains to mute on a hush and
+    slams to MAX in the red on "Go!". Each half is placed for its own shot.
+  - **Next card** (`"nextcard": {"t": 161.2, "b": 163.1}`): "つぎ → NEXT STAGE" slides in after
+    she leaves; the arrow nudges right on every beat.
 - **Place samples by detection too.** A look sheet placed by eye put a word on a face and a label
   dot on empty road (user, Tomare). Mock-ups use the same faces + matte scoring as the burn.
 - **Never over the star.** Each word is placed by scoring every slot over its whole hold (three
@@ -83,6 +97,8 @@ rendered film: it is exact, it can be redone one range at a time, and it never c
 | Light leak | the last 3-4 s | warm flare drifting across, then fade to black |
 | Tape cut | a place change on a video-tape themed piece, about 0.28 s centred on the cut | rows wobble, a noisy head-switch band at the bottom, chroma slips, a small vertical jump |
 | CRT off | the very end, after the last sound (about 0.85 s) | the picture squashes to a bright line, the line to a dot, the dot fades to black |
+| Push | a place change in a sideways piece, 0.33 s centred on the cut | the outgoing frame slides off left as the incoming slides in from the right, a dark 1 px seam between (the world scrolls past her) |
+| Smear | a camera whip, 6 frames from 2 before the whip's peak | horizontal-only blur 25 → 81 → 15 px; find the whips as frame-difference peaks away from cuts (phase correlation misses blurred whips) |
 
 - Run one fx at a time. Text and fx share a frame only by design (RGB split with glitch words).
 - Kicks for zooms, splits and shakes come from the rises of the sound under 120 Hz, measured over

@@ -2787,13 +2787,21 @@ def normalise_swap_mode(mode):
 
 
 def normalise_swap_pins(pins):
-    """Normalise optional 0-based keyframe pin indices into '12, 184' or ''."""
+    """Normalise optional 0-based keyframe pins into '12, 184, @swap_pin_f40=40' or ''.
+
+    A bare number pins the next picture in order (Picture 1 first). `@tag=N`
+    pins THAT picture at frame N: a painted keyframe rides beside the
+    identities instead of becoming one of them."""
     if isinstance(pins, (list, tuple)):
         raw = " ".join(str(x) for x in pins)
     else:
         raw = str(pins or "")
     out = []
     for tok in raw.replace(",", " ").split():
+        m = re.fullmatch(r"@?([A-Za-z0-9_]+)=(\d+)", tok)
+        if m:
+            out.append(f"@{m.group(1)}={int(m.group(2))}")
+            continue
         try:
             v = int(tok)
             if v >= 0:
@@ -2801,6 +2809,16 @@ def normalise_swap_pins(pins):
         except ValueError:
             continue
     return ", ".join(out)
+
+
+def swap_pin_tags(pins):
+    """`[(tag, frame)]` of the `@tag=N` pins in normalised `pins`."""
+    out = []
+    for tok in normalise_swap_pins(pins).split(", "):
+        m = re.fullmatch(r"@([A-Za-z0-9_]+)=(\d+)", tok)
+        if m:
+            out.append((m.group(1), int(m.group(2))))
+    return out
 
 
 def swap_mode_needs_identity(mode):
@@ -3072,12 +3090,13 @@ def swap_contract_errors(script, *, identities=(), mode=DEFAULT_SWAP_MODE,
     # negation scan. Scoped to `(VISUAL)` and not to the whole field: the
     # field ends with the SOUND line, so scoping to the field tests the wrong
     # sentence and refuses every correct block.
-    vis = ""
-    if dd:
-        m = re.search(r"\(VISUAL\)(.*?)(?=\(SOUND\)|$)", dd, re.S)
-        vis = (m.group(1) if m else "").strip()
-    closing = _last_sentence(vis)
-    if dd and vis and not _DRIFT_CLAUSE.search(closing):
+    vis_blocks = [
+        _VIGGLE_LOCK.sub("", m.group(1)).strip()
+        for m in re.finditer(r"\(VISUAL\)(.*?)(?=\(SOUND\)|$)", dd, re.S)
+    ] if dd else []
+    vis = vis_blocks[0] if vis_blocks else ""
+    closings = [_last_sentence(v).strip() for v in vis_blocks if v]
+    if dd and vis and not any(_DRIFT_CLAUSE.search(cl) for cl in closings):
         errors.append(
             "`detailed_description:` does not close its (VISUAL) run on the "
             "drift clause. End it with one sentence about the two things that "
@@ -3086,8 +3105,14 @@ def swap_contract_errors(script, *, identities=(), mode=DEFAULT_SWAP_MODE,
             "required, and it is the one place a negation is allowed."
         )
     scannable = text
-    if closing and closing.strip() and closing.strip() in text:
-        scannable = text.replace(closing.strip(), " ", 1)
+    for cl in closings:
+        if cl and (_DRIFT_CLAUSE.search(cl) or len(closings) == 1) and cl in scannable:
+            scannable = scannable.replace(cl, " ", 1)
+    # Viggle Remake's closing lock paragraph ("In every frame, from the first to the
+    # last, ... no <source trait>, ... everything else stays as in <Video 1>.") is the
+    # format the Remake LoRA was trained on: its negations are allowed, there only.
+    for lock in _VIGGLE_LOCK.findall(dd or ""):
+        scannable = scannable.replace(lock, " ", 1)
 
     # 5. one subject per person, every identity cited, every subject used.
     wanted = [str(t).lstrip("@").strip() for t in (identities or []) if str(t).strip()]
@@ -3303,6 +3328,11 @@ def validate_swap(shot_text, *, rail_tags, identity_tag="", duration=None,
 # Outside quoted lines only: a line may say "no" and mean it.
 _SWAP_NEGATION = re.compile(r"\b(?:no|not|never|without|none|nobody|nothing)\b|\w+n't\b",
                             re.I)
+# Viggle Remake's closing lock paragraph, one paragraph from its fixed opening to its
+# fixed closing sentence (SWAP_PROMPT.md); the only place a SWAP's negations pass.
+_VIGGLE_LOCK = re.compile(
+    r"In every frame, from the first to the last,[^\n]*?"
+    r"everything else stays as in <Video 1>\.", re.I)
 
 
 def dialogue_free(beat):
@@ -3396,59 +3426,92 @@ _SWAP_NEG_REPLACEMENTS = (
     (re.compile(r"\bno\s+sound\b", re.I), "quiet room tone"),
     (re.compile(r"\bno\s+music\b", re.I), "ambient room tone only"),
     (re.compile(r"\b(?:is\s+not|isn't|aren't)\s+(?:visible|seen|shown|in\s+frame)\b", re.I), "stays out of frame"),
+    (re.compile(r"\b(?:with\s+)?no\s+(?:texture\s+crawling|identity\s+drift|flicker|distortion|artifacts|motion\s+blur)\b", re.I), "clean and steady"),
+    (re.compile(r"\bno\s+(?:other|extra|additional)\s+(?:people|persons|figures|dancers|performers)\b", re.I), "only the listed figures"),
+    (re.compile(r"\bno\s+changes?\b", re.I), "preserved unchanged"),
+    (re.compile(r"\b(?:do|does)\s+not\s+change\b|\b(?:don't|doesn't)\s+change\b", re.I), "stays unchanged"),
+    (re.compile(r"\b(?:do|does)\s+not\s+move\b|\b(?:don't|doesn't)\s+move\b", re.I), "holds steady"),
+    (re.compile(r"\bno\s+longer\b", re.I), "now"),
 )
 
 
-def scrub_swap_negations(text):
+def scrub_swap_negations(text, aggressive=False):
     """Rewrite negation words outside spoken dialogue and outside the required closing
-    drift clause of `(VISUAL)` so `swap_contract_errors` never fails on LLM or VLM prose."""
+    drift clause(s) of `(VISUAL)` so `swap_contract_errors` never fails on LLM or VLM prose."""
     raw = str(text or "")
     if not raw:
         return raw
+
+    def _scrub_chunk(chunk):
+        out_c = chunk
+        for rx, repl in _SWAP_NEG_REPLACEMENTS:
+            out_c = rx.sub(repl, out_c)
+        if aggressive and _SWAP_NEGATION.search(out_c):
+            out_c = re.sub(r",?\s*\b(?:with\s+)?(?:no|without)\s+[^,.;:\n]+", "", out_c, flags=re.I)
+            out_c = re.sub(r"\b(?:not|never|none|nobody|nothing|\w+n't)\b\s*", "", out_c, flags=re.I)
+            out_c = re.sub(r"  +", " ", out_c)
+        return out_c
 
     def _clean_span(s):
         if not s or not _SWAP_NEGATION.search(s):
             return s
         spans = sorted(dialogue_spans(s))
         if not spans:
-            out_s = s
-            for rx, repl in _SWAP_NEG_REPLACEMENTS:
-                out_s = rx.sub(repl, out_s)
-            return out_s
+            return _scrub_chunk(s)
         parts = []
         pos = 0
         for a, b, _said in spans:
             if a > pos:
-                chunk = s[pos:a]
-                for rx, repl in _SWAP_NEG_REPLACEMENTS:
-                    chunk = rx.sub(repl, chunk)
-                parts.append(chunk)
+                parts.append(_scrub_chunk(s[pos:a]))
             parts.append(s[a:b])
             pos = b
         if pos < len(s):
-            chunk = s[pos:]
-            for rx, repl in _SWAP_NEG_REPLACEMENTS:
-                chunk = rx.sub(repl, chunk)
-            parts.append(chunk)
+            parts.append(_scrub_chunk(s[pos:]))
         return "".join(parts)
 
-    # Preserve the closing drift sentence of `(VISUAL)` (where "no texture crawling" is required)
+    # Preserve all closing drift sentences of `(VISUAL)` blocks and any Viggle lock paragraphs.
     try:
         from .directives import field_body
         dd = field_body(raw, "detailed_description:") if field_body else ""
     except Exception:
         dd = ""
-    closing = ""
+    preserved = []
     if dd:
-        m = re.search(r"\(VISUAL\)(.*?)(?=\(SOUND\)|$)", dd, re.S)
-        vis = (m.group(1) if m else "").strip()
-        cand = _last_sentence(vis)
-        if cand and _DRIFT_CLAUSE.search(cand):
-            closing = cand.strip()
-    if closing and closing in raw:
-        idx = raw.find(closing)
-        return _clean_span(raw[:idx]) + closing + _clean_span(raw[idx + len(closing):])
-    return _clean_span(raw)
+        for m in re.finditer(r"\(VISUAL\)(.*?)(?=\(SOUND\)|$)", dd, re.S):
+            cand = _last_sentence((m.group(1) or "").strip())
+            if cand and _DRIFT_CLAUSE.search(cand):
+                cl = cand.strip()
+                if cl not in preserved:
+                    preserved.append(cl)
+        for lock in _VIGGLE_LOCK.findall(dd):
+            if lock and lock not in preserved:
+                preserved.append(lock)
+    if not preserved:
+        return _clean_span(raw)
+    # Split `raw` around preserved spans so only non-preserved regions are scrubbed.
+    spans_keep = []
+    search_from = 0
+    for p in preserved:
+        idx = raw.find(p, search_from)
+        if idx < 0:
+            idx = raw.find(p)
+        if idx >= 0:
+            spans_keep.append((idx, idx + len(p), p))
+            search_from = idx + len(p)
+    if not spans_keep:
+        return _clean_span(raw)
+    spans_keep.sort(key=lambda x: x[0])
+    out, pos = [], 0
+    for a, b, p in spans_keep:
+        if a < pos:
+            continue
+        if a > pos:
+            out.append(_clean_span(raw[pos:a]))
+        out.append(p)
+        pos = b
+    if pos < len(raw):
+        out.append(_clean_span(raw[pos:]))
+    return "".join(out)
 
 
 def scrub_swap_pronouns(text, subject_count=1):
@@ -3461,7 +3524,7 @@ def scrub_swap_pronouns(text, subject_count=1):
     collapsing everyone into `<Subject 1>`.
     """
     raw = str(text or "")
-    if not raw or not _SWAP_PLURAL.search(raw):
+    if not raw or not (_SWAP_PLURAL.search(raw) or _SWAP_SINGULAR.search(raw)):
         return raw
 
     n_subj = max(1, int(subject_count or 1))
@@ -3469,18 +3532,36 @@ def scrub_swap_pronouns(text, subject_count=1):
 
     def _fix_chunk(chunk):
         if n_subj <= 1:
-            c = re.sub(r"\bthey(?:\s+are|'re)\b", "<Subject 1> is", chunk, flags=re.I)
-            c = re.sub(r"\bthey\s+were\b", "<Subject 1> was", c, flags=re.I)
-            c = re.sub(r"\bthey(?:\s+have|'ve)\b", "<Subject 1> has", c, flags=re.I)
-            c = re.sub(r"\btheirs?\b", "<Subject 1>'s", c, flags=re.I)
-            c = re.sub(r"\b(?:themselves|them|they)\b", "<Subject 1>", c, flags=re.I)
+            c = re.sub(r"\b(?:he|she|they)\s+(?:is|are)\b|\b(?:he's|she's|they're)\b", "<Subject 1> is", chunk, flags=re.I)
+            c = re.sub(r"\b(?:he|she|they)\s+(?:was|were)\b", "<Subject 1> was", c, flags=re.I)
+            c = re.sub(r"\b(?:he|she|they)\s+(?:has|have)\b|\bthey've\b", "<Subject 1> has", c, flags=re.I)
+            c = re.sub(r"\b(?:theirs?|his|hers)\b", "<Subject 1>'s", c, flags=re.I)
+            c = re.sub(r"\b(?:himself|herself|themselves|them|they|him|he|she)\b", "<Subject 1>", c, flags=re.I)
             return c
         c = re.sub(r"\bthey(?:\s+are|'re)\b", f"{pair_lbl} are", chunk, flags=re.I)
         c = re.sub(r"\bthey\s+were\b", f"{pair_lbl} were", c, flags=re.I)
         c = re.sub(r"\bthey(?:\s+have|'ve)\b", f"{pair_lbl} have", c, flags=re.I)
-        c = re.sub(r"\btheirs?\b", "each performer's" if n_subj >= 2 else "<Subject 1>'s", c, flags=re.I)
+        poss_lbl = "<Subject 1> and <Subject 2>'s" if n_subj == 2 else "the subjects'"
+        c = re.sub(r"\btheirs?\b", poss_lbl if n_subj >= 2 else "<Subject 1>'s", c, flags=re.I)
         c = re.sub(r"\bthemselves\b", "each other", c, flags=re.I)
         c = re.sub(r"\b(?:them|they)\b", pair_lbl, c, flags=re.I)
+        if _SWAP_SINGULAR.search(c):
+            # Bind singular pronouns (he/she/his/him) to the nearest preceding <Subject N>
+            parts_s = re.split(r"(<Subject\s*\d+\s*>)", c, flags=re.I)
+            cur_subj = "<Subject 1>"
+            rebuilt = []
+            for seg_s in parts_s:
+                if re.fullmatch(r"<Subject\s*\d+\s*>", seg_s, flags=re.I):
+                    cur_subj = seg_s
+                    rebuilt.append(seg_s)
+                else:
+                    s2 = re.sub(r"\b(?:he|she)\s+is\b|\b(?:he's|she's)\b", f"{cur_subj} is", seg_s, flags=re.I)
+                    s2 = re.sub(r"\b(?:he|she)\s+was\b", f"{cur_subj} was", s2, flags=re.I)
+                    s2 = re.sub(r"\b(?:he|she)\s+has\b", f"{cur_subj} has", s2, flags=re.I)
+                    s2 = re.sub(r"\b(?:his|hers)\b", f"{cur_subj}'s", s2, flags=re.I)
+                    s2 = re.sub(r"\b(?:himself|herself|him|he|she)\b", cur_subj, s2, flags=re.I)
+                    rebuilt.append(s2)
+            c = "".join(rebuilt)
         return c
 
     spans = sorted(dialogue_spans(raw))
@@ -3551,6 +3632,33 @@ def finish_swap_beat(beat, *, idents=(), mode=DEFAULT_SWAP_MODE, cited=(), durat
                     vis_body = vis_body.rstrip(". ") + ". Face, build and fine surface texture stay stable in every frame, with no texture crawling."
                 dd_body = dd_body[:m_vis.start()] + m_vis.group(1) + vis_body + "\n" + m_vis.group(3).lstrip()
             t = t[:m_dd.start()] + m_dd.group(1) + dd_body + "\n\n" + t[m_dd.end():].lstrip()
+    if n_subj > 1:
+        t = re.sub(r"\bOnly this one figure changes\b", f"Only these {n_subj} figures change", t, flags=re.I)
+    has_pins = any("swap_pin_" in str(c) for c in (cited or ()))
+    how = "per painted keyframe(s)" if has_pins else "from reference picture(s)"
+    if "retention_analysis:" not in t and "detailed_description:" in t:
+        subj_ret = " ".join(
+            f"<Subject {idx}> face, hair, skin tone, and wardrobe replaced {how}."
+            for idx in range(1, max(1, n_subj) + 1)
+        )
+        ret_block = (
+            "retention_analysis:\n"
+            "<Video 1>: camera path, shot cuts, lighting, motion, and background fully_preserved.\n"
+            + subj_ret + "\n\n"
+        )
+        t = t.replace("detailed_description:", ret_block + "detailed_description:", 1)
+    elif "retention_analysis:" in t and "detailed_description:" in t and n_subj > 1:
+        m_ret = re.search(r"(retention_analysis:\s*\n)(.*?)(?=\n+detailed_description:)", t, re.S)
+        if m_ret:
+            r_body = m_ret.group(2).strip()
+            missing = [
+                f"<Subject {idx}> face, hair, skin tone, and wardrobe replaced {how}."
+                for idx in range(1, n_subj + 1)
+                if not re.search(rf"<Subject\s*{idx}\s*>", r_body, re.I)
+            ]
+            if missing:
+                r_body = (r_body + " " + " ".join(missing)).strip()
+                t = t[:m_ret.start()] + m_ret.group(1) + r_body + "\n\n" + t[m_ret.end():].lstrip()
     t = scrub_swap_negations(t)
     t = scrub_swap_pronouns(t, subject_count=n_subj)
     return t
@@ -3611,7 +3719,9 @@ def build_swap_user_turn(brief, identity_tag="", duration=None, *,
                          clip_s=None, clip_sound=None, identities=None, pins="",
                          place_rule="", light_rule="", style_rule="", colour_rule="",
                          talkstyle_rule="", ident_looks=None, plate_looks=None,
-                         video_telemetry="", clip_window_s=None):
+                         video_telemetry="", clip_window_s=None,
+                         painted_pins=None, cuts=None, include_raw_sheets=False,
+                         opening_count=0):
     mode = normalise_swap_mode(mode)
     idents = (_normalise_identities(identity_tag, identities)
               if swap_mode_needs_identity(mode) else [])
@@ -3666,11 +3776,34 @@ def build_swap_user_turn(brief, identity_tag="", duration=None, *,
             if s_pl:
                 lines.append(f"  - {s_pl}")
 
-    if clean_pins:
-        pin_nums = [int(p) for p in clean_pins.replace(",", " ").split()]
+    if clean_pins or painted_pins:
+        pin_nums = [int(p) for p in clean_pins.split(", ") if p.isdigit()]
         stamps = [f"<Picture {idx + 1}> pinned at frame {p} ({p / 24.0:.2f} s)"
                   for idx, p in enumerate(pin_nums)]
+        if isinstance(painted_pins, list) and painted_pins:
+            for idx, pp in enumerate(painted_pins, 1):
+                if not isinstance(pp, dict) or not pp.get("tag"):
+                    continue
+                fr = int(pp.get("frame_idx") or 0)
+                pt = str(pp["tag"]).lstrip("@")
+                stamps.append(f"<Picture {idx}> (@{pt}, painted keyframe) pinned at frame {fr} ({fr / 24.0:.2f} s)")
+        else:
+            stamps += [f"@{t} (a painted keyframe of the swapped cast, not a new person) "
+                       f"pinned at frame {f} ({f / 24.0:.2f} s)"
+                       for t, f in swap_pin_tags(clean_pins)]
         lines.append("Keyframe pins (held until sigma < 0.9): " + ", ".join(stamps) + ".")
+        if not include_raw_sheets and swap_mode_needs_identity(mode):
+            lines.append(
+                "PINS-ONLY CONTRACT (Viggle Remake native): <Picture 1..K> are ONLY the painted keyframes above. "
+                "Bind <Subject 1..N> directly to those painted keyframes at their timestamps, emit an explicit "
+                "retention_analysis: block, and do NOT cite unpinned raw sheets."
+            )
+    if isinstance(cuts, list) and cuts:
+        cut_labels = ", ".join(f"{int(c) / 24.0:.2f}s (f{int(c)})" for c in cuts)
+        lines.append(
+            f"Detected shot cuts at: {cut_labels}. Emit per-shot [Shot 1], [Shot 2], ... blocks in "
+            "detailed_description: matching every shot boundary."
+        )
 
     # A picture background with no tag is a free background, not a broken one:
     # the mode names a source and there is nothing to name.
@@ -3716,10 +3849,37 @@ def build_swap_user_turn(brief, identity_tag="", duration=None, *,
 
     if swap_mode_needs_identity(mode):
         if mode == "replace_person" or ward or wtext:
+            multi_vis = ""
+            if len(idents) > 1:
+                pos_lock = (
+                    " NEVER write 'trading lead positions', 'switching sides', or 'changing places' — "
+                    "always keep <Subject 1> on the left and <Subject 2> on the right."
+                )
+                if int(opening_count or 0) == 1:
+                    multi_vis = (
+                        " MEASURED OPENING HEADCOUNT (0.00s): ONLY 1 PERSON is visible at 0.00s. "
+                        "[Shot 1] MUST open with <Subject 1> ALONE in frame at 0.00s, and describe <Subject 2> "
+                        "only from what the <Video 1> frames actually show (never invent an edge entrance if not shown). "
+                        "Do NOT write '<Subject 1> and <Subject 2> stand' at 0.00s."
+                        + pos_lock
+                    )
+                else:
+                    multi_vis = (
+                        " Check the 0.00s IN frame carefully: if only ONE person is visible at 0.00s, "
+                        "[Shot 1] MUST open with that single <Subject N> alone before the second <Subject N> "
+                        "enters — NEVER invent a second person beside a solo performer."
+                        + pos_lock
+                    )
+            ward_note = (
+                "" if (ward or wtext)
+                else " Keep wardrobe details in subject_definitions: rather than repeating jacket/outfit words in every shot."
+            )
             lines.append(
-                "Beat hygiene (critical at cfg 1.0): in detailed_description:, weave <Subject 1>'s target hair "
-                "and target clothing into the motion, and leave out the original clip performer's replaced "
-                "clothes, hair color, headwear, and face.")
+                "Beat hygiene (critical at cfg 1.0): in detailed_description:, describe concrete body poses, "
+                "arm/hand gestures, footwork, head turns, and framing transitions from <Video 1> per [Shot N] "
+                "(avoid vague filler like 'moving in sync', 'active choreography', or 'outfits shifting with the "
+                "choreography'). Leave out the original clip performer's replaced clothes, hair color, headwear, and face."
+                + ward_note + multi_vis)
         else:
             lines.append(
                 "Beat hygiene (critical at cfg 1.0): in detailed_description:, describe <Video 1>'s body motion "
@@ -3822,7 +3982,9 @@ async def write_swap_plan(brief, *, complete_fn, identity_tag="", rail_tags=None
                           clip_sound=None, identities=None, pins="",
                           place_rule="", light_rule="", style_rule="", colour_rule="",
                           talkstyle_rule="", ident_looks=None, plate_looks=None,
-                          video_telemetry="", clip_window_s=None):
+                          video_telemetry="", clip_window_s=None,
+                          painted_pins=None, cuts=None, include_raw_sheets=False,
+                          opening_count=0):
     """One hop, no register. Returns no `ref_plan` key."""
     mode = normalise_swap_mode(mode)
     clean_pins = normalise_swap_pins(pins)
@@ -3851,10 +4013,23 @@ async def write_swap_plan(brief, *, complete_fn, identity_tag="", rail_tags=None
     # a disagreement is the failure this pair of lines exists to prevent.
     _bg = str(background or "").strip().lower()
     _bg = _bg if _bg in BG_MODES else DEFAULT_BG_MODE
-    cited = [*idents,
-             str(background_tag or "").lstrip("@").strip()
-             if _bg == "picture" else "",
-             str(wardrobe_tag or "").lstrip("@").strip()]
+    pin_tags = []
+    if isinstance(painted_pins, list):
+        pin_tags = [str(p.get("tag") or "").lstrip("@").strip()
+                    for p in painted_pins if isinstance(p, dict) and p.get("tag")]
+    if not pin_tags:
+        pin_tags = [t for t, _f in swap_pin_tags(clean_pins)]
+    pins_only = bool(pin_tags and not include_raw_sheets and swap_mode_needs_identity(mode))
+    cited = ([
+        str(background_tag or "").lstrip("@").strip() if _bg == "picture" else "",
+        str(wardrobe_tag or "").lstrip("@").strip(),
+        *pin_tags,
+    ] if pins_only else [
+        *idents,
+        str(background_tag or "").lstrip("@").strip() if _bg == "picture" else "",
+        str(wardrobe_tag or "").lstrip("@").strip(),
+        *pin_tags,
+    ])
     text = build_swap_user_turn(brief, ident, duration=duration, mode=mode,
                                 background=background,
                                 background_tag=background_tag,
@@ -3871,7 +4046,11 @@ async def write_swap_plan(brief, *, complete_fn, identity_tag="", rail_tags=None
                                 ident_looks=ident_looks,
                                 plate_looks=plate_looks,
                                 video_telemetry=video_telemetry,
-                                clip_window_s=clip_window_s)
+                                clip_window_s=clip_window_s,
+                                painted_pins=painted_pins,
+                                cuts=cuts,
+                                include_raw_sheets=include_raw_sheets,
+                                opening_count=opening_count)
     messages = [{"role": "system", "content": swap_prompt()},
                 {"role": "user", "content": attach_images(text, images)}]
     sch = swap_schema()
@@ -3910,7 +4089,7 @@ async def write_swap_plan(brief, *, complete_fn, identity_tag="", rail_tags=None
             # the same text arriving by the other door.
             who = _identity_words(video_desc) if (video_desc and ident) else []
             ensured = _ensure_swap_refs(
-                shot_text, cited, exact=not swap_mode_needs_identity(mode))
+                shot_text, cited, exact=bool(pins_only or not swap_mode_needs_identity(mode)))
             sw_script, sw_refs = _extract_swap_widgets(
                 ensured, mode=mode, pins=clean_pins, subject_count=n_subj)
             out = {

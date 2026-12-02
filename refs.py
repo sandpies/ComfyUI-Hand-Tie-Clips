@@ -184,6 +184,14 @@ def _norm_ref(raw, i):
     if not isinstance(raw, dict):
         _fail(f"{where}: expected an object, got {type(raw).__name__}")
 
+    if "legacy_slot" in raw:
+        # The REFS rail's internal row field. The SWAP tab's Keep & Pin wrote
+        # parsed rows back raw (fixed 12-02), so saved graphs carry it: a
+        # number on a file-less row is the old socket slot, otherwise dropped.
+        raw = dict(raw)
+        ls = raw.pop("legacy_slot")
+        if ls is not None and not raw.get("file") and raw.get("slot") is None:
+            raw["slot"] = ls
     unknown = sorted(set(raw) - set(REF_FIELDS))
     if unknown:
         _fail(f"{where}: unknown field(s) {unknown}. Valid: {list(REF_FIELDS)}")
@@ -371,7 +379,7 @@ def _norm_ref(raw, i):
     }
 
 
-def parse_ref_plan(text):
+def parse_ref_plan(text, *, check_load=True):
     """Parse the ref_plan widget.
 
     Returns {"refs": [...], "subjects": {n: {...}}}. Blank -> empty plan, and
@@ -405,7 +413,8 @@ def parse_ref_plan(text):
         _fail("ref_plan 'refs' must be an array")
 
     refs = [_norm_ref(r, i) for i, r in enumerate(raw_refs)]
-    _check_hop_load(refs)
+    if check_load:
+        _check_hop_load(refs)
     # The ordinal is derived from list position, which is what the author sees
     # in the rail. This keeps `active_refs`/`ordinals` unchanged while the
     # authored identity moves from a socket number to a filename.
@@ -495,7 +504,13 @@ def check_kind_caps(refs, media_videos=0):
     media_videos = int(media_videos or 0)
     pictures = [r for r in refs if not _is_video(r)
                 and (r.get("file") or not r.get("voice"))]
-    videos = [r for r in refs if _is_video(r)]
+    # A mixed v5 RefMod bundle can be picture-kind and still carry clips
+    # (`video_count`): those clips take video slots too.
+    videos = [r for r in refs if _is_video(r) or int(r.get("video_count") or 0) > 0]
+
+    def _vid_weight(r):
+        vc = int(r.get("video_count") or 0)
+        return max(1, vc) if _is_video(r) else vc
 
     def _worst(rows, weight_fn=None):
         always = [r for r in rows if r["shots"] is None]
@@ -519,7 +534,7 @@ def check_kind_caps(refs, media_videos=0):
         where = f"shot {shot}" if shot is not None else "every shot"
         _fail(f"{where} would carry {n} pictures; one encode takes at most "
               f"{pic_cap}.")
-    shot, n = _worst(videos)
+    shot, n = _worst(videos, weight_fn=_vid_weight)
     if media_videos + n > MAX_REF_VIDEOS:
         where = f"shot {shot}" if shot is not None else "every shot"
         _fail(f"{where} would carry {n} video RefMod(s) on top of "
@@ -737,7 +752,12 @@ def subject_prose(active, subjects=None, video_ords=None):
     parts = []
     if by_subject:
         lines = []
-        for subj in sorted(by_subject):
+        # In the hop's own picture order (the order `active` arrives in), never
+        # sorted by subject number: <Picture N> and <Audio N> are numbered in
+        # that order, and a list sorted otherwise paired the voices with the
+        # wrong people (Sulphur EP03 hop 5: Subject 2 silent first, Audio 1 =
+        # Subject 4 -- Silver and Ghosty swapped, twice).
+        for subj in by_subject:
             pics = ", ".join(cites[r["tag"]] for r in by_subject[subj])
             info = subjects.get(subj) or {}
             name = info.get("name")
@@ -747,7 +767,7 @@ def subject_prose(active, subjects=None, video_ords=None):
                 if extra:
                     lines.append(f"<Subject {subj}>: {extra}")
         if len(by_subject) > 1:
-            names = ", ".join(f"<Subject {s}>" for s in sorted(by_subject))
+            names = ", ".join(f"<Subject {s}>" for s in by_subject)
             lines.append(
                 f"{names} are separate people. Each one keeps the face from its "
                 f"own pictures throughout."
@@ -802,19 +822,212 @@ def retention_prose(active, ords=None, video_ords=None):
     return "retention_analysis:\n" + "\n".join(ret)
 
 
-def speaker_ids(text, speech_starts=()):
+# Every spoken line carries its speaker ID, `(S1) <d>[English] ...</d>`, and a
+# continuation hop gets the voice map up front with the names its prose uses
+# (Sulphur EP03, 12-01: on hops 2+ the prose said "the barista ..." while the
+# trailing map said "<Subject 2>", a label that hop never shows, and the lines
+# carried no ID at all, so the voices wandered between faces). False restores
+# the old text byte for byte.
+TAG_LINES = True
+
+# Speaker IDs: S1 is whoever speaks first in the clip, as in every example of the
+# official contract, and the chain puts each hop's people in that same order
+# (pictures and voices), so <Picture k>, <Audio k> and (Sk) are the k-th speaker.
+# That is the form of the one three-voice hop that held (Sulphur vtest ghfix);
+# hops where the first speaker was <Audio 2>/(S2) mixed voices (EP03 v7).
+
+
+# Labelled header blocks: who the pictures and voices are, not who acts. A name
+# or <Subject N> there is never the speaker of a line in the prose.
+_HEADER_LABELS = ("subject_definitions:", "retention_analysis:", "Voices:")
+
+# Titles whose stop does not end a sentence ("Dr. Chen says, 'Sit.'").
+_ABBREV = frozenset({"Dr", "Mr", "Mrs", "Ms", "St", "Jr", "Sr", "Prof", "Mt"})
+
+# The verb that introduces a line, and what opens the clause it sits in. The
+# speaker is the first person named in that clause: "Focus pulls from <A>'s
+# hands to <B>'s face as <B> says" is B's line, while "<A> turns to <B> and
+# says" stays A's. Commas do not open a clause here: plans hang long
+# descriptions between commas ("<A>, jacket open, turns to <B> and says").
+_SPEECH_VERB = (
+    r"\b(?:says?|said|saying|asks?|asked|asking|repl(?:y|ies|ied|ying)|"
+    r"answers?|answered|whispers?|whispered|shouts?|shouted|yells?|yelled|"
+    r"calls?|called|mutters?|muttered|murmurs?|murmured|snaps?|snapped|"
+    r"adds?|added|continues|continued|speaks?|spoke|tells?|told|mumbles?|"
+    r"mumbled|exclaims?|exclaimed|announces?|announced|declares?|declared|"
+    r"insists?|insisted|interrupts?|interrupted|protests?|protested|"
+    r"blurts?|blurted|stammers?|stammered|pleads?|pleaded|growls?|growled|"
+    r"screams?|screamed|sings?|sang|raps?|rapped)\b")
+_CLAUSE_OPEN = (r"[;:]\s|\b(?:as|while|when|whereupon|until|before|after|"
+                r"because|then|but|and|so|once)\b")
+
+
+def _sentence_bounds(text):
+    """Offsets where a sentence starts: after `. ` / `! ` / `? ` (a quote may
+    sit between, `.' `), a line break, or a `</d>`; never after a title's
+    stop (`Dr. `, `Mrs. `)."""
+    import re
+    out = []
+    for m in re.finditer(r"[.!?]['\"’”]?\s|\n|</d>", text):
+        if text[m.start()] == ".":
+            w = re.search(r"(\w+)$", text[:m.start()])
+            if w and w.group(1) in _ABBREV:
+                continue
+        out.append(m.end())
+    return out
+
+
+def _header_spans(text):
+    """`[(start, end)]` of the labelled header blocks: the label line and the
+    `<...>` lines under it, up to the first line that is anything else."""
+    spans, pos, start = [], 0, None
+    for line in str(text).splitlines(keepends=True):
+        s = line.strip()
+        if s.startswith(_HEADER_LABELS):
+            if start is None:
+                start = pos
+        elif start is not None and not s.startswith("<"):
+            spans.append((start, pos))
+            start = None
+        pos += len(line)
+    if start is not None:
+        spans.append((start, pos))
+    return spans
+
+
+def _subject_marks(text, names=None):
+    """`[(offset, subject number, end)]` for every `<Subject N>` and, when
+    `names` (`{num: prose name}`, continuation hops) is given, every use of a
+    name as a whole word ("Al" is not in "walking"). Where two marks overlap
+    the longer wins ("Mary Jo" over "Mary"); marks inside the labelled header
+    blocks are left out."""
+    import re
+    marks = [(m.start(), int(m.group(1)), m.end())
+             for m in re.finditer(r"<Subject (\d+)>", text)]
+    for num, name in (names or {}).items():
+        name = str(name or "").strip()
+        if not name:
+            continue
+        try:
+            num = int(num)
+        except (TypeError, ValueError):
+            continue
+        for m in re.finditer(r"(?<![\w@])" + re.escape(name) + r"(?!\w)", text, re.I):
+            marks.append((m.start(), num, m.end()))
+    heads = _header_spans(text)
+    marks = [mk for mk in marks if not any(a <= mk[0] < b for a, b in heads)]
+    out, last_end = [], -1
+    for mk in sorted(marks, key=lambda t: (t[0], -(t[2] - t[0]))):
+        if mk[0] >= last_end:
+            out.append(mk)
+            last_end = mk[2]
+    return out
+
+
+def _clause_speaker(text, opens, start, marks):
+    """`(subject, end)` of the speaker among `marks` (all inside the sentence
+    `text[opens:start]`): the first person named in the clause of the last
+    speech verb before the line, else the first person in the sentence."""
+    import re
+    seg = text[opens:start]
+    verbs = list(re.finditer(_SPEECH_VERB, seg, re.I))
+    first = (marks[0][1], marks[0][2])
+    if not verbs:
+        return first
+    v = opens + verbs[-1].start()
+    before_v = [mk for mk in marks if mk[0] < v]
+    if not before_v:
+        return first
+    # An opener starts a new speaker's clause only when a person follows it
+    # straight away ("then <A> says", "as the barista says"): "<A> turns to
+    # <B> and laughs, his eyes on <B>, and says" is one clause, A's.
+    starts = {mk[0]: mk for mk in before_v}
+    for m in reversed(list(re.finditer(_CLAUSE_OPEN, seg, re.I))):
+        o = opens + m.end()
+        if o > v:
+            continue
+        lead = re.match(r"\s*(?:(?:the|a|an)\s+)?", text[o:v], re.I)
+        hit = starts.get(o + lead.end()) or starts.get(o + len(text[o:v]) - len(text[o:v].lstrip()))
+        if hit:
+            return (hit[1], hit[2])
+    return first
+
+
+def _line_speakers(text, speech_starts=(), names=None, seed=None):
+    """`(ids, by_start)`: `{subject: "Sx"}` and `{line start: (subject, end)}`,
+    `end` being where the speaker's naming phrase ends in the line's own
+    sentence (None when the speaker was found in the sentence before).
+    `seed` (`{subject: "Sx"}`) fixes IDs before any are numbered afresh; an ID
+    already written in the text wins over it."""
+    import re                       # local, as everywhere else in this module
+
+    ids = {}
+    for m in re.finditer(r"<Subject (\d+)>\s*\((S\d+)\)", text):
+        ids.setdefault(int(m.group(1)), m.group(2))
+    taken = set(ids.values())
+    for subj, sx in (seed or {}).items():
+        try:
+            subj = int(subj)
+        except (TypeError, ValueError):
+            continue
+        if subj not in ids and sx and sx not in taken:
+            ids[subj] = sx
+            taken.add(sx)
+    # `.'` too: a quoted line ends its sentence on the quote, not the stop.
+    bounds = _sentence_bounds(text)
+    subjects = _subject_marks(text, names)
+    by_start = {}
+    n = 0
+    for start in sorted(speech_starts):
+        opens = max([b for b in bounds if b <= start], default=0)
+        here = [mk for mk in subjects if opens <= mk[0] < start]
+        sx = None
+        if here:
+            who = [_clause_speaker(text, opens, start, here)]
+        else:
+            # The nearest sentence before that names someone, in this
+            # paragraph only: a header block is never the speaker.
+            para = text.rfind("\n\n", 0, start)
+            para = 0 if para < 0 else para + 2
+            sx = re.search(r"\((S\d+)\)", text[opens:start])
+            before = [pos for pos, _s, _e in subjects if para <= pos < opens]
+            if not sx or not before:
+                continue
+            prev = max([b for b in bounds if b <= before[-1]], default=0)
+            who = [(s, None) for pos, s, _e in subjects if prev <= pos < opens]
+            sx = sx.group(1)
+        if not who:
+            continue
+        by_start[start] = who[0]
+        subj = who[0][0]
+        if subj in ids:
+            continue
+        if sx and sx not in taken:
+            ids[subj] = sx
+            taken.add(sx)
+            continue
+        n += 1
+        while f"S{n}" in taken:
+            n += 1
+        ids[subj] = f"S{n}"
+        taken.add(f"S{n}")
+    return ids, by_start
+
+
+def speaker_ids(text, speech_starts=(), names=None):
     """`{subject number: "S1"}` for the people who speak in `text`.
 
     The official contract names speakers `(S1)`, `(S2)` in order of who talks
     first. An author who wrote `<Subject 2> (S1)` is taken at their word.
     Anyone else who speaks is numbered after them, in order of first line.
 
-    The speaker of a line is the FIRST `<Subject N>` of the sentence the line
+    The speaker of a line is the FIRST person named in the sentence the line
     sits in, not the nearest one before it: in "<Subject 1> raises an eyebrow
     at <Subject 2>: <d>..." the nearest is the person spoken TO. A sentence
     starts after `. ` / `! ` / `? ` (or `.' `), a line break, or the previous
     line's `</d>`. `speech_starts` are the offsets where lines begin, from the
-    caller, so the quoted-line rule is not copied here.
+    caller, so the quoted-line rule is not copied here. `names` (`{num: name}`)
+    lets a continuation hop, whose prose uses names, be read the same way.
 
     A line whose sentence names no one but writes the ID, "<Subject 1> walks
     on. (S1) says, <d>...", is spoken by the first person of the nearest
@@ -822,44 +1035,112 @@ def speaker_ids(text, speech_starts=()):
     is written that way, and this returned nothing for it: the voice was bound
     without `(S1)` and `(S1)` was tied to no face (chain_00164-166).
     """
-    import re                       # local, as everywhere else in this module
+    return _line_speakers(text, speech_starts, names)[0]
 
-    ids = {}
-    for m in re.finditer(r"<Subject (\d+)>\s*\((S\d+)\)", text):
-        ids.setdefault(int(m.group(1)), m.group(2))
-    taken = set(ids.values())
-    # `.'` too: a quoted line ends its sentence on the quote, not the stop.
-    bounds = [m.end() for m in re.finditer(r"[.!?]['\"’”]?\s|\n|</d>", text)]
-    subjects = [(m.start(), int(m.group(1)))
-                for m in re.finditer(r"<Subject (\d+)>", text)]
-    n = 0
-    for start in sorted(speech_starts):
-        opens = max([b for b in bounds if b <= start], default=0)
-        who = [s for pos, s in subjects if opens <= pos < start]
-        sx = None
-        if not who:
-            sx = re.search(r"\((S\d+)\)", text[opens:start])
-            before = [pos for pos, _s in subjects if pos < opens]
-            if not sx or not before:
+
+def _quote_spans(text):
+    """The single-quoted spoken lines, by `hand_tie.quote_spans`'s rule
+    (copied so this module imports nothing from the chain): a line never opens
+    after a letter ("the girls' room"), and `<d>...</d>` is skipped."""
+    import re
+    text = str(text or "")
+    dspans = [(m.start(), m.end()) for m in re.finditer(r"<d>.*?</d>", text, re.S)]
+    out, open_at = [], None
+    for i, c in enumerate(text):
+        if c != "'" or any(a <= i < b for a, b in dspans):
+            continue
+        prev = text[i - 1] if i > 0 else ""
+        nxt = text[i + 1] if i + 1 < len(text) else ""
+        if (prev.isalnum() or prev == ">") and nxt.isalnum():
+            continue
+        if open_at is None:
+            if prev.isalnum():
                 continue
-            prev = max([b for b in bounds if b <= before[-1]], default=0)
-            who = [s for pos, s in subjects if prev <= pos < opens]
-            sx = sx.group(1)
-        if who[0] in ids:
-            continue
-        if sx and sx not in taken:
-            ids[who[0]] = sx
-            taken.add(sx)
-            continue
-        n += 1
-        while f"S{n}" in taken:
-            n += 1
-        ids[who[0]] = f"S{n}"
-        taken.add(f"S{n}")
-    return ids
+            open_at = i
+        else:
+            out.append((open_at, i))
+            open_at = None
+    return out
 
 
-def bind_voices(block, bindings, speech_starts=()):
+def film_speaker_ids(beats, tag_subjects, names=None):
+    """`(ids, speakers)`: one speaker ID per person for the whole film, and for
+    each hop the subjects with a line there, in the order they first speak.
+
+    `beats` are the hops' texts as written (`@tag` form), `tag_subjects` maps
+    every ref tag (voiceless rows too) to its subject number. IDs are given in
+    the order people first speak across the film; an ID written in a beat
+    (`@a (S2) says ...`) is kept when it is still free. `names`
+    (`{num: prose name}`) finds a speaker the beat names in plain words
+    ("Silver says") -- without it that person counted as silent and their
+    voice was switched off on the hop.
+    """
+    import re
+    film, speakers = {}, []
+    for beat in beats:
+        text = re.sub(
+            r"@(\w+)",
+            lambda m: (f"<Subject {tag_subjects[m.group(1)]}>"
+                       if m.group(1) in tag_subjects else m.group(0)),
+            str(beat or ""))
+        starts = ([m.start() for m in re.finditer(r"<d>", text)]
+                  + [a for a, _b in _quote_spans(text)])
+        ids, by_start = _line_speakers(text, starts, names, seed=film)
+        taken = set(film.values())
+        for subj, sx in ids.items():
+            if subj not in film and sx not in taken:
+                film[subj] = sx
+                taken.add(sx)
+        order = []
+        for start in sorted(by_start):
+            subj = by_start[start][0]
+            if subj not in order:
+                order.append(subj)
+        speakers.append(order)
+    return film, speakers
+
+
+def tag_lines(block, ids, by_start):
+    """Every spoken line in the official form (base-en.md 4.4):
+    `<speaker phrase> (Sx) ... says ..., <d>[English] words</d>`.
+
+    The ID goes right after the phrase that names the speaker in the line's own
+    sentence (skipped when that sentence already carries an ID); a
+    single-quoted line becomes `<d>[English] ...</d>` with nothing but the
+    language tag and the words inside. Delivery and accent stay in the prose,
+    outside `<d>`, where the beat already writes them. A line whose speaker is
+    unknown is left as it is.
+    """
+    import re
+    bounds = _sentence_bounds(block)
+    # Quoted lines outside any `<d>` are tagged even when the block has some
+    # `<d>` lines already (_quote_spans skips the inside of `<d>`).
+    starts = [(a, b) for a, b in _quote_spans(block)]
+    starts += [(m.start(), None) for m in re.finditer(r"<d>", block)]
+    edits, tagged = [], set()
+    for a, b in starts:
+        who = by_start.get(a)
+        if not who or who[0] not in ids:
+            continue
+        subj, end = who
+        opens = max([x for x in bounds if x <= a], default=0)
+        if (end is not None and end not in tagged
+                and not re.search(r"\(S\d+\)", block[opens:a])):
+            edits.append((end, end, f" ({ids[subj]})"))
+            tagged.add(end)
+        if b is not None:
+            inner = block[a + 1:b].strip()
+            if inner:
+                # A language the author wrote (`'[Spanish] Hola'`) is kept.
+                lang = "" if re.match(r"\[[^\]]+\]", inner) else "[English] "
+                edits.append((a, b + 1, f"<d>{lang}{inner}</d>"))
+    for a, b, rep in sorted(edits, reverse=True):
+        block = block[:a] + rep + block[b:]
+    return block
+
+
+def bind_voices(block, bindings, speech_starts=(), names=None, seed=None,
+                out=None, people=None):
     """Tie each voice to its person, inside `subject_definitions` when there is one.
 
     `bindings` is `[{"audio": n, "subject": num or None, "who": label}]`.
@@ -871,29 +1152,64 @@ def bind_voices(block, bindings, speech_starts=()):
     without the speaker ID, two voiced people in a five-line exchange came
     back as one voice saying every line after the first (2026-09-26).
 
-    A hop with no definitions block (a continuation), or a voice on a row
-    with no subject, keeps a trailing sentence -- carrying the speaker ID
-    when there is one.
+    A hop with no definitions block (a continuation) gets the same map as one
+    `Voices:` paragraph before the action, naming each person as its prose
+    does (`names`, `{num: name}`), with the speaker IDs. A voice on a row with
+    no subject or no name keeps a trailing sentence. With `TAG_LINES` every
+    spoken line also carries its ID: `(S1) <d>[English] ...</d>`.
+
+    `seed` is the film's speaker IDs (`film_speaker_ids`); `out`, a dict,
+    receives this hop's IDs.
+
+    With more than one person on a continuation (`people` > 1) each mapped
+    name is also tied to its face, when the binding carries its `picture`
+    ordinal: `The barista (S1) is <Picture 1> and speaks with the voice in
+    <Audio 1> ...` -- face, name and voice in one sentence, the triangle hop 1
+    gets from its definitions block.
     """
     if not bindings:
         return block
-    ids = speaker_ids(block, speech_starts)
+    if not TAG_LINES:
+        names = None
+    ids, by_start = _line_speakers(block, speech_starts, names, seed)
+    if isinstance(out, dict):
+        out.update(ids)
     head = "subject_definitions:\n"
     at = block.find(head)
-    inline, trailing = [], []
+    inline, mapped, trailing = [], [], []
     for b in bindings:
         subj = b.get("subject")
         sx = f" ({ids[subj]})" if subj in ids else ""
+        nm = str((names or {}).get(subj) or "").strip()
+        # AUTO_TIMBRE_WORDS (chain): the clip's measured pitch, when the hop names none
+        tw = f" The voice in <Audio {b['audio']}> is {b['timbre']}." if b.get("timbre") else ""
         if subj and at >= 0:
             inline.append(f"<Audio {b['audio']}> is the voice-timbre reference "
-                          f"for <Subject {subj}>{sx}.")
+                          f"for <Subject {subj}>{sx}.{tw}")
+        elif TAG_LINES and subj and nm:
+            face = (f" is <Picture {b['picture']}> and"
+                    if b.get("picture") and (people or 0) > 1 else "")
+            mapped.append(f"{nm[0].upper() + nm[1:]}{sx}{face} speaks with the voice "
+                          f"in <Audio {b['audio']}> as a timbre reference.{tw}")
         else:
             trailing.append(f"{b['who']}{sx} speaks with the voice in "
-                            f"<Audio {b['audio']}> as a timbre reference.")
+                            f"<Audio {b['audio']}> as a timbre reference.{tw}")
+    if TAG_LINES:
+        block = tag_lines(block, ids, by_start)
     if inline:
+        at = block.find(head)
         end = block.find("\n\n", at + len(head))
         end = len(block.rstrip()) if end < 0 else end
         block = block[:end] + "\n" + "\n".join(inline) + block[end:]
+    if mapped:
+        para = "Voices: " + " ".join(mapped)
+        ret = block.find("retention_analysis:")
+        if ret >= 0:
+            end = block.find("\n\n", ret)
+            end = len(block.rstrip()) if end < 0 else end
+            block = block[:end] + "\n\n" + para + block[end:]
+        else:
+            block = para + "\n\n" + block.lstrip()
     for line in trailing:
         block = block.rstrip() + "\n\n" + line
     return block

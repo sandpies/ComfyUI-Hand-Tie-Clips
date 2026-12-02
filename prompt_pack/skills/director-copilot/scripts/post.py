@@ -6,8 +6,10 @@
 
 Text styles: telop (sticker, placed off people and faces), glitch (split slices, dark worlds only),
 orbit (a ring of letters round the singer's neck, the back half tucked behind her).
+Game-HUD set (Yoko): scroll words (style "scroll"), plan keys "stagemap", "chevrons", "volume", "nextcard".
 Pixel fx kinds: kaleidoscope, freeze card, rgb hits, bass shake, punch zoom, colour isolation,
-light trails, light leak. Each runs only inside its own window.
+light trails, light leak, tape cut, crt off, push (sideways screen push on a cut), smear (horizontal
+whip smear). Each runs only inside its own window.
 
 Needs ffmpeg with libass on PATH, numpy and opencv. Optional: rembg (people mattes: placement off
 bodies, orbit tuck, colour isolation) and a YuNet face model (--yunet, or found under
@@ -33,7 +35,8 @@ except ImportError:  # pragma: no cover
 
 FONTS = {"telop": "Mochiy Pop One", "glitch": "Rubik Glitch", "orbit": "Bungee", "orbit_jp": "Dela Gothic One",
          "base": "Anton", "counter": "DotGothic16", "counter_flash": "Dela Gothic One",
-         "osd": "Consolas", "sfx": "Dela Gothic One", "label": "Bebas Neue"}
+         "osd": "Consolas", "sfx": "Dela Gothic One", "label": "Bebas Neue", "scroll": "Dela Gothic One",
+         "hud": "Press Start 2P"}
 BLOCKING = ("freeze card", "kaleidoscope", "colour isolation", "bass shake", "tape cut", "crt off")
 
 
@@ -153,13 +156,16 @@ def cmd_cues(plan_path):
     baked = p.get("baked", [])
     blocking = [(a, b, n) for a, b, n in baked] + [(f["a"], f["b"], f["kind"]) for f in fx if f["kind"] in BLOCKING]
     orbit, glitch = set(p.get("orbit", [])), set(p.get("glitch", []))
+    scroll = set(p.get("scroll", []))
+    default_style = p.get("default_style", "telop")
     glitch_worlds = set(p.get("glitch_worlds", []))
     gap = float(p.get("min_gap", 1.3))
     off = float(p.get("offset", 0.0))
     text, dropped, last = [], [], -9.0
     for t, word in sorted(((float(w[0]) + off, w[1]) for w in p["words"]), key=lambda q: q[0]):
         t = round(t, 2)
-        style = "orbit" if word in orbit else ("glitch" if word in glitch else "telop")
+        style = "orbit" if word in orbit else ("glitch" if word in glitch else
+                                                ("scroll" if word in scroll else default_style))
         shot = shot_at(t)
         if style == "glitch" and glitch_worlds and shot["world"] not in glitch_worlds:
             style = "telop"
@@ -177,7 +183,7 @@ def cmd_cues(plan_path):
                 dropped=dropped)
     out = plan_path.parent / "cues.json"
     out.write_text(json.dumps(cues, ensure_ascii=False, indent=1), encoding="utf-8")
-    n = {s: sum(1 for x in text if x["style"] == s) for s in ("telop", "glitch", "orbit")}
+    n = {s: sum(1 for x in text if x["style"] == s) for s in ("telop", "glitch", "orbit", "scroll")}
     print(f"{len(text)} text hits {n} | {len(dropped)} dropped")
     for d in dropped:
         print("  drop", d)
@@ -336,7 +342,13 @@ class Burn:
         W, H = self.W, self.H
         key = (kind, txt, s, r)
         if key not in self._size:
-            if kind == "telop":
+            if kind in self.FIXED_BOX:
+                bw, bh = self.FIXED_BOX[kind]
+                self._size[key] = (int(bw * s / 100), int(bh * s / 100))
+                return self._size[key]
+            if kind == "scroll":
+                evs = [self.ev(0, 1, self.scroll_tags(W // 2, H // 2, s), txt, 0)]
+            elif kind == "telop":
                 evs = self.telop_events(0, 1, txt, W // 2, H // 2, r, s, anim=False)
             elif kind == "sfx":
                 evs = self.sfx_events(0, 1, txt, W // 2, H // 2, r, s, "&HFFFFFF&", anim=False)
@@ -352,6 +364,8 @@ class Burn:
             if not len(xs):
                 print(f"  WARNING: '{txt}' rendered blank -- is the {kind} font in {self.fontsdir}?")
             self._size[key] = (int(xs.max() - xs.min() + 24), int(ys.max() - ys.min() + 24)) if len(xs) else (200, 100)
+            if kind == "scroll":                            # the trail + speed lines ride on the left
+                self._size[key] = (self._size[key][0] + self.SCROLL_TRAIL, self._size[key][1])
         return self._size[key]
 
     def place(self, kind, txt, s, r, busy, taken, prefer):
@@ -389,17 +403,21 @@ class Burn:
             t, word, style = h["t"], h["word"], h["style"]
             if style == "orbit":
                 continue
-            dur = max(0.9, 2 * self.BEAT) if style == "telop" else 1.2
+            dur = max(0.9, 2 * self.BEAT) if style == "telop" else (max(1.1, 3 * self.BEAT) if style == "scroll"
+                                                                     else 1.2)
             a = t
             nc = self.next_cut(a)
             b = min(a + dur, nc) if nc - a >= 0.5 else a + dur
             samples = sorted({a + 0.05, (a + b) / 2, b - 0.05})
-            busy = np.max([self.busy_map(self.grab(x)) for x in samples], axis=0)
+            busy = self.reserve_osd(np.max([self.busy_map(self.grab(x)) for x in samples], axis=0))
             taken = [box for (wa, wb, box) in taken_windows if wa < b and wb > a]
             n = len(word)
             if style == "telop":
                 s = 112 if n <= 6 else (92 if n <= 10 else 76)
                 r = (-7, 6, -5, 7)[i % 4]
+            elif style == "scroll":
+                s = int(h.get("size", 120 if n <= 6 else (96 if n <= 10 else 74)))
+                r = 0
             else:
                 s = 150 if n <= 6 else 118
                 r = 0
@@ -411,10 +429,15 @@ class Burn:
                 continue
             sc, x, y, sz, ov, w, hh = best
             rel_a, rel_b = a - start, b - start
-            front += self.telop_events(rel_a, rel_b, word, x, y, r, sz) if style == "telop" else \
-                self.glitch_events(rel_a, rel_b, word, x, y, sz)
+            if style == "scroll":
+                front += self.scroll_events(rel_a, rel_b, word, x + self.SCROLL_TRAIL // 2, y, sz,
+                                            (w - self.SCROLL_TRAIL) // 2)
+            else:
+                front += self.telop_events(rel_a, rel_b, word, x, y, r, sz) if style == "telop" else \
+                    self.glitch_events(rel_a, rel_b, word, x, y, sz)
             taken_windows.append((a, b, (x - w // 2, y - hh // 2, x + w // 2, y + hh // 2)))
             log.append(f"{t:7.2f} {style:6s} {h['world']:8s} {word:16s} ({x},{y}) fs{sz} overlap {ov:.3f}")
+        self.taken = taken_windows
         return front, log
 
     def build_counter(self, start, end):
@@ -554,11 +577,14 @@ class Burn:
         return out, log
 
     def reserve_osd(self, busy):
-        """Keep words and labels off the OSD's top-left readout and its bottom line."""
+        """Keep words and labels off the OSD's top-left readout and its bottom line, and off the stage map band."""
         if self.c.get("osd"):
             busy = busy.copy()
             busy[0, :int(self.H * 0.15), :int(self.W * 0.24)] = 3.0
             busy[0, int(self.H * 0.86):, :] = 3.0
+        if self.c.get("stagemap"):
+            busy = busy.copy()
+            busy[0, :int(self.H * 0.15), :] = 3.0
         return busy
 
     # ---------------------------------------------------------- manga sound-effect words
@@ -594,6 +620,226 @@ class Burn:
             taken_windows.append((a, b, (x - w // 2, y - hh // 2, x + w // 2, y + hh // 2)))
             log.append(f"{t:7.2f} sfx      {word:16s} ({x},{y}) fs{sz} overlap {ov:.3f}")
         return out, log
+
+    # ---------------------------------------------------------- game HUD set (scroll, stage map, chevrons, volume, next)
+    SCROLL_TRAIL = 150
+    FIXED_BOX = {"chevron": (347, 147), "vol": (330, 90), "next": (600, 190)}   # at size 100
+    CREAM, NAVY, YELLOW, AMBER = "&HE6F7FF&", "&H281814&", "&H40D6FF&", "&H3CC4FF&"
+
+    @staticmethod
+    def _circle(r):
+        k = 0.5523 * r
+        c = r
+        return (f"m {c} 0 b {c + k:.1f} 0 {2 * c} {c - k:.1f} {2 * c} {c} b {2 * c} {c + k:.1f} {c + k:.1f} {2 * c} "
+                f"{c} {2 * c} b {c - k:.1f} {2 * c} 0 {c + k:.1f} 0 {c} b 0 {c - k:.1f} {c - k:.1f} 0 {c} 0")
+
+    @staticmethod
+    def _rect(w, h):
+        return f"m 0 0 l {w} 0 l {w} {h} l 0 {h}"
+
+    def _rrect(self, w, h, r):
+        return (f"m {r} 0 l {w - r} 0 b {w} 0 {w} 0 {w} {r} l {w} {h - r} b {w} {h} {w} {h} {w - r} {h} "
+                f"l {r} {h} b 0 {h} 0 {h} 0 {h - r} l 0 {r} b 0 0 0 0 {r} 0")
+
+    def hud_hide(self, extra=()):
+        return [(f["a"], f["b"]) for f in self.c["fx"] if f["kind"] in BLOCKING] + \
+            [(a, b) for a, b, _n in self.c.get("baked", [])] + [tuple(w) for w in extra]
+
+    def scroll_tags(self, x, y, s):
+        return f"\\an5\\pos({x},{y})\\fn{self.fonts['scroll']}\\fs{s}\\bord{max(4, s // 18)}\\3c{self.NAVY}\\1c{self.CREAM}\\shad0"
+
+    def scroll_events(self, a, b, txt, x, y, s, hw=None):
+        """Slides in from the left at her speed (0.18 s, ghost trail + speed lines), drifts right, exits right."""
+        ev, out = self.ev, []
+        tin, tout = 0.18, 0.2
+        base = f"\\an5\\fn{self.fonts['scroll']}\\fs{s}\\shad0"
+        bord = f"\\bord{max(4, s // 18)}\\3c{self.NAVY}\\1c{self.CREAM}"
+        hold_a, hold_b = a + tin, max(a + tin + 0.05, b - tout)
+        out.append(ev(a, hold_a, base + bord + f"\\move({x - 260},{y},{x},{y})", txt, 3))
+        out.append(ev(hold_a, hold_b, base + bord + f"\\move({x},{y},{x + 30},{y})", txt, 3))
+        out.append(ev(hold_b, b, base + bord + f"\\move({x + 30},{y},{x + 240},{y})\\fad(0,{int(tout * 1000)})", txt, 3))
+        hw = hw if hw is not None else int(s * 1.5)
+        for k, al in ((-120, "C8"), (-75, "A0"), (-35, "70")):         # ghost trail, gone by 0.4 s
+            out.append(ev(a, a + 0.4, base + f"\\bord0\\1c&HFFFFFF&\\alpha&H{al}&\\move({x - 260 + k},{y},{x + k},{y},0,180)"
+                          f"\\fad(0,220)", txt, 2))
+        lw = self.SCROLL_TRAIL - 20
+        for i in range(5):                                              # speed lines just behind the word's left edge
+            yy = y - int(s * 0.32) + i * int(s * 0.17)
+            xe = x - hw - 12 - lw
+            out.append(ev(a, a + 0.45, f"\\an7\\p1\\bord0\\shad0\\1c&HFFFFFF&\\alpha&H88&\\move({xe - 260},{yy},"
+                          f"{xe},{yy},0,180)\\fad(0,250)", self._rect(lw, 3), 1))
+        return out
+
+    def build_stagemap(self, start, end):
+        """Plan "stagemap": {"visits": [[t, "CROSSING"], ...], "hide": [[a, b], ...]} in film time. A thin bar along
+        the top; her dot crosses it over the whole film; a tick per visit lights when she arrives, and a
+        "STAGE n NAME" tag slides in under it for 1.6 s. Hidden in blocking fx, baked windows and "hide"."""
+        cfg = self.c.get("stagemap")
+        if not cfg or not cfg.get("visits"):
+            return [], []
+        W, H, ev = self.W, self.H, self.ev
+        dur = float(cfg.get("end", self.c["duration"]))       # the dot reaches the bar's end here
+        visits = sorted((float(t), str(n)) for t, n in cfg["visits"])
+        hide = self.hud_hide(cfg.get("hide", []))
+        x0, x1, yb = int(W * 0.09), int(W * 0.91), int(H * 0.06)
+
+        def X(t):
+            return x0 + (x1 - x0) * min(max(t / dur, 0), 1)
+        marks = sorted({start, end} | {t for t, _ in visits if start < t < end})
+        out, log = [], []
+        for ma, mb in zip(marks, marks[1:]):
+            for a, b in visible(ma, mb, hide):
+                ra, rb = a - start, b - start
+                out.append(ev(ra, rb, f"\\an7\\pos({x0 - 16},{yb - 22})\\p1\\bord0\\shad0\\1c&H1E0E0A&\\alpha&H87&",
+                              self._rrect(x1 - x0 + 32, 44, 10), 4))
+                out.append(ev(ra, rb, f"\\an7\\pos({x0},{yb - 1})\\p1\\bord0\\shad0\\1c&HFFFFFF&\\alpha&H37&",
+                              self._rect(x1 - x0, 3), 5))
+                for tv, _n in visits:
+                    lit = tv <= a + 1e-3
+                    out.append(ev(ra, rb, f"\\an7\\pos({X(tv) - 7:.0f},{yb - 7})\\p1\\bord0\\shad0"
+                                  f"\\1c{self.AMBER if lit else '&H786459&'}", self._circle(7), 6))
+                out.append(ev(ra, rb, f"\\an7\\move({X(a) - 11:.0f},{yb - 11},{X(b) - 11:.0f},{yb - 11})\\p1\\bord3"
+                              f"\\3c{self.NAVY}\\1c&HFFFFFF&\\shad0", self._circle(11), 7))
+        fs = int(H * 0.037)
+        for n, (tv, name) in enumerate(visits, 1):
+            if not (start <= tv < end):
+                continue
+            label = f"STAGE {n}  {name}"
+            spans = visible(tv, min(tv + 1.6, end), hide)
+            if not spans or spans[0][0] > tv + 0.05:
+                log.append(f"{tv:7.2f} stage    {label} hidden")
+                continue
+            tx = int(min(max(X(tv) - fs * 2, 20), W - len(label) * fs * 1.02 - 20))
+            a, b = spans[0]
+            out.append(ev(a - start, b - start, f"\\an7\\move({tx - 60},{yb + 30},{tx},{yb + 30},0,200)\\fn{self.fonts['hud']}"
+                          f"\\fs{fs}\\bord5\\3c{self.NAVY}\\1c{self.YELLOW}\\shad0\\fad(120,250)", label, 8))
+            log.append(f"{tv:7.2f} stage    {label}")
+        return out, log
+
+    def _place_fixed(self, kind, a, b, size, prefer, label):
+        busy = self.reserve_osd(np.max([self.busy_map(self.grab(x)) for x in sorted({a + 0.05, (a + b) / 2, b - 0.05})],
+                                       axis=0))
+        taken = [box for (wa, wb, box) in getattr(self, "taken", []) if wa < b and wb > a]
+        best = self.place(kind, label, size, 0, busy, taken, prefer)
+        if best is None or best[4] > float(self.c.get("max_overlap", 0.12)):
+            return None
+        sc, x, y, sz, ov, w, h = best
+        self.taken = getattr(self, "taken", []) + [(a, b, (x - w // 2, y - h // 2, x + w // 2, y + h // 2))]
+        return x - w // 2, y - h // 2, sz / 100, ov
+
+    def build_chevrons(self, start, end):
+        """Plan "chevrons": [[t, {"label": "みぎへ", "beats": 3}], ...] film time: three arrows light left -> right,
+        one per beat, then hold a beat and go; placed off people."""
+        W, H, ev, out, log = self.W, self.H, self.ev, [], []
+        for item in self.c.get("chevrons", []):
+            t = float(item[0])
+            o = item[1] if len(item) > 1 else {}
+            if not (start <= t < end - 0.3):
+                continue
+            n = int(o.get("beats", 3))
+            a = t
+            b = min(a + (n + 1) * self.BEAT, self.next_cut(a) if self.next_cut(a) - a > 1.0 else a + 9)
+            pl = self._place_fixed("chevron", a, b, int(o.get("size", 100)), o.get("prefer", "top"), "chev")
+            if pl is None:
+                log.append(f"{t:7.2f} chevrons DROPPED: frame too crowded")
+                continue
+            bx, by, k, ov = pl
+            for i in range(n):
+                cx = bx + int((10 + i * 105) * k)
+                pts = [(0, 14), (35, 14), (77, 56), (35, 98), (0, 98), (42, 56)]
+                d = "m " + " l ".join(f"{int(px * k)} {int(py * k)}" for px, py in pts)
+                ti = a + i * self.BEAT
+                out.append(ev(a - start, ti - start, f"\\an7\\pos({cx},{by})\\p1\\bord{max(2, int(4 * k))}\\3c{self.NAVY}"
+                              f"\\1c&H786459&\\alpha&H90&\\shad0", d, 4))
+                out.append(ev(ti - start, b - start, f"\\an7\\pos({cx},{by})\\p1\\bord{max(2, int(4 * k))}\\3c{self.NAVY}"
+                              f"\\1c{self.YELLOW}\\shad0\\t(0,90,\\1c&HFFFFFF&)\\t(90,200,\\1c{self.YELLOW})\\fad(0,180)", d, 5))
+            if o.get("label", "みぎへ"):
+                out.append(ev(a - start, b - start, f"\\an7\\pos({bx + int(14 * k)},{by + int(108 * k)})\\fn{self.fonts['scroll']}"
+                              f"\\fs{int(30 * k)}\\bord{max(2, int(4 * k))}\\3c{self.NAVY}\\1c&HFFFFFF&\\shad0\\fad(80,180)",
+                              o.get("label", "みぎへ"), 5))
+            log.append(f"{t:7.2f} chevrons at ({bx},{by}) x{k:.2f} overlap {ov:.3f}")
+        return out, log
+
+    def build_volume(self, start, end):
+        """Plan "volume": [[hush_t, go_t], ...] film time: a game volume meter drains to mute on the しーっ and slams
+        to MAX in the red on "Go!" (held 1.3 s). Each half is placed off people over its own stretch."""
+        ev, out, log = self.ev, [], []
+        for hush, go in self.c.get("volume", []):
+            hush, go = float(hush), float(go)
+            if not (start <= hush < end):
+                continue
+            for a, b, mode in ((hush, go, "hush"), (go, min(go + 1.3, end), "max")):
+                if b - a < 0.2:
+                    continue
+                pl = self._place_fixed("vol", a, b, int(self.c.get("volume_size", 115)), "bottom", "vol")
+                if pl is None:
+                    log.append(f"{a:7.2f} volume   {mode} DROPPED: frame too crowded")
+                    continue
+                x, y, k, ov = pl
+                ra, rb = a - start, b - start
+                fade = "\\fad(0,250)" if mode == "max" else ""
+                out.append(ev(ra, rb, f"\\an7\\pos({x},{y})\\p1\\bord0\\shad0\\1c&H1E0E0A&\\alpha&H69&{fade}",
+                              self._rrect(int(330 * k), int(90 * k), 12), 4))
+                out.append(ev(ra, rb, f"\\an7\\pos({x + int(14 * k)},{y + int(12 * k)})\\fn{self.fonts['hud']}\\fs{int(18 * k)}"
+                              f"\\bord3\\3c{self.NAVY}\\1c&HFFFFFF&\\shad0{fade}", "VOL", 5))
+                lab = "しーっ" if mode == "hush" else "MAX"
+                font = self.fonts["scroll"] if mode == "hush" else self.fonts["hud"]
+                out.append(ev(ra, rb, f"\\an7\\pos({x + int(14 * k)},{y + int(42 * k)})\\fn{font}\\fs{int((24 if mode == 'hush' else 19) * k)}"
+                              f"\\bord3\\3c{self.NAVY}\\1c&HFFFFFF&\\shad0{fade}" + (self.STAMP if mode == "max" else ""), lab, 5))
+                for i in range(12):
+                    bar = self._rect(int(14 * k), int((14 + 3 * i) * k))
+                    bx, by = x + int((80 + i * 20) * k), y + int((60 - 3 * i) * k)
+                    on_col = self.YELLOW if i < 9 else "&H3C50FF&"
+                    dim = f"\\an7\\pos({bx},{by})\\p1\\bord0\\shad0\\1c&H604E46&\\alpha&H38&"
+                    lit = f"\\an7\\pos({bx},{by})\\p1\\bord0\\shad0\\1c{on_col}"
+                    if mode == "hush":                         # full, then drains from the top on the しーっ
+                        off = a + 0.25 + (11 - i) * 0.05
+                        out.append(ev(ra, off - start, lit, bar, 6))
+                        out.append(ev(off - start, rb, dim, bar, 6))
+                    else:                                      # slams up bar by bar in 0.18 s
+                        on = a + i * 0.015
+                        out.append(ev(ra, on - start, dim, bar, 6))
+                        out.append(ev(on - start, rb, lit + "\\t(0,60,\\1c&HFFFFFF&)\\t(60,160,\\1c" + on_col + ")" + fade, bar, 6))
+                log.append(f"{a:7.2f} volume   {mode} at ({x},{y}) overlap {ov:.3f}")
+        return out, log
+
+    def build_nextcard(self, start, end):
+        """Plan "nextcard": {"t": 161.2, "b": 163.1, "text": "つぎ", "sub": "NEXT STAGE"} film time: slides in from
+        the left after she leaves; the arrow nudges right on every beat."""
+        cfg = self.c.get("nextcard")
+        if not cfg:
+            return [], []
+        a, b = float(cfg["t"]), float(cfg.get("b", self.c["duration"]))
+        if not (start <= a < end):
+            return [], []
+        b = min(b, end)
+        pl = self._place_fixed("next", a, b, 100, "bottom", "next")
+        if pl is None:
+            return [], [f"{a:7.2f} nextcard DROPPED: frame too crowded"]
+        x, y, k, ov = pl
+        ev, out = self.ev, []
+        fs = int(110 * k)
+        ra, rb = a - start, b - start
+        word = cfg.get("text", "つぎ")
+        tw = fs * len(word)
+        ty = y + int(42 * k)
+        out.append(ev(ra, rb, f"\\an7\\move({x - 200},{ty},{x},{ty},0,250)\\fn{self.fonts['scroll']}\\fs{fs}\\bord{int(7 * k)}"
+                      f"\\3c{self.NAVY}\\1c&HFFFFFF&\\shad0\\fad(150,0)", word, 5))
+        out.append(ev(ra + 0.1, rb, f"\\an7\\move({x - 140},{y},{x + int(8 * k)},{y},0,250)\\fn{self.fonts['hud']}"
+                      f"\\fs{int(22 * k)}\\bord4\\3c{self.NAVY}\\1c{self.YELLOW}\\shad0\\fad(150,0)", cfg.get("sub", "NEXT STAGE"), 5))
+        ax = x + tw + int(24 * k)
+        arrow = (f"m 0 {int(30 * k)} l {int(60 * k)} {int(30 * k)} l {int(60 * k)} 0 l {int(110 * k)} {int(50 * k)} "
+                 f"l {int(60 * k)} {int(100 * k)} l {int(60 * k)} {int(70 * k)} l 0 {int(70 * k)}")
+        ay = ty + int(8 * k)
+        t = a + 0.25
+        out.append(ev(ra, t - start, f"\\an7\\move({ax - 200},{ay},{ax},{ay})\\p1\\bord{int(6 * k)}\\3c{self.NAVY}"
+                      f"\\1c&HFFFFFF&\\shad0\\fad(150,0)", arrow, 6))
+        while t < b:                                          # nudge right on the beat, ease back
+            t1 = min(b, t + self.BEAT)
+            out.append(ev(t - start, t1 - start, f"\\an7\\move({ax + int(22 * k)},{ay},{ax},{ay},0,{int(self.BEAT * 700)})"
+                          f"\\p1\\bord{int(6 * k)}\\3c{self.NAVY}\\1c&HFFFFFF&\\shad0", arrow, 6))
+            t = t1
+        return out, [f"{a:7.2f} nextcard at ({x},{y}) x{k:.2f} overlap {ov:.3f}"]
 
     # ---------------------------------------------------------- museum labels on frozen people
     def track_labels(self, start, end):
@@ -881,6 +1127,10 @@ class Burn:
         sf, slog = self.build_sfx(start, end, [])
         front += sf
         log += slog
+        for build in (self.build_stagemap, self.build_chevrons, self.build_volume, self.build_nextcard):
+            hf, hlog = build(start, end)
+            front += hf
+            log += hlog
         label_frames, label_fonts, llog = self.track_labels(start, end) if self.c.get("labels") else ({}, None, [])
         log += llog
         freeze = [f for f in self.windows("freeze card") if start <= f["a"] < end]
@@ -935,6 +1185,9 @@ class Burn:
                                 "-shortest", str(out)], stdin=subprocess.PIPE)
         held = trail = None
         cache = (-1, None, None)
+        pushw = [(f["a"], f["b"]) for f in self.windows("push")]
+        smearw = [(f["a"], f["b"]) for f in self.windows("smear")]
+        push_state, last_raw = None, None
         for i in range(int(round(dur * FPS))):
             t = start + i / FPS
             fr = self.read(src)
@@ -942,6 +1195,30 @@ class Burn:
             if fr is None or lf is None:
                 break
             fr = fr.copy()
+            raw = fr
+            # push: the outgoing frame slides off left as the incoming slides in from the right (world scrolls past)
+            pw = next(((a, b) for a, b in pushw if a <= t < b), None)
+            if pw:
+                if push_state is None or push_state[0] != pw:
+                    push_state = (pw, last_raw if last_raw is not None else fr, self.grab(pw[1]))
+                _, out_f, in_f = push_state
+                q = (t - pw[0] + 1 / FPS) / (pw[1] - pw[0] + 1 / FPS)
+                q = q * q * (3 - 2 * q)
+                off = int(q * W)
+                g = np.zeros_like(fr)
+                g[:, :W - off] = out_f[:, off:]
+                g[:, W - off:] = in_f[:, :off]
+                if 0 < off < W:
+                    g[:, max(0, W - off - 1):W - off + 1] = 20
+                fr = g
+            else:
+                last_raw = raw
+            # smear: a horizontal-only blur over ~6 frames on a whip
+            sw = next(((a, b) for a, b in smearw if a <= t < b), None)
+            if sw:
+                j = int(round((t - sw[0]) * FPS))
+                st = (25, 61, 81, 61, 35, 15)[min(j, 5)]
+                fr = cv2.filter2D(fr, -1, np.ones((1, st), np.float32) / st)
             # freeze card: the picture holds, the song runs on
             fz = next(((f["a"], f["b"]) for f in freeze if f["a"] <= t < f["b"]), None)
             if fz:

@@ -14,13 +14,83 @@
  * LLM settings live on WRITE.
  */
 import { el, button, widgetByName } from "./widget_utils.js";
-import { parseRefPlan } from "./ref_rail.js";
+import { parseRefPlan, refPlanToJson } from "./ref_rail.js";
 import { createPicker } from "./media_picker.js";
 import { IMAGE_MP_STOPS, runForgeGraph, viewUrl } from "./forge_queue.js";
 
 const SWAP_PLAN_URL = "/h3_ref_chain/swap_plan";
 const SWAP_IDS_PROP = "h3_swap_identities";
 const SWAP_PINS_PROP = "h3_swap_pins";
+// Painted keyframe pins, [{ frame_idx, tag, file }]: kept apart from the
+// identities. Putting the pin's tag into the identity list turned a one-person
+// swap into a two-person swap (the painted frame became <Subject 1>).
+const SWAP_PAINTED_PROP = "h3_swap_painted_pins";
+const PAINTED_PIN_RE = /^swap_pin_f(\d+)$/;
+const MAX_PAINTED_PINS = 6;
+const SWAP_WHO_PROP = "h3_swap_who";
+const SWAP_CAST_PROP = "h3_swap_cast";
+const SWAP_AUDIO_PROP = "h3_swap_audio_mode";
+const SWAP_SPLIT_PROP = "h3_swap_split_mode";
+const SWAP_VSCALE_PROP = "h3_swap_vscale";
+const SWAP_AUDIO_MODES = ["auto", "keep_clip_audio", "generate_audio", "master_audio_lock"];
+const SWAP_SPLIT_MODES = ["auto", "off", "cuts", "fixed"];
+const SWAP_VSCALE_MODES = ["1.0", "0.75"];
+
+/** `script` with its `audio:` header line set to `mode` (removed for auto). Only header
+ *  lines before `subject_definitions:` are touched, as the node only reads those. */
+export function withAudioHeader(script, mode) {
+    return withHeaderLine(script, "audio", mode && mode !== "auto" ? mode : "");
+}
+
+export function withSplitHeader(script, mode) {
+    return withHeaderLine(script, "split", mode && mode !== "auto" ? mode : "");
+}
+
+export function withVscaleHeader(script, scale) {
+    return withHeaderLine(script, "vscale", scale && scale !== "1.0" ? scale : "");
+}
+
+/** `script` with its `bg:` header line (CP-15): "keep"/"" removes it, else
+ *  "free" or "picture @tag". */
+export function withBgHeader(script, value) {
+    return withHeaderLine(script, "bg", value && value !== "keep" ? value : "");
+}
+
+/** The `bg:` value for the SWAP writer's Background picker: clip -> keep,
+ *  free -> free, picture + @tag -> "picture @tag" (no tag -> keep). The node
+ *  masks the source by it only with its SWAP_BG_MASK lever on. */
+export function bgHeaderValue(background, tag) {
+    const b = String(background || "clip");
+    const t = String(tag || "").replace(/^@/, "").trim();
+    if (b === "free") return "free";
+    if (b === "picture" && t) return `picture @${t}`;
+    return "keep";
+}
+
+function withHeaderLine(script, key, value) {
+    const lines = String(script || "").split("\n");
+    const end = lines.findIndex((l) => /^\s*subject_definitions\s*:/i.test(l));
+    const re = new RegExp(`^\\s*${key}\\s*:`, "i");
+    const head = (end < 0 ? lines : lines.slice(0, end)).filter((l) => !re.test(l));
+    const rest = end < 0 ? [] : lines.slice(end);
+    return (value ? [`${key}: ${value}`] : []).concat(head, rest).join("\n");
+}
+
+/** `@tag=frame` tokens for the painted pins: a pin names its own picture. */
+export function paintedPinsText(pins) {
+    return (pins || [])
+        .filter((p) => p && p.tag && Number.isFinite(Number(p.frame_idx)))
+        .map((p) => `@${String(p.tag).replace(/^@/, "")}=${Math.max(0, Math.floor(Number(p.frame_idx)))}`)
+        .join(", ");
+}
+
+/** Upsert a painted pin by frame (same frame replaces), sorted, at most 3. */
+export function upsertPaintedPin(pins, pin) {
+    const out = (pins || []).filter((p) => Number(p.frame_idx) !== Number(pin.frame_idx));
+    out.push({ frame_idx: Number(pin.frame_idx), tag: pin.tag, file: pin.file });
+    out.sort((a, b) => a.frame_idx - b.frame_idx);
+    return out.slice(-MAX_PAINTED_PINS);
+}
 
 function commit(node, w, value) {
     if (!w) return;
@@ -82,10 +152,40 @@ export function createVideoSwap(node, { onWritten } = {}) {
             .map((t) => String(t || "").replace(/^@/, "").trim())
             .filter(Boolean);
     }
+    let paintedPins = Array.isArray(node.properties?.[SWAP_PAINTED_PROP])
+        ? node.properties[SWAP_PAINTED_PROP]
+            .filter((p) => p && p.tag && Number.isFinite(Number(p.frame_idx)))
+            .map((p) => ({ frame_idx: Number(p.frame_idx), tag: String(p.tag), file: String(p.file || "") }))
+        : [];
+    // A graph saved by the old Keep & Pin has the pin's tag in the identity
+    // list: move it back out so it stops counting as a person.
+    const strayPins = selectedTags.filter((t) => PAINTED_PIN_RE.test(t));
+    if (strayPins.length) {
+        selectedTags = selectedTags.filter((t) => !PAINTED_PIN_RE.test(t));
+        for (const t of strayPins) {
+            paintedPins = upsertPaintedPin(paintedPins,
+                { frame_idx: Number(PAINTED_PIN_RE.exec(t)[1]), tag: t, file: "" });
+        }
+        node.properties ??= {};
+        node.properties[SWAP_IDS_PROP] = selectedTags.slice();
+        node.properties[SWAP_PAINTED_PROP] = paintedPins.slice();
+        // The old handler also wrote the pin's frame as a POSITIONAL pin,
+        // which would now pin the identity sheet: drop it when it is only that.
+        const strayFrames = new Set(paintedPins.map((p) => String(p.frame_idx)));
+        const oldPins = String(node.properties[SWAP_PINS_PROP] || "").split(/[\s,]+/).filter(Boolean);
+        if (oldPins.length && oldPins.every((f) => strayFrames.has(f))) {
+            node.properties[SWAP_PINS_PROP] = "";
+        }
+    }
 
     function saveSelectedTags() {
         node.properties ??= {};
         node.properties[SWAP_IDS_PROP] = selectedTags.slice();
+    }
+
+    function savePaintedPins() {
+        node.properties ??= {};
+        node.properties[SWAP_PAINTED_PROP] = paintedPins.slice();
     }
 
     const identRow = el("div", "h3e-writer-row");
@@ -249,7 +349,70 @@ export function createVideoSwap(node, { onWritten } = {}) {
         node.properties ??= {};
         node.properties[SWAP_PINS_PROP] = String(pinsInput.value || "").trim();
     });
-    plateRow.append(wardSel, wardInput, pinsInput);
+    // SWAP audio mode (CP-14): written as the swap_script header line `audio: <mode>`,
+    // the way `pins:` is, so no widget slot moves. auto = the node's default.
+    const audioSel = el("select", "h3e-select");
+    audioSel.title = "SWAP sound. auto: the clip's own sound when it has one. "
+        + "keep_clip_audio: the clip's sound, original waveform on the output. "
+        + "generate_audio: the model makes the sound (dubbing, (SOUND), lines). "
+        + "master_audio_lock: master_audio_file held and spliced on.";
+    for (const m of SWAP_AUDIO_MODES) {
+        const o = el("option", null, m === "auto" ? "audio: auto" : `audio: ${m}`);
+        o.value = m;
+        audioSel.appendChild(o);
+    }
+    audioSel.value = SWAP_AUDIO_MODES.includes(node.properties?.[SWAP_AUDIO_PROP])
+        ? node.properties[SWAP_AUDIO_PROP] : "auto";
+    audioSel.addEventListener("change", () => {
+        node.properties ??= {};
+        node.properties[SWAP_AUDIO_PROP] = audioSel.value;
+        // an accepted contract follows the dropdown right away
+        const cur = String(wSwapScript?.value || "");
+        if (cur.trim() && wSwapScript) {
+            commit(node, wSwapScript, withAudioHeader(cur, audioSel.value));
+            syncActiveBox();
+        }
+    });
+
+    const splitSel = el("select", "h3e-select");
+    splitSel.title = "Cut-aware split & splice. auto: splits at hard cuts and caps windows at <= 6.6s (2-3x faster). off: single monolithic hop.";
+    for (const sm of SWAP_SPLIT_MODES) {
+        const o = el("option", null, sm === "auto" ? "split: auto (cuts + <=6.6s)" : (sm === "off" ? "split: off (single hop)" : `split: ${sm}`));
+        o.value = sm;
+        splitSel.appendChild(o);
+    }
+    splitSel.value = SWAP_SPLIT_MODES.includes(node.properties?.[SWAP_SPLIT_PROP])
+        ? node.properties[SWAP_SPLIT_PROP] : "auto";
+    splitSel.addEventListener("change", () => {
+        node.properties ??= {};
+        node.properties[SWAP_SPLIT_PROP] = splitSel.value;
+        const cur = String(wSwapScript?.value || "");
+        if (cur.trim() && wSwapScript) {
+            commit(node, wSwapScript, withSplitHeader(cur, splitSel.value));
+            syncActiveBox();
+        }
+    });
+
+    const vscaleSel = el("select", "h3e-select");
+    vscaleSel.title = "<Video 1> spatial scale when painted pins are present. 1.0 = full output resolution; 0.75 = ~44% fewer video tokens (faster).";
+    for (const vs of SWAP_VSCALE_MODES) {
+        const o = el("option", null, vs === "1.0" ? "vscale: 1.0 (full)" : "vscale: 0.75 (fast)");
+        o.value = vs;
+        vscaleSel.appendChild(o);
+    }
+    vscaleSel.value = SWAP_VSCALE_MODES.includes(node.properties?.[SWAP_VSCALE_PROP])
+        ? node.properties[SWAP_VSCALE_PROP] : "1.0";
+    vscaleSel.addEventListener("change", () => {
+        node.properties ??= {};
+        node.properties[SWAP_VSCALE_PROP] = vscaleSel.value;
+        const cur = String(wSwapScript?.value || "");
+        if (cur.trim() && wSwapScript) {
+            commit(node, wSwapScript, withVscaleHeader(cur, vscaleSel.value));
+            syncActiveBox();
+        }
+    });
+
+    plateRow.append(wardSel, wardInput, pinsInput, audioSel, splitSel, vscaleSel);
     body.appendChild(plateRow);
 
     // Optional SandTie SWAP speech/style/wardrobe overlays (mounted after `row` exists below).
@@ -319,9 +482,11 @@ export function createVideoSwap(node, { onWritten } = {}) {
     const paintProfSel = el("select", "h3e-select");
     paintProfSel.title = "Image Forge model used to paint the extracted clip frame";
     for (const [pid, plbl] of [
+        ["minimax_h3_image_swap", "Swap · MiniMax-H3-Image Character Swap (6-step)"],
+        ["krea2_identity_edit", "Swap · Krea 2 Identity Edit v1.2 (8-step)"],
+        ["minimax_h3_image", "Hero · MiniMax-H3-Image (6-step)"],
+        ["ph3_image", "Pruna · P-H3-Image (8-step)"],
         ["qwen_viggle_6step", "Qwen 2.1 + Viggle Turbo (6-step)"],
-        ["qwen_turbo_8step", "Qwen 2.1 Turbo (8-step)"],
-        ["qwen_unlocked_6step", "RedQW2.1 Unlocked (12-step)"],
     ]) {
         const opt = el("option", null, plbl);
         opt.value = pid;
@@ -350,8 +515,12 @@ export function createVideoSwap(node, { onWritten } = {}) {
                     opt.title = p.note || "";
                     paintProfSel.appendChild(opt);
                 }
-                if (prevProf && editProfs.some((p) => p.id === prevProf)) {
+                const prefOrder = ["minimax_h3_image_swap", "krea2_identity_edit", "minimax_h3_image", "ph3_image", "qwen_viggle_6step"];
+                const best = prefOrder.find((id) => editProfs.some((p) => p.id === id));
+                if (prevProf && editProfs.some((p) => p.id === prevProf) && prevProf !== "qwen_viggle_6step") {
                     paintProfSel.value = prevProf;
+                } else if (best) {
+                    paintProfSel.value = best;
                 }
             })
             .catch(() => {});
@@ -369,57 +538,73 @@ export function createVideoSwap(node, { onWritten } = {}) {
     const paintImg = el("img");
     paintImg.style.maxHeight = "140px";
     paintImg.style.borderRadius = "4px";
+    // Import a painted frame into h3_refs, put it on the rail and pin it at
+    // its frame. Shared by "Keep & Pin" and the auto-pick run.
+    async function keepPin(rec, frameIdx) {
+        const tagBase = `swap_pin_f${frameIdx}`;
+        let stagedName = rec.filename;
+        if (rec.type !== "h3_refs") {
+            const impR = await fetch("/h3_ref_chain/mv/import_output", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    filename: rec.filename,
+                    subfolder: rec.subfolder || "",
+                    output_type: rec.type || "output",
+                    dest_name: `${tagBase}.png`,
+                    kind: "image",
+                    tag: tagBase,
+                    desc: paintPrompt.value || "Painted Viggle SWAP keyframe pin.",
+                    role: "plate",
+                    register_bible: false,
+                }),
+            });
+            const impJ = await impR.json();
+            if (!impR.ok || !impJ.ok) throw new Error(impJ?.error || "Import failed.");
+            stagedName = impJ.filename;
+        }
+
+        const wRef = widgetByName(node, "ref_plan");
+        const curPlan = parseRefPlan(wRef?.value) || { subjects: {}, refs: [] };
+        const nextRefs = Array.isArray(curPlan.refs) ? [...curPlan.refs] : [];
+        const hitIdx = nextRefs.findIndex((x) => String(x.tag || "").replace(/^@/, "") === tagBase);
+        if (hitIdx >= 0) {
+            nextRefs[hitIdx] = { ...nextRefs[hitIdx], file: stagedName };
+        } else {
+            nextRefs.push({
+                tag: tagBase,
+                file: stagedName,
+                slot: nextRefs.length + 1,
+                subject: null,
+                retention: "fully_preserved",
+                desc: "Painted Viggle SWAP keyframe pin.",
+            });
+        }
+        // refPlanToJson, never JSON.stringify of parsed rows: those carry the
+        // rail's internal fields (legacy_slot), which the node rejects.
+        if (wRef) commit(node, wRef, refPlanToJson({ ...curPlan, refs: nextRefs }));
+        // A pin is a keyframe of the swapped cast, not a person: it
+        // stays out of the identity list and pins its own picture.
+        const before = paintedPins.length;
+        paintedPins = upsertPaintedPin(paintedPins,
+            { frame_idx: frameIdx, tag: tagBase, file: stagedName });
+        savePaintedPins();
+        renderPaintedPins();
+        fillIdentity();
+        const dropped = before >= MAX_PAINTED_PINS
+            && !paintedPins.some((p) => p.frame_idx === frameIdx) ? " (limit reached)" : "";
+        return { filename: stagedName, tag: tagBase, dropped };
+    }
+
     const paintPinBtn = button("\u2713 Keep & Pin to SWAP",
         "Import painted frame into h3_refs, add as reference plate, and fill pins input",
         async () => {
             if (!paintedRec?.filename) return;
             paintPinBtn.disabled = true;
             try {
-                const tagBase = `swap_pin_f${paintedFrameIdx}`;
-                const impR = await fetch("/h3_ref_chain/mv/import_output", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        filename: paintedRec.filename,
-                        subfolder: paintedRec.subfolder || "",
-                        output_type: paintedRec.type || "output",
-                        dest_name: `${tagBase}.png`,
-                        kind: "image",
-                        tag: tagBase,
-                        desc: paintPrompt.value || "Painted Viggle SWAP keyframe pin.",
-                        role: "plate",
-                        register_bible: false,
-                    }),
-                });
-                const impJ = await impR.json();
-                if (!impR.ok || !impJ.ok) throw new Error(impJ?.error || "Import failed.");
-
-                const wRef = widgetByName(node, "ref_plan");
-                const curPlan = parseRefPlan(wRef?.value) || { subjects: {}, refs: [] };
-                const nextRefs = Array.isArray(curPlan.refs) ? [...curPlan.refs] : [];
-                const hitIdx = nextRefs.findIndex((x) => String(x.tag || "").replace(/^@/, "") === tagBase);
-                if (hitIdx >= 0) {
-                    nextRefs[hitIdx] = { ...nextRefs[hitIdx], file: impJ.filename };
-                } else {
-                    nextRefs.push({
-                        tag: tagBase,
-                        file: impJ.filename,
-                        slot: nextRefs.length + 1,
-                        subject: null,
-                        retention: "fully_preserved",
-                        desc: "Painted Viggle SWAP keyframe pin.",
-                    });
-                }
-                if (wRef) commit(node, wRef, JSON.stringify({ ...curPlan, refs: nextRefs }, null, 2));
-                if (!selectedTags.includes(tagBase)) {
-                    selectedTags = [tagBase, ...selectedTags];
-                    saveSelectedTags();
-                }
-                pinsInput.value = String(paintedFrameIdx);
-                node.properties ??= {};
-                node.properties[SWAP_PINS_PROP] = pinsInput.value;
-                fillIdentity();
-                say(`Pinned ${impJ.filename} at frame ${paintedFrameIdx} (@${tagBase})!`, "hint");
+                const got = await keepPin(paintedRec, paintedFrameIdx);
+                say(`Pinned ${got.filename} at frame ${paintedFrameIdx} (@${got.tag}); `
+                    + `${paintedPins.length} painted pin(s)${got.dropped}.`, "hint");
             } catch (err) {
                 say(String(err), "error");
             } finally {
@@ -428,15 +613,144 @@ export function createVideoSwap(node, { onWritten } = {}) {
         });
     paintPrevWrap.append(paintImg, paintPinBtn);
 
+    const pinnedRow = el("div", "h3e-writer-row");
+    function renderPaintedPins() {
+        pinnedRow.textContent = "";
+        if (!paintedPins.length) return;
+        pinnedRow.appendChild(el("span", "h3e-chips-label", "PINNED"));
+        for (const p of paintedPins) {
+            const chipWrapPin = el("span", "h3e-pin-chip");
+            chipWrapPin.style.display = "inline-flex";
+            chipWrapPin.style.alignItems = "center";
+            chipWrapPin.style.gap = "4px";
+            if (p.file) {
+                const th = el("img");
+                th.src = viewUrl({ filename: p.file, subfolder: "h3_refs", type: "input" });
+                th.style.height = "34px";
+                th.style.borderRadius = "3px";
+                chipWrapPin.appendChild(th);
+            }
+            chipWrapPin.appendChild(button(
+                `f${p.frame_idx}: @${p.tag} ×`,
+                `Painted keyframe pin at frame ${p.frame_idx}. Click to unpin (the plate stays on the rail).`,
+                () => {
+                    paintedPins = paintedPins.filter((x) => x.frame_idx !== p.frame_idx);
+                    savePaintedPins();
+                    renderPaintedPins();
+                },
+                "h3e-btn h3e-draft-chip",
+            ));
+            pinnedRow.appendChild(chipWrapPin);
+        }
+    }
+    renderPaintedPins();
+
+    function clipWindow() {
+        return {
+            video: String(wVideo?.value || "").trim(),
+            start_s: Number(wStart?.value) || 0,
+            end_s: Number(wEnd?.value) || 0,
+            aspect: String(widgetByName(node, "aspect")?.value || ""),
+        };
+    }
+
+    function activeIdentityRows() {
+        const rows = railRows();
+        return (selectedTags.length ? selectedTags : (identSel.value ? [identSel.value] : []))
+            .map((t) => rows.find((r) => String(r.tag || "").replace(/^@/, "") === String(t).replace(/^@/, "")))
+            .filter((r) => r?.file);
+    }
+
+    // Extract frame `frameIdx` of clip 1 and paint it with the identity plates.
+    async function paintOne(frameIdx, activeIds, label = "", autoPrompts = null) {
+        const exR = await fetch("/h3_ref_chain/mv/extract_frame", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            // Frame N of the trimmed 24 fps clip the swap renders
+            // from, cropped to the render's aspect: the same pixels
+            // `source[N]` the pin lands on.
+            body: JSON.stringify({ ...clipWindow(), frame_idx: frameIdx }),
+        });
+        const exJ = await exR.json();
+        if (!exR.ok || !exJ.ok) throw new Error(exJ?.error || "Frame extraction failed.");
+
+        // Qwen-Image edit: the frame is image 1 (its output follows image 1), and
+        // ONE identity per pass ([frame, sheet j], then that result with sheet
+        // j+1). Frame-last + all sheets at once composed new scenes (12-02).
+        // A typed prompt keeps the one-shot form: [frame, every sheet].
+        const typed = String(paintPrompt.value || "").trim();
+        let prompts = autoPrompts;
+        if (!typed && !(prompts && prompts.length)) {
+            const pr = await fetch("/h3_ref_chain/swap/paint_prompt", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ identities: identityBrief(activeIds), who: whoList(), people: 0 }),
+            });
+            const pj = await pr.json();
+            if (!pr.ok || !pj.ok) throw new Error(pj?.error || "Paint prompt failed.");
+            prompts = pj.prompts;
+        }
+        const passes = typed
+            ? [{ prompt: typed, refs: [exJ.filename, ...activeIds.map((r) => r.file)] }]
+            : activeIds.map((r, j) => ({ prompt: prompts[j], refs: [null, r.file] }));
+        let cur = exJ.filename, res = null;
+        for (const [j, p] of passes.entries()) {
+            const tag = passes.length > 1 ? ` pass ${j + 1}/${passes.length}` : "";
+            res = await runForgeGraph({
+                kind: "image",
+                profile_id: paintProfSel.value || "qwen_viggle_6step",
+                prompt: p.prompt,
+                ref_files: p.refs.map((f) => f ?? cur),
+                aspect: "match",               // follows image 1 = the frame
+                megapixels: Number(paintMpSel.value || 0) || 0,
+                filename_prefix: "mv_forge/swap_pin",
+            }, {
+                onStatus: (m) => say(`${label}${m}`, "hint"),
+                onProgress: (v, max) => say(`${label}Painting SWAP pin f${frameIdx}${tag} (${v}/${max})...`, "hint"),
+            });
+            if (j + 1 < passes.length) {
+                // the next pass edits this result: bring it into h3_refs
+                const ir = await fetch("/h3_ref_chain/mv/import_output", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        filename: res.file.filename, subfolder: res.file.subfolder || "",
+                        output_type: res.file.type || "output",
+                        dest_name: `_swap_pass_f${frameIdx}_${j + 1}.png`, kind: "image",
+                        tag: `_swap_pass_f${frameIdx}_${j + 1}`, desc: "", role: "plate", register_bible: false,
+                    }),
+                });
+                const ij = await ir.json();
+                if (!ir.ok || !ij.ok) throw new Error(ij?.error || "Pass import failed.");
+                cur = ij.filename;
+            }
+        }
+        // Checked before it can be pinned: a collage, an added person or a
+        // different aspect would be copied into the render at that frame.
+        const cr = await fetch("/h3_ref_chain/swap/check_pin", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ src: exJ.filename, file: res.file }),
+        });
+        const cj = await cr.json().catch(() => ({}));
+        res.check = cr.ok ? cj : { ok: false, problem: cj?.problem || "check failed" };
+        return res;
+    }
+
+    function identityBrief(rows) {
+        return rows.map((r) => ({ tag: String(r.tag || "").replace(/^@/, ""), desc: String(r.desc || "") }));
+    }
+
+    function whoList() {
+        return String(whoInput.value || "").split(";").map((s) => s.trim());
+    }
+
     const paintRunBtn = button("\ud83c\udfa8 Paint Frame",
         "Extract frame from clip 1 and paint it with selected identity plates via Qwen-Viggle",
         async () => {
-            const video = String(wVideo?.value || "").trim();
+            const video = clipWindow().video;
             if (!video) { say("Pick clip 1 first.", "error"); return; }
-            const rows = railRows();
-            const activeIds = (selectedTags.length ? selectedTags : (identSel.value ? [identSel.value] : []))
-                .map((t) => rows.find((r) => String(r.tag || "").replace(/^@/, "") === String(t).replace(/^@/, "")))
-                .filter((r) => r?.file);
+            const activeIds = activeIdentityRows();
             if (!activeIds.length) {
                 say("Pick at least one identity plate above before painting a swap frame.", "error");
                 return;
@@ -445,29 +759,11 @@ export function createVideoSwap(node, { onWritten } = {}) {
             paintedFrameIdx = Math.max(0, Number(frameIdxIn.value) || 0);
             say(`Extracting frame ${paintedFrameIdx} from ${video}...`, "hint");
             try {
-                const exR = await fetch("/h3_ref_chain/mv/extract_frame", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ video, frame_idx: paintedFrameIdx }),
-                });
-                const exJ = await exR.json();
-                if (!exR.ok || !exJ.ok) throw new Error(exJ?.error || "Frame extraction failed.");
-
-                const refList = [exJ.filename, ...activeIds.map((r) => r.file)];
-                const defTxt = "Replace the person in <image1> with the character shown in <image2>, preserving the exact pose, framing, camera angle, and lighting.";
-                const res = await runForgeGraph({
-                    kind: "image",
-                    profile_id: paintProfSel.value || "qwen_viggle_6step",
-                    prompt: String(paintPrompt.value || "").trim() || defTxt,
-                    ref_files: refList,
-                    aspect: "match",
-                    megapixels: Number(paintMpSel.value || 0) || 0,
-                    filename_prefix: "mv_forge/swap_pin",
-                }, {
-                    onStatus: (m) => say(m, "hint"),
-                    onProgress: (v, max) => say(`Painting SWAP pin (${v}/${max})...`, "hint"),
-                });
+                const res = await paintOne(paintedFrameIdx, activeIds);
                 paintedRec = res.file;
+                if (res.check && !res.check.ok) {
+                    say(`Paint check: ${res.check.problem}. Not recommended as a pin.`, "error");
+                }
                 paintImg.src = viewUrl(res.file);
                 paintPrevWrap.style.display = "";
                 const wh = (res.meta?.width && res.meta?.height) ? ` (${res.meta.width}×${res.meta.height})` : "";
@@ -478,8 +774,353 @@ export function createVideoSwap(node, { onWritten } = {}) {
                 paintRunBtn.disabled = false;
             }
         });
-    paintRow.append(frameIdxIn, paintProfSel, paintMpSel, paintPrompt, paintRunBtn);
-    paintBox.append(paintRow, paintPrevWrap);
+    // One click: pick 2-3 frames (opening, clearest frontal face, after a cut
+    // or a head turn), paint each and pin it. Every pin shows as a chip; one
+    // that came out wrong is a click to unpin.
+    const autoPinBtn = button("✨ Auto-pick & Paint Pins",
+        "Viggle Remake's keyframe rule: one frame per shot, where everyone in the shot is visible, largest and "
+        + "sharp; the longest shots first. Each is painted (character sheets first, the frame last), checked "
+        + "(same aspect, no extra faces) and pinned. Replaces the painted pins.",
+        async () => {
+            const cw = clipWindow();
+            if (!cw.video) { say("Pick clip 1 first.", "error"); return; }
+            const activeIds = activeIdentityRows();
+            if (!activeIds.length) {
+                say("Pick at least one identity plate above before painting swap pins.", "error");
+                return;
+            }
+            autoPinBtn.disabled = true;
+            paintRunBtn.disabled = true;
+            say(`Picking frames from ${cw.video}...`, "hint");
+            try {
+                const pr = await fetch("/h3_ref_chain/swap/pick_frames", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ ...cw, max_pins: MAX_PAINTED_PINS,
+                        identities: identityBrief(activeIds), who: whoList() }),
+                });
+                const pj = await pr.json();
+                if (!pr.ok || !pj.ok) throw new Error(pj?.error || "Frame pick failed.");
+                const frames = (pj.frames || []).slice(0, MAX_PAINTED_PINS);
+                if (!frames.length) throw new Error("No shot of clip 1 shows a face to repaint.");
+                paintedPins = [];
+                savePaintedPins();
+                renderPaintedPins();
+                const done = [], refused = [];
+                let passSeq = 0;
+                for (const [i, f] of frames.entries()) {
+                    const label = `[${i + 1}/${frames.length}] `;
+                    say(`${label}f${f.frame_idx}: ${f.reason}...`, "hint");
+                    // the server's per-frame prompt knows how many people the frame shows
+                    const res = await paintOne(Number(f.frame_idx), activeIds, label, f.prompts || null);
+                    if (res.check && !res.check.ok) {
+                        refused.push(`f${f.frame_idx}: ${res.check.problem}`);
+                        continue;
+                    }
+                    await keepPin(res.file, Number(f.frame_idx));
+                    done.push(`f${f.frame_idx} (${f.reason})`);
+                }
+                say(`Pinned ${done.length} painted frame(s): ${done.join(", ") || "none"}.`
+                    + (refused.length ? ` Not pinned: ${refused.join("; ")}.` : "")
+                    + " Click a chip to unpin one that came out wrong.", refused.length ? "error" : "hint");
+            } catch (err) {
+                say(String(err), "error");
+            } finally {
+                autoPinBtn.disabled = false;
+                paintRunBtn.disabled = false;
+            }
+        });
+    let trackState = null;
+    let castMap = (node.properties?.[SWAP_CAST_PROP] && typeof node.properties[SWAP_CAST_PROP] === "object")
+        ? { ...node.properties[SWAP_CAST_PROP] } : {};
+    function saveCastMap() {
+        node.properties ??= {};
+        node.properties[SWAP_CAST_PROP] = { ...castMap };
+    }
+
+    const samRow = el("div", "h3e-writer-row");
+    const castWrap = el("div", null);
+    castWrap.style.display = "none";
+    castWrap.style.flexDirection = "column";
+    castWrap.style.gap = "8px";
+    castWrap.style.margin = "6px 0";
+    castWrap.style.padding = "6px";
+    castWrap.style.background = "rgba(0,0,0,0.25)";
+    castWrap.style.borderRadius = "4px";
+
+    const CAST_COLORS = ["#00e5ff", "#ff5252", "#ffd740", "#69f0ae", "#e040fb", "#ffab40"];
+    function renderCastBox(summary) {
+        castWrap.textContent = "";
+        if (!summary || !summary.people?.length) {
+            castWrap.style.display = "none";
+            return;
+        }
+        castWrap.style.display = "flex";
+        const rows = railRows();
+        const stage = el("div", null);
+        stage.style.position = "relative";
+        stage.style.display = "inline-block";
+        stage.style.maxWidth = "340px";
+        const img = el("img");
+        img.src = viewUrl({ filename: summary.preview_file, subfolder: "h3_refs", type: "input" });
+        img.style.width = "100%";
+        img.style.display = "block";
+        img.style.borderRadius = "4px";
+        stage.appendChild(img);
+
+        const selRow = el("div", "h3e-writer-row");
+        selRow.style.flexWrap = "wrap";
+        summary.people.forEach((p, idx) => {
+            const col = CAST_COLORS[idx % CAST_COLORS.length];
+            const [x0, y0, x1, y1] = p.box || [0, 0, 0, 0];
+            const box = el("div", null);
+            box.style.position = "absolute";
+            box.style.left = `${(x0 * 100).toFixed(2)}%`;
+            box.style.top = `${(y0 * 100).toFixed(2)}%`;
+            box.style.width = `${Math.max(2, (x1 - x0) * 100).toFixed(2)}%`;
+            box.style.height = `${Math.max(2, (y1 - y0) * 100).toFixed(2)}%`;
+            box.style.border = `2px solid ${col}`;
+            box.style.pointerEvents = "none";
+            const tagLbl = el("span", null, `P${idx + 1} (#${p.id})`);
+            tagLbl.style.background = col;
+            tagLbl.style.color = "#000";
+            tagLbl.style.fontSize = "11px";
+            tagLbl.style.fontWeight = "700";
+            tagLbl.style.padding = "1px 4px";
+            box.appendChild(tagLbl);
+            stage.appendChild(box);
+
+            // Auto-initialize from L->R selectedTags if unset
+            const key = String(p.id);
+            if (!(key in castMap)) {
+                const autoTag = selectedTags[p.lr_rank ?? idx] || "";
+                castMap[key] = autoTag || "keep";
+            }
+            const lbl = el("span", "h3e-chips-label", `P${idx + 1}:`);
+            lbl.style.color = col;
+            const cSel = el("select", "h3e-select");
+            const kOpt = el("option", null, "Keep original");
+            kOpt.value = "keep";
+            cSel.appendChild(kOpt);
+            for (const r of rows) {
+                const t = String(r.tag || "").replace(/^@/, "");
+                const o = el("option", null, "@" + t);
+                o.value = t;
+                cSel.appendChild(o);
+            }
+            cSel.value = rows.some((r) => String(r.tag || "").replace(/^@/, "") === castMap[key])
+                ? castMap[key] : "keep";
+            cSel.addEventListener("change", () => {
+                castMap[key] = cSel.value;
+                saveCastMap();
+            });
+            selRow.append(lbl, cSel);
+        });
+        saveCastMap();
+        castWrap.append(selRow, stage);
+    }
+
+    const trackBtn = button("1. Track People (SAM3)",
+        "Run SAM3 people tracker once (cached) and show numbered cast boxes for 1-click assignment.",
+        async () => {
+            const cw = clipWindow();
+            if (!cw.video) { say("Pick clip 1 first.", "error"); return; }
+            trackBtn.disabled = true;
+            say(`Tracking people in ${cw.video} (SAM3)...`, "hint");
+            try {
+                const tr = await runForgeGraph({ kind: "sam3_track", ...cw }, {
+                    onStatus: (m) => say(m, "hint"),
+                    onProgress: (v, max) => say(`SAM3 tracking (${v}/${max})...`, "hint"),
+                });
+                const sr = await fetch("/h3_ref_chain/swap/track_summary", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ track_key: tr.track_key, ...cw }),
+                });
+                const sj = await sr.json();
+                if (!sr.ok || !sj.ok) throw new Error(sj?.error || "Track summary failed.");
+                trackState = sj;
+                renderCastBox(sj);
+                say(`Tracked ${sj.people?.length || 0} person(s), ${sj.cuts?.length || 0} cut(s). Assign cast below, then click 2. Paint Shot Pins.`, "hint");
+            } catch (err) {
+                say(String(err), "error");
+            } finally {
+                trackBtn.disabled = false;
+            }
+        });
+
+    let paintCancelled = false;
+    const cancelPaintBtn = button("■ Stop",
+        "Cancel painting after aborting the active ComfyUI step (keeps pins already completed).",
+        async () => {
+            paintCancelled = true;
+            cancelPaintBtn.disabled = true;
+            say("Stopping SWAP pin painting & interrupting ComfyUI...", "hint");
+            try { await fetch("/interrupt", { method: "POST" }); } catch (_e) {}
+        });
+    cancelPaintBtn.disabled = true;
+
+    const samPaintBtn = button("2. Paint Shot Pins (Crop→Paint→Stitch)",
+        "For each shot keyframe, tight-crop each assigned person, paint with single-panel identity, and stitch back inside SAM3 mask.",
+        async () => {
+            const cw = clipWindow();
+            if (!cw.video) { say("Pick clip 1 first.", "error"); return; }
+            if (!trackState?.track_key) {
+                say("Click '1. Track People (SAM3)' first.", "error");
+                return;
+            }
+            const rows = railRows();
+            const activeIds = activeIdentityRows();
+            paintCancelled = false;
+            cancelPaintBtn.disabled = false;
+            samPaintBtn.disabled = true;
+            paintRunBtn.disabled = true;
+            autoPinBtn.disabled = true;
+            try {
+                const pr = await fetch("/h3_ref_chain/swap/plan_pins", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        track_key: trackState.track_key,
+                        ...cw,
+                        cuts: trackState.cuts || [],
+                        identities: identityBrief(activeIds),
+                        who: whoList(),
+                        cast: castMap,
+                        max_pins: 2,
+                    }),
+                });
+                const pj = await pr.json();
+                if (!pr.ok || !pj.ok) throw new Error(pj?.error || "plan_pins failed.");
+                const frames = pj.frames || [];
+                if (!frames.length) throw new Error("No keyframes planned from SAM3 track.");
+                paintedPins = [];
+                savePaintedPins();
+                renderPaintedPins();
+                const done = [], refused = [];
+                let passSeq = 0;
+                for (const [i, f] of frames.entries()) {
+                    if (paintCancelled) break;
+                    const fidx = Number(f.frame_idx);
+                    if (!f.passes?.length) continue;
+                    say(`[${i + 1}/${frames.length}] Extracting f${fidx}...`, "hint");
+                    const exR = await fetch("/h3_ref_chain/mv/extract_frame", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ ...cw, frame_idx: fidx }),
+                    });
+                    const exJ = await exR.json();
+                    if (!exR.ok || !exJ.ok) throw new Error(exJ?.error || "Frame extract failed.");
+                    let curBase = exJ.filename;
+                    let lastCheck = { ok: true };
+                    for (const [j, pass] of f.passes.entries()) {
+                        if (paintCancelled) break;
+                        const row = rows.find((r) => String(r.tag || "").replace(/^@/, "") === String(pass.tag).replace(/^@/, ""));
+                        if (!row?.file) continue;
+                        say(`[${i + 1}/${frames.length}] f${fidx} pass ${j + 1}/${f.passes.length} (@${pass.tag}): cropping...`, "hint");
+                        const pcR = await fetch("/h3_ref_chain/swap/prep_crop", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                base_file: curBase,
+                                frame_idx: fidx,
+                                track_key: trackState.track_key,
+                                obj_id: pass.obj,
+                                ref_file: row.file,
+                                ident: { tag: pass.tag, desc: row.desc || "" },
+                                mode: modeSel.value,
+                            }),
+                        });
+                        const pcJ = await pcR.json();
+                        if (!pcR.ok || !pcJ.ok) throw new Error(pcJ?.error || "prep_crop failed.");
+                        if (paintCancelled) break;
+                        const pRes = await runForgeGraph({
+                            kind: "image",
+                            profile_id: paintProfSel.value || "minimax_h3_image_swap",
+                            prompt: pcJ.prompt,
+                            ref_files: [pcJ.crop_file, pcJ.ref_file],
+                            aspect: "match",
+                            megapixels: Number(paintMpSel.value || 0) || 0.75,
+                            filename_prefix: "mv_forge/swap_crop",
+                        }, {
+                            skipUnload: passSeq++ > 0,
+                            onStatus: (m) => say(`[${i + 1}/${frames.length}] ${m}`, "hint"),
+                            onProgress: (v, max) => say(`[${i + 1}/${frames.length}] Painting f${fidx} P${pass.obj} (${v}/${max})...`, "hint"),
+                        });
+                        if (paintCancelled) break;
+                        const stR = await fetch("/h3_ref_chain/swap/stitch_crop", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                base_file: curBase,
+                                painted_file: pRes.file,
+                                track_key: trackState.track_key,
+                                frame_idx: fidx,
+                                obj_id: pass.obj,
+                                crop_rect: pcJ.crop_rect,
+                                out_name: `swap_pin_f${fidx}.png`,
+                            }),
+                        });
+                        const stJ = await stR.json();
+                        if (!stR.ok) throw new Error(stJ?.error || "stitch_crop failed.");
+                        curBase = stJ.filename;
+                        lastCheck = stJ.check || { ok: true };
+                    }
+                    if (paintCancelled) break;
+                    if (!lastCheck.ok) {
+                        refused.push(`f${fidx}: ${lastCheck.problem}`);
+                        continue;
+                    }
+                    await keepPin({ filename: curBase, subfolder: "h3_refs", type: "h3_refs" }, fidx);
+                    done.push(`f${fidx}`);
+                }
+                if (paintCancelled) {
+                    say(`Stopped. Kept ${done.length} pin(s): ${done.join(", ") || "none"}.`, "hint");
+                } else {
+                    say(`SAM3 painted ${done.length} shot pin(s): ${done.join(", ") || "none"}.`
+                        + (refused.length ? ` Refused: ${refused.join("; ")}.` : ""),
+                        refused.length ? "error" : "hint");
+                }
+            } catch (err) {
+                if (paintCancelled) {
+                    say("Pin painting cancelled.", "hint");
+                } else {
+                    say(String(err), "error");
+                }
+            } finally {
+                cancelPaintBtn.disabled = true;
+                samPaintBtn.disabled = false;
+                paintRunBtn.disabled = false;
+                autoPinBtn.disabled = false;
+            }
+        });
+
+    const includeRawChk = el("input");
+    includeRawChk.type = "checkbox";
+    includeRawChk.checked = false;
+    includeRawChk.title = "Keep raw character sheets in swap_refs alongside painted pins (off by default: Viggle Remake pins-only contract).";
+    const includeRawLbl = el("label", "h3e-note");
+    includeRawLbl.style.display = "inline-flex";
+    includeRawLbl.style.alignItems = "center";
+    includeRawLbl.style.gap = "4px";
+    includeRawLbl.append(includeRawChk, document.createTextNode("Include raw sheets"));
+
+    samRow.append(trackBtn, samPaintBtn, cancelPaintBtn, includeRawLbl);
+    paintRow.append(frameIdxIn, paintProfSel, paintMpSel, paintPrompt, paintRunBtn, autoPinBtn);
+    // Who each identity replaces in the clip (Viggle's per-frame "who is where"):
+    // one description per identity, in the identity order, `;`-separated.
+    const whoInput = el("input", "h3e-writer-brief");
+    whoInput.type = "text";
+    whoInput.placeholder = "Who each identity replaces, in identity order, ; separated "
+        + "(e.g. the dark-haired woman; the auburn-haired woman). Blank: left to right.";
+    whoInput.value = String(node.properties?.[SWAP_WHO_PROP] || "");
+    whoInput.addEventListener("change", () => {
+        node.properties ??= {};
+        node.properties[SWAP_WHO_PROP] = String(whoInput.value || "").trim();
+    });
+    const whoRow = el("div", "h3e-writer-row");
+    whoRow.append(whoInput);
+    paintBox.append(samRow, castWrap, paintRow, whoRow, paintPrevWrap, pinnedRow);
     body.appendChild(paintBox);
 
     const status = el("div", "h3e-note h3e-writer-status");
@@ -653,7 +1294,13 @@ export function createVideoSwap(node, { onWritten } = {}) {
             say("Accept refused: SWAP writes exactly one valid six-field contract.", "error");
             return;
         }
-        if (wSwapScript) commit(node, wSwapScript, swapScript);
+        if (wSwapScript) {
+            let hdrScript = withBgHeader(withAudioHeader(swapScript, audioSel.value),
+                bgHeaderValue(bgSel.value, bgTagSel.value));
+            hdrScript = withSplitHeader(hdrScript, splitSel.value);
+            hdrScript = withVscaleHeader(hdrScript, vscaleSel.value);
+            commit(node, wSwapScript, hdrScript);
+        }
         if (wSwapRefs) commit(node, wSwapRefs, swapRefs);
         discardDraft();
         onWritten?.(one, {
@@ -721,7 +1368,11 @@ export function createVideoSwap(node, { onWritten } = {}) {
                     wardrobe_tag: isWardTag ? rawWard.replace(/^@/, "") : "",
                     wardrobe_text: isWardTag ? "" : rawWard,
                     ...(extras?.fields?.() || {}),
-                    pins: String(pinsInput.value || "").trim(),
+                    pins: [String(pinsInput.value || "").trim(), paintedPinsText(paintedPins)]
+                        .filter(Boolean).join(", "),
+                    painted_pins: paintedPins.map((p) => ({ frame_idx: p.frame_idx, tag: p.tag })),
+                    cuts: Array.isArray(trackState?.cuts) ? trackState.cuts : [],
+                    include_raw_sheets: Boolean(includeRawChk.checked),
                 }),
             });
             const j = await r.json();

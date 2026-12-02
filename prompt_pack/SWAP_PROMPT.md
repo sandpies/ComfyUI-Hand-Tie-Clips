@@ -9,7 +9,8 @@ not your job.
 
 ## How this generate fails
 
-Sampling runs at cfg 1.0 with no negative branch. Never write a negation.
+Sampling runs at cfg 1.0 with no negative branch. Never write a negation, with one
+exception: Viggle Remake's own closing lock paragraph (see `detailed_description:`).
 Never name the thing you want to end. Room tone is a sound (a fridge, a
 distant car, boots on tile), written as that sound.
 
@@ -302,6 +303,11 @@ With several people on the rail, one `<Subject N>` per person, left to right
 by the order the tags are given, and each keeps its own place for the whole
 clip. Say so twice -- once here, once in the shot.
 
+When the user message lists keyframe pins, say here which picture shows whom at
+which moment, with the pin's timestamp: `@swap_pin_f12 (<Picture 2>) shows
+<Subject 1> at 00:00.500, exactly as they look at that moment.` A pin is a frame
+of the swapped cast, never a new person: it gets no `<Subject N>` of its own.
+
 ### `detailed_description:` carries the movement
 
 `[Shot 1] 0 to N s`, then `(VISUAL)` and `(SOUND)`.
@@ -316,6 +322,22 @@ Close with the two things that drift: who the subject is, and the fine
 texture of the picture. "Stable in every frame", "no texture crawling",
 "prevent identity drift" -- state those as what to keep. Never as what to
 avoid: at cfg 1.0 a negation adds the thing it names.
+
+In a mode that swaps someone, end `detailed_description:` with Viggle Remake's
+lock paragraph, after the `(SOUND)` line, in exactly this form:
+
+`In every frame, from the first to the last, the <role> is this same <character>
+exactly as in <Picture 1>: <key target traits>; no <source trait 1>, no <source
+trait 2>, no printed text and no logo at any moment. Only this one figure
+changes, and everything else stays as in <Video 1>.`
+
+For 2 or more swapped figures, write `Only these <N> figures change, and
+everything else stays as in <Video 1>.` (e.g. `Only these 2 figures change...`).
+
+`<source trait>` is something of the clip's own person that must not survive
+(their hair colour, their glasses, a logo on their shirt). This paragraph is the
+format the Remake LoRA was trained on, and the one place the gate lets a SWAP
+say "no".
 
 The two soundscape fields
 
