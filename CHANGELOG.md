@@ -3,10 +3,34 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## 4.0.0 hotfixes — 2026-11-17 to 2026-12-03
+## 4.0.0 hotfixes — 2026-11-17 to 2026-12-06
 
-Nine hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
+Ten hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
 The newest is first.
+
+### Hotfix 10 — 2026-12-06
+- **SandTie Scribe writer rework.**
+  - Every Stage preset now starts mid-motion at the first frame: no more clips that open on the
+    people just standing there before the action begins. The writer also merges a still opening
+    into the first moving beat, works out who is doing what more reliably, and no longer repeats
+    the same filler beat twice in a row.
+  - Stage dropdown: grouped with the structural sets first, a category pill on each preset instead
+    of emoji in the name, a domain filter, and 🎲 randomize stays inside the chosen domain. Every
+    preset knows how many people it needs.
+  - 📷 **Rec Cam**: every dial option suggests a camera preset (pill + tooltip); one click sets it
+    when Camera is empty.
+  - Single-take presets are marked in the catalog, so the writer, the beat grid and the checks all
+    agree on which presets never cut. The writer runs cooler (temperature 0.65) and follows a clear
+    order of priority: your brief, then the staging dials, then camera, then light/style/colour/audio.
+  - Grammar, framing and spacing fixes across the explicit, combat and pose catalogs (two-person
+    full-body framing, separated silhouettes, screen-left/right facing).
+- **Extend a clip (new EXTEND tab).** Drop an existing video and the chain continues it from its last
+  frames and sound; the output is the source clip followed by the new hops. Needs `pin_mech` `auto` or
+  `motion_context`. A new widget, `extend_video_file`, is added at the end, so saved graphs load as before.
+- **Lyric timing (MV Studio + director co-pilot):** chanted or shouted hooks no longer cause the
+  whole song's lyrics to be thrown away; lines are kept out of instrumental stretches, and repeated
+  choruses are found and pinned to the right bars.
+- **Director co-pilot skill:** MV pages updated.
 
 ### Hotfix 9 — 2026-12-03
 - **`hand_tie` is retired.** It is gone from the RUN tab's `pin_mech` list (with `dry_run = previs`).

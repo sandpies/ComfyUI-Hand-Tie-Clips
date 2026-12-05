@@ -332,3 +332,7 @@ them went well"; the post: "i like it")
 
 ## 2026-12-02, Sulphur EP03 v8 (directed, all fresh hops, node speaking-order fix)
 - Handtie hybrid: user "dynamic is a lot better", "did ok". Heavyref, same graph with only the model swapped: "lots of clones", Silver entered through an invented door again. Episode parked by the user.
+
+## 2026-12-04 Jiguzagu (Kyo 6) hops 1-3, 176 BPM, motion_context, handtie hybrid turbo 8 steps
+- User: "like watching a grandma walk while the song speeds by". Beats were written to the treatment's half-time rule (one body move per bar): walk verbs ("comes down the steel steps", "coming down step by step"), one action per 3-5 s window, 2-3 shots per hop, the camera backing away at walking pace, `pace: brisk` on every hop. Brisk did not lift it.
+- Hop 3 also: an on-screen swing round a rail post onto a flight the plate does not show: she walked back up, the stairs morphed.

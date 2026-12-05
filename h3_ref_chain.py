@@ -1892,7 +1892,7 @@ def _dense_media(prefix, items):
     return out or None
 
 
-def _pin_mech_for(hop_index, overlap_n, prev_sampled, mode="auto"):
+def _pin_mech_for(hop_index, overlap_n, prev_sampled, mode="auto", extend_on=False):
     """Which mechanism `_pin_continue` will pick, without doing the work.
 
     The hop cache key has to be built *before* the pin runs, and the two
@@ -1910,7 +1910,7 @@ def _pin_mech_for(hop_index, overlap_n, prev_sampled, mode="auto"):
     validated before any sampling starts, so the only one that can still be
     false here is the per-hop latent.
     """
-    if hop_index == 0:
+    if hop_index == 0 and not extend_on:
         return "none"
     if mode == "addguide":
         return "addguide_pixels"
@@ -6856,7 +6856,7 @@ class _HandTieClipsImpl:
                    soundtrack_file="",
                    reference_video_2_file="", reference_video_3_file="",
                    voice_2_file="", voice_3_file="",
-                   master_audio_file="", **_):
+                   master_audio_file="", extend_video_file="", **_):
         """Re-run when a reference file changes underneath its name.
 
         Every picture now arrives as a basename, and a basename is a stable
@@ -6870,7 +6870,7 @@ class _HandTieClipsImpl:
                  soundtrack_file,
                  reference_video_2_file, reference_video_3_file,
                  voice_2_file, voice_3_file,
-                 master_audio_file]
+                 master_audio_file, extend_video_file]
         refmod_names = []
         try:
             for r in (_refs.parse_ref_plan(ref_plan).get("refs") or []):
@@ -6957,7 +6957,7 @@ class _HandTieClipsImpl:
             regen2k_cond=REGEN2K_DEFAULT_COND,
             audio_model=None,
             upsample_settings=None, cache_location="temp", tone_lock=WT_TONE_DEFAULT,
-            upsample_steps=UPSAMPLE_STEPS[0], upsample_sharpness=_tu.SHARPNESS,
+            upsample_steps=UPSAMPLE_STEPS[0], upsample_sharpness=_tu.SHARPNESS, extend_video_file="",
             unique_id=None):
         # Every argument, as called: the hand_tie previs-first pass re-runs this
         # same call with dry_run=previs before any hop renders.
@@ -7146,6 +7146,10 @@ class _HandTieClipsImpl:
             except Exception:
                 _rp_for_check = None
             blocks = _plan.compile_blocks(shots, establish, _rp_for_check)
+            if str(extend_video_file or "").strip() and not swap and shots and blocks:
+                # Extend hop 1 is a continuation: drop `establish` and treat it
+                # as hop_index=1 so it never opens a fresh Ref2VA scene.
+                blocks[0] = _d.compile_shot(shots[0], 1, None)
             if swap:
                 blocks = [swap]
             if str(pin_mech) == "hand_tie" and not swap and (len(shots) > 1 or previs_only):
@@ -7181,7 +7185,7 @@ class _HandTieClipsImpl:
             unique = len(shots)
             print(f"[{TAG}] shot plan:\n" + _plan.describe(shots), flush=True)
             for i, sh in enumerate(shots):
-                if i > 0 and _d.is_full_h3_prompt((sh or {}).get("beat")):
+                if (i > 0 or str(extend_video_file or "").strip()) and _d.is_full_h3_prompt((sh or {}).get("beat")):
                     print(
                         f"[{TAG}] hop {i + 1}: full H3 prompt flattened to a "
                         "continuation beat (a complete Ref2VA block on hop 2+ "
@@ -7197,6 +7201,39 @@ class _HandTieClipsImpl:
             print(f"[{TAG}] Simple mode (no shot_plan): pin_mech={pin_mech} -> auto", flush=True)
             pin_mech = "auto"
             ht_mc = False
+
+        # Extend mode (Phase B): the chain continues an existing clip, so hop 1 is
+        # a continuation of its tail. The mechanism must be the latent Motion-Context
+        # pin; nothing that replaces, repaints or re-anchors the chain may ride along.
+        extend_on = bool(str(extend_video_file or "").strip())
+        if extend_on:
+            if swap:
+                raise ValueError(
+                    f"{TAG}: extend_video_file is set but swap_script replaces the plan. "
+                    "Clear swap_script (SWAP tab) to extend a clip.")
+            if str(pin_mech) not in ("auto", "motion_context"):
+                raise ValueError(
+                    f"{TAG}: extend needs pin_mech=motion_context (or auto); got {pin_mech!r}. "
+                    "Set pin_mech to motion_context in RUN.")
+            if str(pin_renorm) != "off" or float(pin_noise or 0) > 0:
+                raise ValueError(
+                    f"{TAG}: extend does not support pin_renorm/pin_noise. "
+                    "Set pin_renorm=off and pin_noise=0 in RUN.")
+            if str(tone_compensate) != "off":
+                raise ValueError(
+                    f"{TAG}: extend v1 does not support tone_compensate={tone_compensate!r}. "
+                    "Set tone_compensate=off in RUN.")
+            if str(last_frame_guide) == "still":
+                raise ValueError(
+                    f"{TAG}: extend ignores the start image, so last_frame_guide=still has "
+                    "nothing to pin. Set last_frame_guide=off in RUN.")
+            if shots and isinstance(shots[0], dict) and str(shots[0].get("anchor") or "") == "restart":
+                raise ValueError(
+                    f"{TAG}: extend: shot 1 cannot be anchor=restart -- it would throw the clip "
+                    "away. Remove the anchor; hop 1 continues the clip.")
+            if str(start_image_file or "").strip():
+                print(f"[{TAG}] extend: start_image_file ignored -- the clip's tail is hop 1's anchor",
+                      flush=True)
 
         # render_through truncates the RENDER, never the plan: the shots that
         # survive keep their own indices, seeds and cache keys, so extending the
@@ -7678,7 +7715,7 @@ class _HandTieClipsImpl:
                 _sh = _sh or {}
                 # same rule as hop_is_start in the loop: every hand_tie hop and every
                 # window of a sand_tie take is assembled as a start (all its refs ride)
-                _start = (_i == 0 or str(_sh.get("anchor") or "") == "restart"
+                _start = ((_i == 0 and not extend_on) or str(_sh.get("anchor") or "") == "restart"
                           or str(pin_mech) == "hand_tie"
                           or (str(pin_mech) == "sand_tie" and not swap and WT_TAKE_SHOT))
                 if _sh.get("refs") is not None:
@@ -8186,11 +8223,32 @@ class _HandTieClipsImpl:
         # not be charged an overlap trim. `sum(lengths) - overlap * (n - 1)`
         # assumed every hop past the first was trimmed and silently dropped
         # 0.9 s of new content per restart.
+        # Extend (Phase B): build the synthetic hop-0 seed from the clip's tail so
+        # hop 1 continues it. Dry run probes only (no VAE). The seed's full frames
+        # are prepended to the master below.
+        _extend_seed = None
+        if extend_on:
+            from . import extend as _extend
+            if dry or previs_only:
+                _pr = _extend.probe(extend_video_file, width, height)
+                _errs = [c["text"] for c in (_pr.get("checks") or []) if c.get("level") == "err"]
+                if _errs:
+                    raise ValueError(f"{TAG}: extend: " + "; ".join(_errs))
+                print(f"[{TAG}] extend: {os.path.basename(str(extend_video_file))} "
+                      f"{float(_pr.get('seconds') or 0):.1f} s, {_pr.get('frames_24')} frames "
+                      f"at 24 fps -> hop 0 (dry run, probe only)", flush=True)
+            else:
+                _extend_seed = _extend.build_seed(extend_video_file, width, height,
+                                                  vae, audio_vae, overlap_n)
+                for _ln in _extend_seed.lines:
+                    print(_ln, flush=True)
         hop_starts = [
-            i == 0 or str((sh or {}).get("anchor") or "") == "restart"
+            (i == 0 and not extend_on) or str((sh or {}).get("anchor") or "") == "restart"
             for i, sh in enumerate(shots)
         ]
         total_frames = _alock.master_frame_count(lengths, overlap_n, hop_starts)
+        if _extend_seed is not None:
+            total_frames += int(_extend_seed.frames.shape[0])
         n_trims = sum(1 for flag in hop_starts if not flag)
         if n_trims != n - 1:
             print(f"[{TAG}] master length {total_frames}f "
@@ -8249,6 +8307,10 @@ class _HandTieClipsImpl:
         master_imgs = (None if (dry or previs_only)
                        else _alloc_master(total_frames, height, width))
         write_pos = 0
+        if _extend_seed is not None and master_imgs is not None:
+            _sf = _extend_seed.frames
+            master_imgs[:int(_sf.shape[0])] = _sf
+            write_pos = int(_sf.shape[0])
         ht_hop_start = 0           # hand-tie: where the last written hop starts
         ht_section_starts = []     # hand-tie: where each section starts, for deflicker
         ht_cuts = []               # hand-tie: where each tied join landed, for detail_settle
@@ -8274,9 +8336,14 @@ class _HandTieClipsImpl:
         hop_motion_scores = []
         master_wav = None
         sr = None
+        if _extend_seed is not None:
+            master_wav = _batch_wav(_extend_seed.audio["waveform"])
+            sr = int(_extend_seed.audio["sample_rate"])
         prev_imgs = None
         prev_audio = None
         prev_sampled = None
+        # Extend mode (Phase B): extend_on is computed at the gate above; the seed
+        # injection below sets prev_sampled/prev_key/prev_imgs/prev_audio from the clip.
         # Which subjects the relay is actually carrying. Not the register:
         # see the continuity_line call site.
         prev_subjects = set()
@@ -8300,7 +8367,7 @@ class _HandTieClipsImpl:
             the default widget is "auto", which the old raw-string test never
             matched, so the switch never ran on a default graph."""
             return bool(DIALOGUE_CONT_NO_AUDIO_CARRY and locked is None
-                        and i > 0 and mech == "motion_context"
+                        and (i > 0 or extend_on) and mech == "motion_context"
                         and i < len(_film_speakers) and _film_speakers[i])
         pbar = comfy.utils.ProgressBar(n)
 
@@ -8411,6 +8478,16 @@ class _HandTieClipsImpl:
             chain_salt["master_audio"] = locked["digest"]
         prev_key = None
         hop_keys = []
+        if _extend_seed is not None:
+            # Hop 1 continues the clip: hand the loop the seed's tail latent, key,
+            # decoded frames and audio exactly as hop 2 inherits hop 1's.
+            prev_sampled = _extend_seed.sampled
+            prev_key = _extend_seed.key
+            _tail_n = overlap_n if overlap_n else 1
+            prev_imgs = _extend_seed.frames[-_tail_n:].clone()
+            prev_audio = _tail_audio(_extend_seed.audio, _tail_n)
+        elif extend_on and dry:
+            prev_imgs = torch.zeros((max(overlap_n, 1), 8, 8, 3), dtype=torch.float32)
         # Hops served by lock pointer against a different predecessor than
         # they were generated with; see the locked branch below.
         unpaired_joins = []
@@ -9192,12 +9269,13 @@ class _HandTieClipsImpl:
             # only then handed the photograph, which is how it ended up being
             # told it continues from pinned frames it does not have.
             hop_restart = i > 0 and str(shot.get("anchor") or "") == "restart"
-            hop_is_start = i == 0 or hop_restart
+            hop_start = (i == 0 and not extend_on) or hop_restart
+            hop_is_start = hop_start
             # Whether the master drops this hop's first `overlap` frames. Equal
             # to `not hop_is_start` except under hand_tie, where every hop is
             # ASSEMBLED as a start (it reads no other hop) yet still overlaps its
             # predecessor by one window and is cut inside it.
-            hop_trims = i > 0 and not hop_restart
+            hop_trims = not hop_start
             _wt_window = str(pin_mech) == "sand_tie" and not swap and WT_TAKE_SHOT
             if len(_shots_full) <= 1:
                 _wt_window = False
@@ -9792,6 +9870,7 @@ class _HandTieClipsImpl:
                 "block": block, "shot": shot, "hop_length": hop_length,
                 "_xtra": _xtra, "render_length": render_length,
                 "hop_restart": hop_restart, "hop_is_start": hop_is_start,
+                "hop_start": hop_start,
                 "hop_trims": hop_trims, "_wt_window": _wt_window,
                 "hop_active": hop_active, "hop_subject_prose": hop_subject_prose,
                 "hop_pictures": hop_pictures, "hop_mod_videos": hop_mod_videos,
@@ -9826,8 +9905,8 @@ class _HandTieClipsImpl:
                 pin_mech_pred = ("hand_tie" if ht
                                  else "none" if hop_restart
                                  else _pin_mech_for(i, overlap_n, cur_prev_sampled,
-                                                    mode=str(pin_mech)))
-                _ab_hop = (bool(antiburn_name) and i > 0 and not hop_restart
+                                                    mode=str(pin_mech), extend_on=extend_on))
+                _ab_hop = (bool(antiburn_name) and not hop_start
                            and pin_mech_pred == "motion_context")
                 # `None`, not prev_key, on a restart: the hop genuinely does
                 # not depend on its predecessor, so chaining it would re-render
@@ -10065,7 +10144,7 @@ class _HandTieClipsImpl:
                     ]
                     if SWAP_VIDEO_FADE:
                         hop_payload["swap_vfade"] = [float(SWAP_VIDEO_FADE[0]), float(SWAP_VIDEO_FADE[1])]
-                if MC_PIN_ENCODED and pin_mech_pred == "motion_context" and i > 0:
+                if MC_PIN_ENCODED and pin_mech_pred == "motion_context" and (i > 0 or extend_on):
                     hop_payload["mc_pin"] = "encoded_v1"
                 if _ab_hop:
                     hop_payload["antiburn"] = [str(antiburn_name), ANTIBURN_STRENGTH,
@@ -10113,6 +10192,7 @@ class _HandTieClipsImpl:
             _xtra = _sp["_xtra"]
             render_length = _sp["render_length"]
             hop_restart = _sp["hop_restart"]
+            hop_start = _sp["hop_start"]
             hop_is_start = _sp["hop_is_start"]
             hop_trims = _sp["hop_trims"]
             _wt_window = _sp["_wt_window"]
@@ -10158,7 +10238,7 @@ class _HandTieClipsImpl:
                              # latent exists, and a dry run has none. Reporting
                              # the setting is honest; reporting AddGuide for
                              # every hop would not be.
-                             f"pin_to_qwen={pin_to_qwen}" if i > 0 else None,
+                             f"pin_to_qwen={pin_to_qwen}" if (i > 0 or extend_on) else None,
                              f"tone={shot.get('tone')}" if shot.get("tone") else None],
                 })
                 # The next hop's prompt asks how many pictures precede it, not
@@ -10438,7 +10518,7 @@ class _HandTieClipsImpl:
                 # A fresh take draws its noise from its first hop's seed, plus a hop's own
                 # seed only where the shot sets one (_wt_sample_seq seeds=). The digest names
                 # that seed, so flipping seed_per_shot re-draws nothing a fresh take would not.
-                _w_first = i == 0 or hop_restart
+                _w_first = hop_start
                 if _w_first:
                     _wt_take_seed = _w_seed
                 _w_seed_x = (int(shot["seed"]) if (shot.get("seed") is not None and not _w_first)
@@ -10467,7 +10547,7 @@ class _HandTieClipsImpl:
                     "hop": i + 1,
                     "cond": _cond_cpu(_hop_ref2va()[0], keep_refs=True),
                     "len": int(render_length),
-                    "restart": bool(i == 0 or hop_restart),
+                    "restart": bool(hop_start),
                     "seed": _w_seed,
                     "seed_x": _w_seed_x,
                     "dig": _wt.digest(block,
@@ -10495,9 +10575,9 @@ class _HandTieClipsImpl:
             pin_mech_pred = ("hand_tie" if ht
                              else "none" if hop_restart
                              else _pin_mech_for(i, overlap_n, prev_sampled,
-                                                mode=str(pin_mech)))
+                                                mode=str(pin_mech), extend_on=extend_on))
             pin_mech_used = pin_mech_pred
-            _ab_hop = (bool(antiburn_name) and i > 0 and not hop_restart
+            _ab_hop = (bool(antiburn_name) and not hop_start
                        and pin_mech_pred == "motion_context")
             if hop_store is not None:
                 hop_payload, pin_mech_pred, _ab_hop = _build_hop_payload(i, _sp, prev_sampled)
@@ -10659,7 +10739,7 @@ class _HandTieClipsImpl:
                     # A skipped previs (one-hop chain) has no windows to tie to.
                     _ties = [(_fi, _w) for _fi, _w in _ties if _wp[_w] is not None]
                     if (len(_shots_full) <= 1 and not previs_only
-                            and not _ties and (i == 0 or hop_restart)
+                            and not _ties and (hop_start)
                             and start_image is not None):
                         cond = _result(_core_call(
                             MiniMaxH3AddGuide,
@@ -10740,7 +10820,7 @@ class _HandTieClipsImpl:
                           + f" of section {_si + 1} (picture"
                           + (f"; sound at window {', '.join(_heard)}" if _heard else " only")
                           + ")", flush=True)
-                    if i > 0 and not _free and prev_sampled is not None:
+                    if (i > 0 or extend_on) and not _free and prev_sampled is not None:
                         if ht_mc:
                             latent, cond, _mc_inpaint_hold, _mc_prior_mask = _ht_mc_inpaint_head(
                                 latent, cond, prev_sampled, overlap_n,
@@ -10794,7 +10874,7 @@ class _HandTieClipsImpl:
                               + (" + audio" if _sw_aud is not None else "")
                               + f" at frame_idx=0 ({int(width)}x{int(height)}, fallback)",
                               flush=True)
-                elif (i == 0 or hop_restart) and start_image is not None:
+                elif (hop_start) and start_image is not None:
                     # A restart hop is a chain start. It gets the photograph as
                     # its frame-0 anchor exactly as hop 1 does, and NOTHING from
                     # the previous hop reaches it -- no sampler latent, no
@@ -10811,7 +10891,7 @@ class _HandTieClipsImpl:
                         vae=vae, audio_vae=None,
                         image=start_image[:1], audio=None,
                     ))[0]
-                elif i > 0 and not hop_restart:
+                elif not hop_start:
                     pin_latent = prev_sampled
                     if pin_latent is not None:
                         pin_latent, pin_anchor = _condition_pin_latent(
@@ -11046,7 +11126,7 @@ class _HandTieClipsImpl:
                         _dlines = _dlg.hop_local(dlg["spans"], _dt0, _dt1)
                     elif _dlg_dl is not None:
                         _ddl = _dlg_dl
-                        if (i > 0 and not hop_restart and prev_sampled is not None
+                        if ((i > 0 or extend_on) and not hop_restart and prev_sampled is not None
                                 and not _dlg_no_carry_for(i, pin_mech_pred)):
                             # The draft continues the sound this hop's overlap
                             # carries, so its first words follow the last hop's.
@@ -11071,7 +11151,7 @@ class _HandTieClipsImpl:
                                     else (int(seed) + i) if seed_per_shot else int(seed))
                         _best = None
                         _carried_s = (overlap_n / float(FPS)
-                                      if (i > 0 and not hop_restart) else 0.0)
+                                      if not hop_start else 0.0)
                         for _t in range(_ht.SOUND_TRIES):
                             _d_seed = (_d_seed0 + _t * _ht.SOUND_RETRY_STRIDE) & 0x7FFFFFFF
                             _push_preview(unique_id, f"hop {i + 1}/{n} dialogue draft {_t + 1}…",
@@ -11242,7 +11322,7 @@ class _HandTieClipsImpl:
                         sampled.pop("noise_mask", None)
                     else:
                         sampled["noise_mask"] = _ht_tail_prior
-                if (i > 0 and not hop_restart
+                if (not hop_start
                         and pin_mech_used == "motion_context"
                         and prev_sampled is not None):
                     if locals().get("_mc_inpaint_hold", 0) > 0:
@@ -11440,7 +11520,7 @@ class _HandTieClipsImpl:
                             sigmas=hop_sigmas, latent_image=latent))[0]
                         if _xtra:
                             _s2 = _drop_latent_tail(_s2, _xtra)
-                        if i > 0 and not locals().get("_free", True) and prev_sampled is not None:
+                        if (i > 0 or extend_on) and not locals().get("_free", True) and prev_sampled is not None:
                             if locals().get("_mc_inpaint_hold", 0) > 0:
                                 _s2 = dict(_s2)
                                 if locals().get("_mc_prior_mask") is None and locked is None and not (ht and sound_first):
@@ -11493,7 +11573,7 @@ class _HandTieClipsImpl:
                         _mcb.SNAP["x0"], this_sampled["samples"]))
                     this_sampled.pop("noise_mask", None)
                 _mcb.SNAP.clear()
-                if (float(MC_KEYSTONE_PROG) > 0.0 and (i == 0 or hop_restart)
+                if (float(MC_KEYSTONE_PROG) > 0.0 and (hop_start)
                         and this_sampled is not None):
                     _ks = _latents.from_dict(this_sampled)
                     if _ks:
@@ -11622,7 +11702,7 @@ class _HandTieClipsImpl:
                 else:
                     imgs, anchor_note = _pull_fn(
                         imgs, anchor_ref, strength=float(tone_anchor),
-                        ramp=(0 if (i == 0 or hop_restart) else _tone.ANCHOR_RAMP))
+                        ramp=(0 if (hop_start) else _tone.ANCHOR_RAMP))
                     if anchor_note:
                         tone_note = (tone_note + " + " + anchor_note
                                      if tone_note else anchor_note)
@@ -11631,7 +11711,7 @@ class _HandTieClipsImpl:
 
             # Drift meter: which hops start a scene (measured against themselves).
             drift_scene_first.append(bool(
-                i == 0 or hop_restart or str(shot.get("tone") or "") == "rebase"))
+                hop_start or str(shot.get("tone") or "") == "rebase"))
             if not hop_trims:
                 keep_n = int(imgs.shape[0])
                 if write_pos + keep_n > total_frames:
@@ -11645,7 +11725,7 @@ class _HandTieClipsImpl:
                 ht_section_starts.append(int(write_pos))
                 master_imgs[write_pos:write_pos + keep_n] = imgs
                 write_pos += keep_n
-                if i == 0:
+                if i == 0 and not extend_on:
                     master_wav = wav
                 else:
                     # A cut. The last 5 ms of the master fades out and the
@@ -11809,7 +11889,7 @@ class _HandTieClipsImpl:
                         f"seed {_row_seed}",
                         f"{int(shot.get('steps') or steps)} steps",
                         "cached" if cached is not None else None,
-                        f"pin {pin_mech_used}" if i > 0 else None,
+                        f"pin {pin_mech_used}" if (i > 0 or extend_on) else None,
                         f"tone={shot.get('tone')}" if shot.get("tone") else None,
                     ],
                 })
@@ -11817,7 +11897,7 @@ class _HandTieClipsImpl:
             # The join, as two pictures: the previous hop's last delivered frame
             # and this hop's first. Sent together so the panel can show the
             # actual seam rather than one frame per hop.
-            seam_frame = imgs[0] if i > 0 else None
+            seam_frame = imgs[0] if (i > 0 or extend_on) else None
             # Overlap tail for Qwen; full sampler latent for Motion-Context.
             tail_n = overlap_n if overlap_n else 1
             prev_imgs = imgs[-tail_n:].clone()
@@ -11834,7 +11914,7 @@ class _HandTieClipsImpl:
             if (carry_on and not ht and not windowed and i + 1 < n
                     and prev_sampled is not None):
                 _ct = str(shot.get("tone") or "")
-                if i == 0 or hop_restart or _ct == "rebase" or carry_ref is None:
+                if hop_start or _ct == "rebase" or carry_ref is None:
                     carry_ref = _latents.channel_stats(prev_sampled)
                     if carry_ref is not None:
                         print(f"[{TAG}] hop {i + 1}: carry anchor set from this hop "
@@ -11849,7 +11929,7 @@ class _HandTieClipsImpl:
             _push_preview(
                 unique_id, f"hop {i + 1}/{n} done",
                 frame=prev_imgs[-1], hop=i + 1, total=n,
-                pin_mech=(pin_mech_used if i > 0 else None),
+                pin_mech=(pin_mech_used if (i > 0 or extend_on) else None),
                 frac=(write_pos / float(total_frames) if total_frames else None),
                 seam_frame=seam_frame,
                 meta={"cached": cached is not None,
@@ -11908,6 +11988,9 @@ class _HandTieClipsImpl:
                     f"({total_frames / FPS:.1f}s) at {int(width)}x{int(height)}.")
             print(f"[{TAG}] {head}", flush=True)
             _sep = chr(10) * 2
+            if extend_on:
+                head = (f"extend: {os.path.basename(str(extend_video_file))} -> hop 0, "
+                        f"clip prepended to the chain") + _sep + head
             info = head + _sep + _sep.join(
                 ("===== hop %d prompt =====" + chr(10) + "%s") % (k, t)
                 for k, t in assembled)
@@ -12233,6 +12316,9 @@ class _HandTieClipsImpl:
         # directive layer -- wire `info` to a Preview Text node to read exactly
         # what each hop sent to the text encoder.
         _sep = '\n\n'
+        if extend_on:
+            info = (f"extend: {os.path.basename(str(extend_video_file))} -> hop 0, "
+                    f"clip prepended to the chain") + _sep + info
         info = info + _sep + _sep.join('===== hop %d prompt =====\n%s' % (k, t) for k, t in assembled)
         if ht_previs_info:
             info = info + _sep + _sep.join(
@@ -13510,6 +13596,18 @@ class HandTieClips(io.ComfyNode, _HandTieClipsImpl):
                                 f"one ({_tu.UPSCALER_2D_FILE}): 1 = most faithful to the "
                                 "render (softest), 6 = sharpest. Also used by the upscale 2nd "
                                 "pass. The 3D upscaler has no tiers and ignores it.",
+                ),
+                # APPENDED 2026-12-04, LAST widget (slot 115, after upsample_sharpness).
+                # Extend mode (Phase B): the clip the chain continues. Hidden in the
+                # node body behind the R2 Extend picker, like start_image_file.
+                io.String.Input(
+                    'extend_video_file',
+                    optional=True,
+                    default="",
+                    tooltip="Extend mode: an existing clip the chain continues. Hop 1 becomes a "
+                                "continuation of its last frames + audio, and the output is the "
+                                "clip followed by the new hops. Empty = off. Needs pin_mech "
+                                "motion_context (or auto) and tone_compensate off.",
                 ),
             ],
             outputs=[

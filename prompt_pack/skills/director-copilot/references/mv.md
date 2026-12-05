@@ -20,6 +20,13 @@ front of each one. Before the place-per-section table, write a treatment of half
   The last chorus pays off what the first one set up.
 - **Worlds.** A few designed sets, each with its light and a hero prop or texture. Places can
   intercut inside a section; they do not have to be toured in order.
+- **A reason to change place.** With more than a few places, string them on one throughline the viewer
+  can follow (a route across the city, a chase, a night running on) and order them along it; never return to
+  a place without a reason. Five places revisited across fifteen hops with no route read as "alternating
+  recycled scenes" (Jiguzagu). Cut on her move toward the next stop, and let the light move on with the time.
+- **The action runs at the song's speed.** On a fast song every shot has a fast verb (sprint, leap, vault,
+  skid, slam) landing on the beat; walking verbs and one move per bar read as "a grandma walk while the
+  song speeds by". The title's device, if it is physical (a zigzag, a spin), is in nearly every shot.
 - **Performance.** Who sings to the lens and where, and what the performer does between lines.
 
 The story table, the plates and every hop come from the treatment. When a note arrives, change

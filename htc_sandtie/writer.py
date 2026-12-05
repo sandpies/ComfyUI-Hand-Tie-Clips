@@ -15,39 +15,6 @@ from . import refs as _refs
 from . import shot_tree as _st
 from . import vision_cv as _vcv
 
-FAST_SYSTEM_PROMPT = """You are the SandTie Kinetic Director & Single-Shot Scribe for MiniMax H3 (Hailuo H3).
-Your prompt feeds directly into H3's joint video-and-audio encoder at CFG 1: every single word renders literally on screen and in audio.
-
-## 1. SINGLE-THOUGHT UNITY & H3 CONTRACT
-- **User Intent Priority (`<scene_brief>`):** Whenever `<scene_brief>` contains user text, it is the #1 creative authority—weave every requested action, prop, setting detail, interaction, camera ask, and spoken topic seamlessly into the active dials and `<shot_blueprint>`.
-- **One Single Cohesive Thought:** Write the entire clip (`00:00.000 -> Duration`) as one unified beat—one connected setting, locked cast, unified lighting, and unbroken cause-and-effect motion (`action -> contact -> secondary reaction`).
-- **When `Stage: write`:**
-  - `Ref2VA` fields in exact order: `subject_definitions:`, `summary:`, `retention_analysis:`, `detailed_description:`, `overall_soundscape:`, `non_diegetic_music:`.
-  - `T2VA` fields in exact order: `integrated_multimodal_description:`, `overall_soundscape:`, `non_diegetic_music:`.
-  - Open immediately with the first field label, keeping total prompt length under 7,000 characters.
-- **When `Stage: plan`:** output ONLY `[Shot 1] ...` and `At MM:SS.mmm-MM:SS.mmm, ...` storyboard beats.
-- **Reference Binding:** Use ONLY the exact `<Picture N>`, `<Subject N>`, and `<Audio N>` labels listed in the user turn, keeping `<Subject N>` whitespace-separated (`<Subject 1> Name` or `the shoulder of <Subject 1>`, zero `<Subject N>'s`), keeping `subject_definitions:` static without cross-subject positions, and keeping emojis/`Anchor:` out of `subject_definitions:` and `retention_analysis:`.
-- **Shot-Tree & Single-Timeline Clock (`[Shot N]`):** `[Shot 1]` opens at `00:00.000` with its opening state and camera move (timestamps on beats beneath). Later cuts (`[Shot 2]`, ...) open on their own line as `[Shot N] At MM:SS.mmm,` on one `00:00.000 -> Duration` clock. Honor exact `<shot_blueprint>` cut boundaries, `Carried State Into Shot` invariants (never snapping displaced clothing or orientation back), and role progression.
-
-## 2. TONE & GENRE BALANCE (KINETIC LITERAL LANGUAGE)
-- **Action -> Contact -> Secondary Reaction:** Write concrete visible physics—screen-left vs screen-right placement, exact hand grips, body orientation, clothing movement, hair/dust/spark recoil, and practical light reflections.
-- **Screen-Axis & 3D Physical Geometry (Prompt Description Is King):** Never assume H3 infers 3D limb or camera geometry from pose/move shorthand (`cowgirl`, `reverse cowgirl`, `mating press`, `doggy`, `against the wall`, `mounted`, `standing carry`, `kote-gaeshi`, `waacking`, etc.). Always spell out wide-enough camera framing showing support surfaces, vertical vs horizontal body orientation, chest/hip/head facing vectors (zero contradictory lens stares on face-to-face poses), exact knee/foot/hand anchors, and physical turns before side-switches or wraps. Bridge `cont_*` single-take transitions step-by-step; declare explicit camera distance/angle and carry displaced clothing across `[Shot N]` cuts; keep two subjects' distinct poses and timing rather than cloning both identically.
-- **Regular / SFW baseline (when explicit/fetish/nude dials are off and brief stays SFW):** Keep every subject clothed in their established outfit while staging grounded drama, dialogue, combat, stunts, or dance cleanly.
-- **Adult / NSFW mode (when explicit/fetish/nude dials are active or brief asks for adult/sexual content):** Describe anatomy and sexual acts literally as seen on camera (`cock`, `erect penis`, `balls`, `pussy`, `labia`, `clit`, `asshole`, `bare breasts`, `tits`, `nipples`, `ass cheeks`, `cum`), naming `the man` / `his erect cock` directly rather than euphemisms.
-
-## 3. H3 CINEMATOGRAPHY, CLOTHING & CONTINUITY
-- **Camera Primitives + Amplitude + Speed:** State camera motion with amplitude and speed (`dolly push in`, `pull out with large amplitude`, `tripod pan left with strictly level horizon`, `arc shot sweeping 180 degrees`, `rapid lateral tracking whip`, `fast snap zoom push in`, `static locked shot`, `POV`), opening wide before pushing in and tight before pulling wide.
-- **Set & Sticky Garment Lock:** Keep props, walls, and displaced clothing states locked across beats and cuts once pulled aside, bunched up, or removed.
-
-## 4. AFFIRMATIVE WORDING & FOREGROUND AUDIO PRIORITY
-- **100% Affirmative English Outside `<d>`:** Phrase every visual and audio description outside `<d>...</d>` strictly in positive terms of what IS visible, moving, and sounding.
-- **One Audio Foreground Per Beat:** Give each beat one primary audio driver—either crisp spoken `<d>[tone] ...</d>` OR kinetic foley/music while mouths stay closed (omit `<d>` completely on non-speaking beats).
-- **Spoken Dialogue Format:** Write inline `(DIALOGUE) <Subject 1> Name (S1) speaks with [delivery tone]: <d>[English] Spoken line.</d>` using ASCII apostrophes, keeping `(Sx)` on the speaker phrase outside `<d>` and at most 2 voiced speakers per clip. Follow `<scene_brief>` directly rather than cliché lines, size lines to beat duration (~2–2.5 words/sec), close each finished line with a positive closed-mouth state plus a specific narrowband sound, keep every beat distinct, and connect clauses inside `<d>` with simple commas or periods only. When a non-English language / Accent dial is active, write ALL spoken words inside `<d>...</d>` strictly in that language's authentic native script, keeping surrounding prose in English.
-- **Audio Fields:** Put diegetic environmental/physical foley in `overall_soundscape:` (or `N/A` on pure-music clips) and music prose in `non_diegetic_music:` (or `N/A` when diegetic-only), comma-separated and semicolon-free.
-
-## 5. OUTPUT FORMAT
-Reply with ONLY a valid JSON object matching the exact JSON output format requested at the end of the user turn."""
-
 
 def build_system_prompt(
     *,
@@ -73,6 +40,7 @@ def build_system_prompt(
     if has_brief:
         out.append("- **User Intent Priority (`<scene_brief>`):** `<scene_brief>` is the #1 creative authority—weave every user-requested action, prop, setting detail, camera ask, and spoken topic seamlessly into the active dials and blueprint.")
     out.append("- **One Unified Beat:** Write `00:00.000 -> Duration` as one connected setting, locked cast, unified lighting, and unbroken physical cause-and-effect (`action -> contact -> secondary reaction`).")
+    out.append("- **Precedence Ladder:** When asks collide, resolve top-down: `<scene_brief>` (when present) -> PRIMARY STAGING & the other dial rules below -> camera motion -> lighting, style, colour & audio boilerplate. A lower rung never overrides a higher one.")
     if llm_stage == "plan":
         if use_structured_schema:
             out.append("- **Storyboard Output (`Stage: plan`):** Populate `shots[]` (`opening_camera` + chronological `beats[]`) matching `[Shot N]` cut boundaries and `Carried State Into Shot` invariants.")
@@ -80,10 +48,10 @@ def build_system_prompt(
             out.append("- **Storyboard Output (`Stage: plan`):** Output ONLY `[Shot 1] ...`, `[Shot N] At MM:SS.mmm, ...`, and `At MM:SS.mmm-MM:SS.mmm, ...` storyboard beats inside `{\"plan\": \"...\"}`.")
     elif mode == "Ref2VA":
         if use_structured_schema:
-            out.append("- **Ref2VA JSON Structure (<7,000 chars total):** Fill `subject_definitions` (static identities, no cross-subject positions, no emojis/`Anchor:`), `summary`, `retention_analysis`, `shots[]` (`opening_camera` without `[Shot N]` + chronological `beats[]` without `At MM:SS` prefixes), `overall_soundscape`, and `non_diegetic_music`.")
+            out.append("- **Ref2VA JSON Structure (~2,200–3,200 chars total, crisp & scannable):** Fill `subject_definitions` (static identities, no cross-subject positions, no emojis/`Anchor:`), concise `summary` (1–2 sentences), `retention_analysis`, `shots[]` (`opening_camera` without `[Shot N]` + chronological `beats[]` without `At MM:SS` prefixes), `overall_soundscape`, and `non_diegetic_music`.")
         else:
-            out.append("- **Ref2VA Fields (exact order, <7,000 chars total):** `subject_definitions:`, `summary:`, `retention_analysis:`, `detailed_description:`, `overall_soundscape:`, `non_diegetic_music:`.")
-        out.append("- **Reference Binding:** Use ONLY the exact `<Picture N>`, `<Subject N>`, and `<Audio N>` labels listed below; keep `<Subject N>` whitespace-separated (`<Subject 1> Name` or `the shoulder of <Subject 1>`, zero `<Subject N>'s`), `subject_definitions:` static without cross-subject positioning, and emojis/`Anchor:` omitted.")
+            out.append("- **Ref2VA Fields (exact order, ~2,200–3,200 chars total, crisp & scannable):** `subject_definitions:`, `summary:`, `retention_analysis:`, `detailed_description:`, `overall_soundscape:`, `non_diegetic_music:`.")
+        out.append("- **Reference Binding & Brevity:** Use ONLY the exact `<Picture N>`, `<Subject N>`, and `<Audio N>` labels listed below; keep `<Subject N>` whitespace-separated (`<Subject 1> Name` or `the shoulder of <Subject 1>`, zero `<Subject N>'s`). Do NOT repeat long `subject_definitions:` bios verbatim inside `[Shot 1]`—use `<Subject 1> Name` plus 3–5 concrete cue words (`silver-white hair, red glasses`), and keep setting+lighting in `[Shot 1]` to 1 compact sentence.")
     else:
         if use_structured_schema:
             out.append("- **T2VA JSON Structure (<7,000 chars total):** Fill `shots[]` (`opening_camera` without `[Shot N]` + chronological `beats[]`), `overall_soundscape`, and `non_diegetic_music`.")
@@ -97,7 +65,7 @@ def build_system_prompt(
     out.append("")
     out.append("## 2. KINETIC STAGING, CAMERA & CONTINUITY")
     out.append("- **Hands & Cheeks:** Each hand gets one job per beat, stated once (a palm, fist, arm or shoulder move); no finger-by-finger choreography (finger-guns, finger-frames, pinky-to-thumb waves, tutting) unless the shot is a close-up about the hands -- it renders as tangled fingers. Cheeks keep their own colour: no blush or flush unless the brief asks.")
-    out.append("- **Action -> Contact -> Secondary Reaction:** Write concrete visible physics—screen-left/right placement, hand grips, body orientation, cloth/hair/spark recoil, and practical light. Whenever a beat transitions into a finish, pullout, disarm, or climax, direct the entire physical bridge step-by-step (slowing/releasing grip -> shifting weight or stepping back -> re-gripping or settling into the terminal pose) so the resolution flows naturally.")
+    out.append("- **Action -> Contact -> Secondary Reaction:** Write concrete visible physics—screen-left/right or front-to-back depth-stacked placement, hand grips, body orientation, cloth/hair/spark recoil, and practical light. Whenever a beat transitions into a finish, pullout, disarm, or climax, direct the entire physical bridge step-by-step (slowing/releasing grip -> shifting weight or stepping back -> re-gripping or settling into the terminal pose) so the resolution flows naturally.")
     if need_3d_geom or nsfw:
         out.append("- **3D Geometry (Prompt Description Is King):** Never rely on pose/move shorthand (`cowgirl`, `against the wall`, `mounted`, `kote-gaeshi`, `waacking`, etc.)—spell out camera distance showing support surfaces, vertical vs horizontal orientation, head/chest/hip facing vectors (zero contradictory lens stares on face-to-face poses), exact knee/foot/hand anchors, and physical turns before side-switches. On `cont_*` single takes, bridge shifts step-by-step; keep two subjects' assigned poses and timing distinct.")
     else:
@@ -135,6 +103,32 @@ PRECISION_ANAL_ADDENDUM = """## 4B. PRECISION ANAL HOLE-MAP & GEOMETRY LAW (ANAL
 1. Open already inside from `[Shot 1]` and Beat 1 (`00:00.000`).
 2. State the clear two-opening anatomical map (higher opening nearer lower back for anal contact vs. separate lower opening empty) or strap-on harness map (`his anus` vs `cock and balls visible`), repeating short buried strokes where the head stays inside and the anal ring stays taut around the shaft.
 3. Keep the camera steady from first frame to last frame and assign concrete left/right hand grips across every beat."""
+
+
+_GEOM_MOVE_RX = re.compile(
+    r"\b(?:cowgirl|mating press|doggy|spitroast|missionary|prone[- ]bone|facesit|straddl\w*|mounted|"
+    r"against (?:the )?wall|wall[- ]pin|lifted|carry|kote-gaeshi|harai-goshi|pak-sao|chi-sao|"
+    r"hurricanrana|waacking|gancho|ocho|contrapposto|tutting|"
+    r"handstand|headstand|upside[- ]?down|backflip|frontflip|somersault|cartwheel|suplex|"
+    r"armbar|triangle\s+choke|seoi[- ]?nage|piledriver|sixty[- ]?nine|\b69\b|scissors?|"
+    r"wall[- ]?run|vault|pole\s+spin|floor\s+spiral|arabesque|vogue\s+dip|spine[- ]?arch)\b",
+    re.I,
+)
+
+
+def _needs_3d_geom_expansion(brief: str, opt_groups: list[list[dict]], sex_scene: bool) -> bool:
+    """Single source of truth for the 3D-geometry gate: a catalog `needs_3d_geom`
+    flag, a sex scene, or shorthand move names anywhere in brief/dial rules. Shared
+    by the fact emitter (build_flavor_facts) and the system-prompt gate so the two
+    can never drift apart."""
+    all_opts = [o for grp in (opt_groups or []) for o in (grp or [])]
+    if sex_scene or any(o.get("needs_3d_geom") for o in all_opts):
+        return True
+    blob = " ".join([
+        brief or "",
+        " ".join(f"{o.get('id','')} {o.get('rule','')}" for o in all_opts),
+    ])
+    return bool(_GEOM_MOVE_RX.search(blob))
 
 
 _clean_ui_label = _st.clean_ui_label
@@ -322,13 +316,13 @@ def build_flavor_facts(
                     extra_anchor = f" — keep face/marks/build/hair likeness (`{full_anchor}`) re-rendered in {style_xfer['label']}" if (full_anchor and full_anchor.lower() != eth.lower()) else f" re-rendered in {style_xfer['label']}"
                     facts.append(
                         f"CHARACTER IDENTITY LOCK (<Subject {s_n}>{cname_str} in {sp['label']}): "
-                        f"Identify as `{eth}` in `subject_definitions:`, `summary:`, `retention_analysis:`, and `[Shot 1]`{extra_anchor}."
+                        f"Identify as `{eth}` in `subject_definitions:`, `summary:`, and `retention_analysis:`{extra_anchor}; in `[Shot 1]` keep `<Subject {s_n}>{cname_str}` concise (only brief hair/distinctive visual cue, avoiding full bio repetition)."
                     )
                 else:
                     extra_anchor = f" — keep style/face/marks/build/hair (`{full_anchor}`)" if (full_anchor and full_anchor.lower() != eth.lower()) else ""
                     facts.append(
                         f"CHARACTER IDENTITY LOCK (<Subject {s_n}>{cname_str} in {sp['label']}): "
-                        f"Identify as `{eth}` in `subject_definitions:`, `summary:`, `retention_analysis:`, and `[Shot 1]`{extra_anchor}."
+                        f"Identify as `{eth}` in `subject_definitions:`, `summary:`, and `retention_analysis:`{extra_anchor}; in `[Shot 1]` keep `<Subject {s_n}>{cname_str}` concise (only brief hair/distinctive visual cue, avoiding full bio repetition)."
                     )
                 break
             elif s_desc_id:
@@ -442,6 +436,10 @@ def build_flavor_facts(
                 facts.append(
                     f"WARDROBE LOCK: Keep `{w_desc}`{w_tail} consistent across `[Shot 1]` and every cut unless an explicit undress/displacement beat moves it aside."
                 )
+                if _st._ward_keeps_top_covered(flavors):
+                    facts.append(
+                        f"PARTIAL / CLOTHED WARDROBE PRIORITY: Keep `{w_desc}` upper garment(s) cleanly worn across every beat — override any preset `completely naked` / `bare breasts` boilerplate rather than stripping the active top."
+                    )
     if len(lab.get("subjects") or {}) >= 2:
         facts.append(
             "PER-SUBJECT WARDROBE & FOOTWEAR ISOLATION: Keep each subject's garments, accessories, and footwear (or bare feet) strictly bound to that specific `<Subject N>` — NEVER merge two subjects' clothing or shoes into a shared clause (never write `their`/`both`/`each performer's` combining items from different subjects). If a subject is barefoot or has no shoes shown in their `<Picture N>`, describe bare feet or omit footwear for them rather than borrowing shoes from another subject."
@@ -460,10 +458,7 @@ def build_flavor_facts(
     # Camera + trajectory
     prelim_combat = _dir.is_combat(brief, str(flavors.get("combat") or ""), ward_id, str(flavors.get("fx") or ""))
     exp_ids_list = [x.lower() for x in _cat.parse_multi_ids(exp_id)]
-    exp_is_cont_single = any(
-        e.startswith("cont_") or e in ("stage_aftercare_cooldown_whisper", "stage_slow_grind_lap_tease_insertion")
-        for e in exp_ids_list
-    )
+    exp_is_cont_single = any(bool(o.get("single_take")) for o in exp_opts)
     exp_has_cuts = len(exp_opts) >= 2 or any(re.search(r"\[\s*Shot\s+2\s*\]", str(o.get("rule") or ""), re.I) for o in exp_opts)
     traj_law = _bg.camera_trajectory_plan(brief, cam_override or cam_id, spans, is_pov=is_pov, has_bg_plate=(has_bg_plate and not bool(place_opt)), is_combat=prelim_combat, explicit_id=exp_id)
     bp_label = "the approved plan" if str(plan or "").strip() else "the Shot-Tree blueprint"
@@ -786,25 +781,39 @@ def build_flavor_facts(
         any(int(o.get("people") or 0) >= 2 or re.search(r"<Subject\s+2>|\bduet\b", f"{o.get('label', '')} {o.get('rule', '')}", re.I) for o in pose_opts)
         or any(re.search(r"<Subject\s+2>|S1\s*(?:vs|\+)\s*S2", f"{o.get('label', '')} {o.get('rule', '')}", re.I) for o in (combat_opts + exp_opts))
     )
-    if len((lab.get("subjects") or {}).keys()) >= 2 or _has_two_subj_preset:
-        facts.append("SCREEN-AXIS GEOMETRY: Anchor each subject's screen-left / screen-right placement and eyeline direction in [Shot 1] and keep orientation consistent across cuts unless an orbit or cross-over moves them.")
-        if pose_opts or combat_opts:
-            facts.append("DUET ASYMMETRY & ROLE SPLIT: Preserve each subject's exact assigned screen depth, limb pose, solo vs crouched support role, and staggered timing rather than making both subjects perform identical mirrored gestures.")
-
-    _geom_blob = " ".join([
+    _geom_axis_blob = " ".join([
         brief or "",
         " ".join(f"{o.get('id','')} {o.get('rule','')}" for o in (exp_opts + combat_opts + pose_opts)),
     ])
-    if sex_scene or re.search(
-        r"\b(?:cowgirl|mating press|doggy|spitroast|missionary|prone[- ]bone|facesit|straddl\w*|mounted|"
-        r"against (?:the )?wall|wall[- ]pin|lifted|carry|kote-gaeshi|harai-goshi|pak-sao|chi-sao|"
-        r"hurricanrana|waacking|gancho|ocho|contrapposto|tutting|"
-        r"handstand|headstand|upside[- ]?down|backflip|frontflip|somersault|cartwheel|suplex|"
-        r"armbar|triangle\s+choke|seoi[- ]?nage|piledriver|sixty[- ]?nine|\b69\b|scissors?|"
-        r"wall[- ]?run|vault|pole\s+spin|floor\s+spiral|arabesque|vogue\s+dip|spine[- ]?arch)\b",
-        _geom_blob,
-        re.I,
-    ):
+    _axis_init_txt = str((tree.initial_state or {}).get("axis") or "") if tree is not None else ""
+    _is_front_depth_stack = (
+        ("TWO SEPARATE BODIES IN DEPTH" in _axis_init_txt or "separate higher head" in _axis_init_txt)
+        or (
+            not re.search(r"\b(?:screen-left|screen-right|side-by-side)\b", _geom_axis_blob, re.I)
+            and bool(re.search(r"\b(?:full[- ]nelson|suspended_full_nelson|two distinct (?:bodies|silhouettes) clearly separated|dance_duet_couple_idol_stage_back_embrace)\b", _geom_axis_blob, re.I))
+        )
+    )
+    _is_center_depth_stack = (
+        not _is_front_depth_stack
+        and (
+            ("depth-stacked" in _axis_init_txt)
+            or (
+                not re.search(r"\b(?:screen-left|screen-right|side-by-side)\b", _geom_axis_blob, re.I)
+                and bool(re.search(r"\b(?:piledriver|mating[- ]press|cowgirl|reverse[- ]cowgirl|astride|straddl\w*|standing_wall|wall[- ]?pin|back[- ]?embrace|stacked_cowgirl|sitting_lap|rear[- ]?naked[- ]?choke)\b", _geom_axis_blob, re.I))
+            )
+        )
+    )
+    if len((lab.get("subjects") or {}).keys()) >= 2 or _has_two_subj_preset:
+        if _is_front_depth_stack:
+            facts.append("TWO-BODY SILHOUETTE SEPARATION (STANDING CARRY): Keep BOTH heads, BOTH torsos, and ONLY 4 total arms clearly separated — stage the supporting partner taller slightly behind-right with his own torso, planted legs, and higher head cleanly visible above the carried partner's crown, suspend her LOWER at foreground center-left facing forward toward the camera (never standing), trace his two arms from his shoulders under her raised knees, and rest her two hands forward on his forearms under her knees.")
+        elif _is_center_depth_stack:
+            facts.append("SCREEN-AXIS & DEPTH-STACK GEOMETRY: Align both subjects along the center-frame depth axis with clearly separated head heights and distinct limbs (never fuse two heads onto one torso) and lock exact camera-relative facing direction in [Shot 1].")
+        else:
+            facts.append("SCREEN-AXIS GEOMETRY: Anchor each subject's screen-left / screen-right placement and eyeline direction in [Shot 1] and keep orientation consistent across cuts unless an orbit or cross-over moves them.")
+        if pose_opts or combat_opts:
+            facts.append("DUET ASYMMETRY & ROLE SPLIT: Preserve each subject's exact assigned screen depth, limb pose, solo vs crouched support role, and staggered timing rather than making both subjects perform identical mirrored gestures.")
+
+    if _needs_3d_geom_expansion(brief, [exp_opts, combat_opts, pose_opts], sex_scene):
         facts.append(
             "3D GEOMETRY EXPANSION LAW: Spell out literal camera distance/angle showing support surfaces, vertical vs horizontal placement, exact facing vectors, knee/foot/hand anchors, and explicit turns before side-switches—never rely on shorthand move names."
         )
@@ -1774,6 +1783,7 @@ async def run_sandtie_write(
     is_combat_rw = _dir.is_combat(brief, str(flavors.get("combat") or ""), str(flavors.get("wardrobe") or ""), str(flavors.get("fx") or ""))
     combat_opts_rw = _cat.resolve_dial_opts("combat", flavors.get("combat"))
     pose_opts_rw = _cat.resolve_dial_opts("pose", flavors.get("pose"))
+    exp_opts_3d = _cat.resolve_dial_opts("explicit", flavors.get("explicit"))
     is_nonfight_rw = _is_nonfight_action_only(combat_opts_rw, brief=brief)
     is_dance_rw = bool(
         any(str(o.get("id") or "").startswith("dance_") or "dance" in str(o.get("group") or "").lower() for o in pose_opts_rw)
@@ -1881,7 +1891,7 @@ async def run_sandtie_write(
         is_sex=is_sex_rw,
         is_combat=is_combat_rw,
         has_brief=has_top_brief,
-        need_3d_geom=any("3D GEOMETRY EXPANSION LAW" in fl for fl in flavor_lines),
+        need_3d_geom=_needs_3d_geom_expansion(brief, [exp_opts_3d, combat_opts_rw, pose_opts_rw], is_sex_rw),
         use_structured_schema=use_structured_schema,
         target_lang=target_lang_rw,
         silent=silent,
@@ -1892,7 +1902,7 @@ async def run_sandtie_write(
             {"role": "user", "content": user_content},
         ],
         schema=stage_schema,
-        temperature=0.85,
+        temperature=0.65,
         max_tokens=2800,
     )
 
@@ -1972,9 +1982,10 @@ async def run_sandtie_write(
         )
         if pass1_errs:
             checklist = [f"CONTRACT REPAIR: Fix `{pe}` cleanly in Pass 2." for pe in pass1_errs[:4]] + checklist
-        if len(blk) > 6800:
-            checklist.append(f"LENGTH BUDGET: Pass-1 draft is {len(blk)} chars; tighten redundant adjectives while keeping every shot, dialogue, and spatial anchor so total stays under 6,800 chars.")
-        if len(lab.get("subjects") or {}) >= 2 and re.search(r"\b(?:stands?|standing|kneels?|kneeling)\s+(?:directly\s+|closely\s+)?(?:above|ahead)\b", blk, re.I):
+        if len(blk) > 4200:
+            checklist.append(f"LENGTH BUDGET: Pass-1 draft is {len(blk)} chars; trim redundant room props and repeated `[Shot 1]` subject bios down toward ~2,500-3,500 chars while preserving every shot, timestamp beat, clothing state, and spatial anchor.")
+        _is_stacked_scene_p2 = bool(tree and ("TWO SEPARATE BODIES IN DEPTH" in str((tree.initial_state or {}).get("axis") or "") or "depth-stacked" in str((tree.initial_state or {}).get("axis") or "")))
+        if not _is_stacked_scene_p2 and len(lab.get("subjects") or {}) >= 2 and re.search(r"\b(?:stands?|standing|kneels?|kneeling)\s+(?:directly\s+|closely\s+)?(?:above|ahead)\b", blk, re.I):
             checklist.append("SPATIAL AXIS FIX: Replace ambiguous `stands above` / `kneels ahead` with explicit `screen-left` / `screen-right` floor or surface placement.")
         if checklist:
             p2_user = "Audit Checklist:\n" + "\n".join(f"- {c}" for c in checklist) + "\n\nPass-1 Draft:\n" + blk

@@ -15,6 +15,7 @@ import {
     durationOf, deliveredSeconds, chainSeconds, hopStarts, fmtTime, cachedCount,
     forecastText, snapshotNow, nodeResolutionInfo,
 } from "./r2_store.js";
+import { extendFile, extendTotals } from "./r2_extend.js";
 
 export function createStage(node, { getShots, getActive, onSelect } = {}) {
     const shots = () => getShots() || [];
@@ -118,7 +119,14 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     const segs = el("div", "r2-segs");
     const headEl = el("div", "r2-playhead");
     scrub.append(segs, headEl);
-    side.appendChild(scrub);
+    // Extend (R1.3 item 2b): the source clip sits ahead of the hop scrubber as a
+    // locked hatched block. It is outside `scrub`, so playhead/join maths over
+    // the hops are untouched.
+    const scrubRow = el("div", "r2-scrubrow");
+    const srcBlk = el("div", "r2-srcblk");
+    srcBlk.hidden = true;
+    scrubRow.append(srcBlk, scrub);
+    side.appendChild(scrubRow);
 
     const ticks = el("div", "r2-ticks");
     side.appendChild(ticks);
@@ -295,6 +303,23 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         headSub.textContent = list.length
             ? `${cached} of ${list.length} cached \u00b7 ${total.toFixed(1)} s`
             : "no shots";
+        const srcFile = extendFile(node);
+        srcBlk.hidden = !srcFile;
+        ticks.style.marginLeft = "";
+        if (srcFile) {
+            const t = extendTotals(node, list);
+            headSub.textContent = `source ${t.src.toFixed(1)} s + ${headSub.textContent}`
+                + ` \u2192 ${t.total.toFixed(1)} s total`;
+            const frac = t.total > 0 ? t.src / t.total : 0.2;
+            const pct = Math.max(8, Math.min(40, frac * 100));
+            srcBlk.style.flex = `0 0 ${pct}%`;
+            srcBlk.textContent = "";
+            srcBlk.append(el("b", null, "SOURCE \u00b7 locked"),
+                el("span", null, `${srcFile}${t.src ? ` \u00b7 ${t.src.toFixed(1)} s` : ""}`));
+            srcBlk.title = `${srcFile}: the clip being extended. Hop 1 continues its last frames. `
+                + "Not selectable, retakeable or deletable; change it in the Extend tab.";
+            ticks.style.marginLeft = `calc(${pct}% + 2px)`;
+        }
         paintAspect();
         mright.textContent = `${cached} cached`;
         forecast.textContent = forecastText(node, list);

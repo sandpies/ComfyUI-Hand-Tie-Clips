@@ -174,6 +174,357 @@ def recommend_option_aspect(dial: str, opt: dict) -> dict:
     return {"aspect_best": ab, "aspect_tip": tip}
 
 
+_CAM_RX_POV = re.compile(
+    r"\b(?:pov|first[- ]person|direct[- ]to[- ]camera|direct[- ]to[- ]lens|into\s+(?:the\s+)?lens|wink\s+over\s+lens|bodycam|helmet\s+visor|selfie|cock[- ]level|joi)\b",
+    re.I,
+)
+_CAM_RX_MULTICUT = re.compile(
+    r"\b(?:multi[_-]?(?:pos|angle|shot)|[2345][-_]?(?:cut|shot)s?|shot\s*/\s*reverse|match[- ]on[- ]action|montage\s+cuts?|hard[- ]cut|smash\s+cut|match[- ]cut|trilogy)\b",
+    re.I,
+)
+_CAM_RX_MIRROR = re.compile(r"\b(?:mirror|vanity\s+mirror|glass\s+reflection|reflected\s+face)\b", re.I)
+_CAM_RX_HIGH = re.compile(
+    r"\b(?:top[- ]down|high[- ]angle|bird'?s[- ]eye|god'?s[- ]eye|look[- ]down|looking\s+down(?:\s+at)?|overhead\s+(?:descending|plunge|swing|top[- ]down|rotation|angle|shot|camera)|cctv|under[- ]desk|kneeling\s+below)\b",
+    re.I,
+)
+_CAM_RX_LOW = re.compile(
+    r"\b(?:low[- ]angle|low\s+three[- ]quarter|low\s+rear|worm'?s[- ]eye|pedestal\s+(?:up|rise)|boots[- ]to[- ]eyes|ankles[- ]to[- ]eyes|ankle[- ]height|looking\s+up|foot\s+worship|step\s+on|towering)\b",
+    re.I,
+)
+_CAM_RX_ORBIT = re.compile(
+    r"\b(?:orbit|360[- ]?degree|360°|180[- ]?degree|180°\s*(?:arc|orbit)|arc\s+shot|arc\s+left|arc\s+right|arc\s+around|sandevistan|bullet[- ]time|cypher|spiral\s+(?:orbit|descent|3axis))\b",
+    re.I,
+)
+_CAM_RX_AERIAL = re.compile(r"\b(?:aerial|drone|fpv|skyward\s+ascent)\b", re.I)
+_CAM_RX_HANDHELD = re.compile(
+    r"\b(?:handheld|camcorder|hi8|vhs|home[- ]video|rear[- ]phone|phone\s+wobble|paparazzi|verite|found[- ]footage|crt\s+scanlines)\b",
+    re.I,
+)
+_CAM_RX_TRACKING = re.compile(
+    r"\b(?:tracking|steadicam|gimbal|corridor|pursuit|chasing|lead[- ]follow|whip[- ]pan|whip[- ]track|car_hood|car_chasing|walk\s+toward|lane\s+weave|parkour)\b",
+    re.I,
+)
+_CAM_RX_CLOSE = re.compile(
+    r"\b(?:extreme\s+close[- ]?up|\becu\b|\bmacro\b|close[- ]?up|closeup|ahegao|breath\s+fogging|condensation\s+on\s+the\s+camera\s+lens|85mm|105mm|135mm|shallow\s+depth|whisper|asmr|saliva|tears)\b",
+    re.I,
+)
+_CAM_RX_CLOSE_MED = re.compile(
+    r"\b(?:close[-/ ]medium|medium\s+close[- ]?up|medium\s+close|chest[- ]to[- ]hips|two[- ]shot|conversation|ots|over[- ]the[- ]shoulder|boxing|clinch|oral|titfuck|blowjob|deepthroat|missionary|cowgirl|doggy|straddle|scissoring|fingering|handjob|breast\s+press)\b",
+    re.I,
+)
+_CAM_RX_MED_WIDE = re.compile(
+    r"\b(?:medium[- ]wide|full[- ]body|full\s+body|full[- ]length|grappling|judo|katana|sword|gun[- ]fu|stunt|catsuit|evening\s+gown|kimono)\b",
+    re.I,
+)
+_CAM_RX_WIDE = re.compile(
+    r"\b(?:wide\s+shot|wide\s+master|widescreen|wide[- ]medium|establishing|extreme\s+wide|pullback|pull[- ]out|distant\s+wide|24mm|18mm|14mm|anamorphic|ensemble|v[- ]formation|1[- ]vs[- ]|goons|arena|courtyard|rooftop|skyline|penthouse|cathedral|palace|megacity)\b",
+    re.I,
+)
+_CAM_RX_LOCKED = re.compile(r"\b(?:static|locked\s+tripod|tripod\s+pan|split[- ]diopter|vertical\s+stack|oner)\b", re.I)
+
+_CAM_META = {
+    "POV": ("handheld", "First-Person POV — Places lens at eye/chest level with direct-to-camera immersion. Try: Organic Handheld Follow, Chest-Height Wide Action POV, or Extended-Arm Selfie Follow (+ POV chip)."),
+    "Close": ("dolly_push_to_ecu_eyes", "Close-Up / ECU — Tight framing keeps facial micro-expressions, eyes, lips, or fine contact details crisp. Try: Slow Intensity Push-In, Locked Tripod Close-Up, or Dolly Push In."),
+    "Close-Med": ("action_follow_magnet", "Close-Medium — Chest-to-hips or OTS framing keeps contact, interaction, and reactions clear. Try: Action-Follow Magnet Cam, Over-the-Shoulder Conversation Angle, or Dolly Push In."),
+    "Medium": ("push_in", "Medium Shot — Balanced waist-to-head framing for character posture, lighting, and room depth. Try: Dolly Push In, Shrinking-Radius Quarter-Orbit, or Organic Handheld Follow."),
+    "Med-Wide": ("coverage_match_on_action", "Medium-Wide / Full-Body — Shows head-to-heel silhouette, stance, outfit lines, or full footwork. Try: Coverage Match-on-Action Cut, One-Take Steadicam Follow, or 16:9 Landscape Blocking."),
+    "Wide": ("tripod_wide", "Wide / Establishing — Captures full environment scale, multi-subject spacing, or wide choreography. Try: Locked Tripod Wide Master, Dolly Pull Out, or 16:9 Landscape Widescreen Blocking."),
+    "Low-Angle": ("low_angle_power_pedestal", "Low-Angle — Tilts upward to emphasize height, footwear, power, or towering stature. Try: Low-Angle Power Pedestal Up, Low-Angle Idol Pedestal Rise, or Low-Angle Ankle Tracking."),
+    "High-Angle": ("top_down_push", "High-Angle / Top-Down — Looks down onto kneeling, bed, or floor staging for clean geometry. Try: Overhead Descending Push-In, Bird's-Eye Plunge, or Overhead Top-Down Slow Rotation."),
+    "Tracking": ("cam_one_take_steadicam_corridor_follow", "Tracking / Gimbal — Moves cleanly with travel, choreography, or fast action beats. Try: One-Take Steadicam Follow, K-Pop Gimbal Push-Shake, or Fight Whip-Track Ultimate."),
+    "Orbit": ("orbit_push", "Orbit / Arc — Circles 90–360° around the action for strong 3D parallax and dramatic reveals. Try: Shrinking-Radius Quarter-Orbit, Full 360-Degree Circular Arc Orbit, or Bullet-Time 180° Orbit."),
+    "Handheld": ("handheld", "Handheld / Verité — Organic operator sway, breath, or retro camcorder texture for raw realism. Try: Organic Handheld Follow, Rear-Phone Handheld, or Handheld Camcorder."),
+    "Multi-Cut": ("multi_angle_action_close", "Multi-Angle Cut — Structures 2–3 contrasting angles across one clip (wide/medium, tight contact, climax). Try: Multi-Angle Action Coverage, Multi-Position 3-Shot Cut, or Match-on-Action Cut."),
+    "Mirror": ("mirror_over_shoulder_eye_lock", "Mirror Framing — Uses reflective glass to capture posture and facial expression together. Try: Over-Shoulder into Mirror Glass, Mirror Pan-Past Reveal, or Mirror Rack-Focus Pull."),
+    "Locked": ("static_close", "Locked Tripod — Rock-steady framing with clean focus and minimal camera drift. Try: Locked Tripod Close-Up, Locked Tripod Wide Master, or Static Split-Diopter."),
+    "Aerial": ("aerial_wide", "Aerial / Drone — Sweeping high-altitude perspective across skylines, rooftops, and wide terrain. Try: High Elevated Aerial Vista, Rising Rooftop Reveal Orbit, or Fast Banking FPV Glide."),
+    "Dolly": ("push_in", "Dolly Move — Smooth physical track forward, back, or laterally for cinematic depth parallax."),
+    "Zoom": ("slow_zoom_in", "Optical Zoom — Locked camera axis with smooth or snap focal-length punch."),
+    "Crane": ("pullback_rise", "Crane / Pedestal — Vertical sweep rising or descending cleanly across the subject."),
+}
+
+
+def recommend_option_camera(dial: str, opt: dict) -> dict:
+    """Return {camera_best, camera_tip, camera_rec_id} for any dial option across all 19 dropdowns."""
+    dkey = str(dial or "").strip().lower()
+    explicit_cb = str(opt.get("camera_best") or "").strip()
+    explicit_ct = str(opt.get("camera_tip") or "").strip()
+    explicit_rid = str(opt.get("camera_rec_id") or "").strip()
+
+    oid = str(opt.get("id") or "").lower()
+    lbl = str(opt.get("label") or "").lower()
+    grp = str(opt.get("group") or "").lower()
+    shooting = str(opt.get("shooting") or "").lower()
+    rule = str(opt.get("rule") or opt.get("words") or opt.get("world") or "").lower()
+    head = f"{oid} {lbl} {shooting} {rule[:180]}"
+    full = f"{oid} {lbl} {grp} {shooting} {rule}"
+
+    cb = explicit_cb
+    if not cb:
+        if dkey == "camera":
+            for rx, tag in (
+                (_CAM_RX_POV, "POV"),
+                (_CAM_RX_MULTICUT, "Multi-Cut"),
+                (_CAM_RX_AERIAL, "Aerial"),
+                (_CAM_RX_ORBIT, "Orbit"),
+                (_CAM_RX_MIRROR, "Mirror"),
+                (_CAM_RX_HIGH, "High-Angle"),
+                (_CAM_RX_LOW, "Low-Angle"),
+                (_CAM_RX_HANDHELD, "Handheld"),
+                (_CAM_RX_TRACKING, "Tracking"),
+                (_CAM_RX_CLOSE, "Close"),
+                (_CAM_RX_CLOSE_MED, "Close-Med"),
+                (_CAM_RX_WIDE, "Wide"),
+                (_CAM_RX_LOCKED, "Locked"),
+            ):
+                if rx.search(full):
+                    cb = tag
+                    break
+            if not cb:
+                if "dynamic cuts" in grp:
+                    cb = "Multi-Cut"
+                elif "dolly" in grp:
+                    cb = "Dolly"
+                elif "zoom" in grp:
+                    cb = "Zoom"
+                elif "crane" in grp:
+                    cb = "Crane"
+                elif "tracking" in grp:
+                    cb = "Tracking"
+                elif "handheld" in grp:
+                    cb = "Handheld"
+                elif "conversation" in grp:
+                    cb = "Close-Med"
+                elif "locked" in grp:
+                    cb = "Locked"
+                else:
+                    cb = "Medium"
+        elif dkey in ("explicit", "combat", "fetish"):
+            for rx, tag in (
+                (_CAM_RX_MULTICUT, "Multi-Cut"),
+                (_CAM_RX_POV, "POV"),
+                (_CAM_RX_MIRROR, "Mirror"),
+                (_CAM_RX_HIGH, "High-Angle"),
+                (_CAM_RX_LOW, "Low-Angle"),
+                (_CAM_RX_ORBIT, "Orbit"),
+                (_CAM_RX_HANDHELD, "Handheld"),
+                (_CAM_RX_CLOSE, "Close"),
+                (_CAM_RX_CLOSE_MED, "Close-Med"),
+                (_CAM_RX_TRACKING, "Tracking"),
+                (_CAM_RX_WIDE, "Wide"),
+                (_CAM_RX_MED_WIDE, "Med-Wide"),
+            ):
+                if rx.search(head):
+                    cb = tag
+                    break
+            if not cb:
+                for rx, tag in (
+                    (_CAM_RX_MULTICUT, "Multi-Cut"),
+                    (_CAM_RX_POV, "POV"),
+                    (_CAM_RX_ORBIT, "Orbit"),
+                    (_CAM_RX_TRACKING, "Tracking"),
+                    (_CAM_RX_CLOSE_MED, "Close-Med"),
+                    (_CAM_RX_MED_WIDE, "Med-Wide"),
+                ):
+                    if rx.search(full):
+                        cb = tag
+                        break
+            if not cb:
+                cb = "Close-Med" if dkey == "explicit" else ("Med-Wide" if dkey == "combat" else "Medium")
+        elif dkey == "pose":
+            for rx, tag in (
+                (_CAM_RX_MULTICUT, "Multi-Cut"),
+                (_CAM_RX_POV, "POV"),
+                (_CAM_RX_ORBIT, "Orbit"),
+                (_CAM_RX_WIDE, "Wide"),
+                (_CAM_RX_HIGH, "High-Angle"),
+                (_CAM_RX_LOW, "Low-Angle"),
+                (_CAM_RX_HANDHELD, "Handheld"),
+                (_CAM_RX_CLOSE, "Close"),
+                (_CAM_RX_CLOSE_MED, "Close-Med"),
+                (_CAM_RX_MIRROR, "Mirror"),
+                (_CAM_RX_MED_WIDE, "Med-Wide"),
+                (_CAM_RX_TRACKING, "Tracking"),
+            ):
+                if rx.search(head):
+                    cb = tag
+                    break
+            if not cb:
+                if any(k in full for k in ("kpop", "k-pop", "hip-hop", "shuffle", "house", "street", "dance", "choreo")):
+                    cb = "Tracking"
+                else:
+                    cb = "Med-Wide"
+        elif dkey == "place":
+            if _CAM_RX_MIRROR.search(head) or "dressing room" in head or "bathroom vanity" in head:
+                cb = "Mirror"
+            elif any(k in full for k in ("corridor", "hallway", "tunnel", "alley", "highway", "street", "crosswalk", "stairwell")):
+                cb = "Tracking"
+            elif any(k in full for k in ("car_cabin", "car interior", "limousine", "elevator", "shower", "stall", "cockpit", "closet", "phone booth", "motel", "small_urban")):
+                cb = "Close-Med"
+            elif _CAM_RX_WIDE.search(full) or any(k in full for k in ("stadium", "beach", "ocean", "pool", "forest", "dojo", "gym", "warehouse", "bar ", "lounge", "ballroom", "lobby", "bridge")):
+                cb = "Wide"
+            else:
+                cb = "Medium"
+        elif dkey == "wardrobe":
+            head_wr = f"{oid} {lbl}"
+            if any(k in head_wr for k in ("choker", "collar", "mask", "sunglasses", "earring", "lipstick", "blindfold")):
+                cb = "Close"
+            elif any(k in head_wr for k in ("stiletto", "heels", "boots", "stockings", "thigh-high", "garter", "fishnet")):
+                cb = "Low-Angle"
+            elif any(k in full for k in ("pulled aside", "displaced", "crotchless", "cupless", "lingerie", "thong", "bikini", "nude", "oiled", "wet_shower", "topless")):
+                cb = "Close-Med"
+            elif _CAM_RX_MED_WIDE.search(full) or any(k in full for k in ("gown", "dress", "tactical", "armor", "bodysuit", "sport", "cheerleader", "maid")):
+                cb = "Med-Wide"
+            else:
+                cb = "Medium"
+        elif dkey == "lens":
+            for rx, tag in (
+                (_CAM_RX_CLOSE, "Close"),
+                (_CAM_RX_WIDE, "Wide"),
+                (_CAM_RX_HIGH, "High-Angle"),
+                (_CAM_RX_LOW, "Low-Angle"),
+                (_CAM_RX_HANDHELD, "Handheld"),
+                (_CAM_RX_CLOSE_MED, "Close-Med"),
+                (_CAM_RX_MIRROR, "Mirror"),
+                (_CAM_RX_TRACKING, "Tracking"),
+                (_CAM_RX_LOCKED, "Locked"),
+            ):
+                if rx.search(full):
+                    cb = tag
+                    break
+            if not cb:
+                cb = "Medium"
+        elif dkey == "light":
+            if any(k in head for k in ("vanity", "mirror")):
+                cb = "Mirror"
+            elif any(k in full for k in ("ring_light", "ring light", "candle", "screen glow", "phone glow", "under-lit", "chiaroscuro", "beauty")):
+                cb = "Close"
+            elif any(k in full for k in ("laser", "concert", "headlight", "fog beam", "volumetric", "god ray", "streetlamp", "moonlight", "sunset", "golden hour")):
+                cb = "Med-Wide"
+            elif any(k in full for k in ("boudoir", "fireplace", "amber", "window")):
+                cb = "Close-Med"
+            else:
+                cb = "Medium"
+        elif dkey == "style":
+            if _CAM_RX_HANDHELD.search(full):
+                cb = "Handheld"
+            elif "ring_light" in oid or "influencer" in oid or "selfie" in full:
+                cb = "POV"
+            elif any(k in full for k in ("boudoir", "glamour", "skin micro", "beauty", "porcelain")):
+                cb = "Close-Med"
+            elif any(k in full for k in ("sakuga", "anime", "action", "imax", "blockbuster", "cyberpunk", "hong kong")):
+                cb = "Med-Wide"
+            else:
+                cb = "Medium"
+        elif dkey == "fx":
+            if any(k in full for k in ("lens", "breath", "condensation", "droplet", "bokeh", "eye")):
+                cb = "Close"
+            elif _CAM_RX_ORBIT.search(full):
+                cb = "Orbit"
+            elif _CAM_RX_HANDHELD.search(full):
+                cb = "Handheld"
+            elif any(k in full for k in ("fireball", "explosion", "shatter", "shockwave", "lightning", "storm", "rain")):
+                cb = "Wide"
+            else:
+                cb = "Medium"
+        elif dkey == "colour":
+            if any(k in full for k in ("boudoir", "champagne", "skin", "honey", "velvet", "peach")):
+                cb = "Close-Med"
+            else:
+                cb = "Medium"
+        elif dkey == "character":
+            if any(k in full for k in ("tactical", "assassin", "samurai", "knight", "warrior", "villain", "mafia", "boss")):
+                cb = "Low-Angle"
+            elif any(k in full for k in ("gravure", "idol", "k-drama", "glamour", "porcelain", "glass skin", "bombshell")):
+                cb = "Close-Med"
+            else:
+                cb = "Medium"
+        elif dkey == "tv_show":
+            if any(k in full for k in ("gunfu", "gun-fu", "action", "cyberpunk", "mecha")):
+                cb = "Tracking"
+            elif any(k in full for k in ("idol", "gravure", "k-drama", "romance", "noir", "erotic")):
+                cb = "Close-Med"
+            elif any(k in full for k in ("period", "fantasy", "historical", "epic", "space")):
+                cb = "Wide"
+            else:
+                cb = "Medium"
+        elif dkey == "era":
+            if _CAM_RX_HANDHELD.search(full) or "90s" in oid or "y2k" in oid:
+                cb = "Handheld"
+            elif any(k in full for k in ("1600s", "1000", "ancient", "medieval", "victorian", "edo", "heian", "regency", "belle")):
+                cb = "Wide"
+            elif any(k in full for k in ("2099", "future", "cyberpunk", "sci-fi")):
+                cb = "Med-Wide"
+            else:
+                cb = "Medium"
+        elif dkey in ("talkstyle", "accent"):
+            if any(k in full for k in ("whisper", "purr", "asmr", "breathy", "sultry", "soft", "sob", "intimate")):
+                cb = "Close"
+            elif any(k in full for k in ("command", "speech", "shout", "announcer", "battle")):
+                cb = "Medium"
+            else:
+                cb = "Close-Med"
+        elif dkey == "ambience":
+            if any(k in full for k in ("skin", "breath", "whisper", "sheets", "pillow", "shower", "bath")):
+                cb = "Close-Med"
+            elif any(k in full for k in ("arena", "stadium", "ocean", "storm", "thunder", "rain", "street", "city", "forest", "crowd", "nightclub")):
+                cb = "Wide"
+            elif any(k in full for k in ("train", "car", "jet", "subway")):
+                cb = "Tracking"
+            else:
+                cb = "Medium"
+        elif dkey == "music":
+            m_bpm = re.search(r"(\d+)\s*bpm", full)
+            bpm = int(m_bpm.group(1)) if m_bpm else 100
+            if bpm >= 125 or any(k in full for k in ("rock", "phonk", "metal", "chase", "hyper", "dnb")):
+                cb = "Tracking"
+            elif bpm <= 82 or any(k in full for k in ("r&b", "lofi", "lo-fi", "sensual", "rhodes", "cello", "ambient", "slow")):
+                cb = "Close-Med"
+            else:
+                cb = "Medium"
+        else:
+            cb = "Medium"
+
+    rec_id, base_desc = _CAM_META.get(cb, ("push_in", "Medium Shot — Balanced framing for subject and environment."))
+    if dkey == "combat" and cb == "POV":
+        rec_id = "bodycam"
+    elif dkey in ("pose", "style") and cb == "POV":
+        rec_id = "selfie_arm"
+    elif dkey == "explicit" and cb == "Multi-Cut":
+        rec_id = "multi_position_3cut_intimate"
+    elif dkey == "pose" and cb == "Multi-Cut":
+        rec_id = "cam_viral_dutch_90roll_wipe_cuts"
+    elif dkey == "pose" and cb == "Tracking":
+        rec_id = "cam_kpop_inkigayo_ronin_hand_drop"
+    elif dkey == "combat" and cb == "Tracking":
+        rec_id = "cam_combat_kinetic_whip_zoom_ultimate"
+    elif dkey == "combat" and cb == "Orbit":
+        rec_id = "sandevistan_freeze_orbit_180"
+    elif dkey in ("talkstyle", "accent") and cb == "Close-Med":
+        rec_id = "ots_talk"
+    elif dkey in ("talkstyle", "accent") and cb == "Close":
+        rec_id = "static_close"
+    elif dkey in ("light", "colour", "wardrobe", "place") and cb == "Close-Med":
+        rec_id = "push_in"
+
+    if explicit_rid:
+        rec_id = explicit_rid
+
+    if explicit_ct:
+        tip = explicit_ct
+    elif dkey == "camera":
+        short_desc = base_desc.split(" Try:", 1)[0].strip()
+        tip = f"🎥 SHOT TYPE: {short_desc}"
+        rec_id = ""
+    else:
+        tip = f"📷 CAMERA: {base_desc}"
+
+    out = {"camera_best": cb, "camera_tip": tip}
+    if rec_id:
+        out["camera_rec_id"] = rec_id
+    return out
+
+
 def recommend_option_duration(dial: str, opt: dict) -> dict:
     """Return {duration_best, duration_tip} so 10-12s vs 13-15s pacing is crystal clear in UI & writer."""
     db = str(opt.get("duration_best") or "").strip()
@@ -261,6 +612,7 @@ def _slim_ui_opts(dial: str, opts: list[dict]) -> list[dict]:
     out = []
     for o in opts:
         asp = recommend_option_aspect(dial, o)
+        cam = recommend_option_camera(dial, o)
         dur = recommend_option_duration(dial, o) if dial in ("explicit", "combat", "camera", "pose", "fetish") else {"duration_best": "", "duration_tip": ""}
         item = {
             "id": o["id"],
@@ -269,7 +621,11 @@ def _slim_ui_opts(dial: str, opts: list[dict]) -> list[dict]:
             "domain": o.get("domain") or "general",
             "aspect_best": asp["aspect_best"],
             "aspect_tip": asp["aspect_tip"],
+            "camera_best": cam["camera_best"],
+            "camera_tip": cam["camera_tip"],
         }
+        if cam.get("camera_rec_id"):
+            item["camera_rec_id"] = cam["camera_rec_id"]
         if dur["duration_best"]:
             item["duration_best"] = dur["duration_best"]
         if dur["duration_tip"]:

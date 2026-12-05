@@ -110,8 +110,13 @@ def lyrics_mode(a, sm, quiet):
     print(f"file {m['file']}  {m['file_dur']:.2f} s, sound ends {m['dur']:.2f} s")
     print(f"tempo {m['bpm']:.3f} BPM, bar {m['bar_s']:.4f} s, first downbeat {m['first_downbeat_s']:.3f} s")
     print(f"vocals: {how}")
+    try:
+        mix, mix_sr, _ = sm.load_mono(a.song)       # helps find repeated sections by sound
+    except Exception:
+        mix, mix_sr = None, None
     al, note = sm.align_lyrics(np.asarray(vocal, np.float32), sr, text, status=print,
-                               allow_download=a.allow_download, device=a.device)
+                               allow_download=a.allow_download, device=a.device,
+                               mix=mix, mix_sr=mix_sr)
     print(note)
     if not al:
         sys.exit("no trustworthy alignment: check the lyrics match the song as sung")

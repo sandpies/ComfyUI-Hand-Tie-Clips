@@ -13,10 +13,12 @@ import {
     AXES, readPlan, writePlan, readPrompt, writePrompt, freeId, blankShot,
     durationOf, deliveredSeconds, refsForShot, readRefs,
 } from "./r2_store.js";
+import { extendFile, extendSeconds, ENDS_ON_PROP, lastFrameVideo } from "./r2_extend.js";
 
 const MODE_PROP = "h3_editor_mode";
 const SHOT_PROP = "h3_r2_shot";
 const BACKUP_PROP = "h3_plan_backup";
+const UNDO_PROP = "h3_timeline_undo";
 
 const AXIS_LABEL = {
     camera: "camera", framing: "framing", pace: "pace", join: "join", tail: "tail",
@@ -50,7 +52,7 @@ function directionWarning(shot) {
     return null;
 }
 
-export function createScriptPane(node, { onChange, onSelect } = {}) {
+export function createScriptPane(node, { onChange, onSelect, onOpenExtend } = {}) {
     let shots = [];
     let active = Math.max(0, Number(node.properties?.[SHOT_PROP]) || 0);
     let mode = node.properties?.[MODE_PROP] === "simple" ? "simple" : "shots";
@@ -85,6 +87,7 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
     const templates = createTemplatePanel({
         onPick: (picked) => {
             flush();
+            invalidateClearUndo();
             if (mode === "shots") {
                 for (const sh of picked) {
                     shots.push({ ...blankShot(shots.length), ...sh, id: freeId(shots) });
@@ -127,6 +130,87 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
     const chips = el("div", "r2-chips");
     root.appendChild(chips);
 
+    /* -- clear (R1.2) ------------------------------------------------------
+     * End of the chip row, after the + chip, only in Shots mode with 1+ shots.
+     * Two clicks: the first arms it for 3 s (solid red, count in the label),
+     * the second empties the plan through the same write path delBtn uses.
+     * The raw shot_plan string is stashed in h3_timeline_undo -- NEVER
+     * h3_plan_backup, which is Simple mode's stash -- so Undo restores it
+     * byte-for-byte and it survives tab switches with the graph. */
+    const clearBtn = el("button", "r2-mini r2-danger", "clear");
+    clearBtn.type = "button";
+    clearBtn.title = "Remove every hop. Refs, media and all other widgets stay.";
+    let clearTimer = 0;
+    let armedN = 0;
+    function onClearDocClick(e) {
+        if (!clearBtn.contains(e.target)) disarmClear();
+    }
+    function disarmClear() {
+        if (clearTimer) { clearTimeout(clearTimer); clearTimer = 0; }
+        armedN = 0;
+        clearBtn.classList.remove("r2-armed");
+        clearBtn.textContent = "clear";
+        document.removeEventListener("click", onClearDocClick, true);
+    }
+    clearBtn.addEventListener("click", () => {
+        if (mode !== "shots" || !shots.length) return;
+        if (!clearTimer) {
+            armedN = shots.length;
+            clearBtn.classList.add("r2-armed");
+            clearBtn.textContent = `Click again to clear ${armedN} hop${armedN === 1 ? "" : "s"}`;
+            clearTimer = setTimeout(disarmClear, 3000);
+            document.addEventListener("click", onClearDocClick, true);
+            return;
+        }
+        disarmClear();
+        flush();
+        node.properties ??= {};
+        node.properties[UNDO_PROP] = readPlan(node).raw;
+        const n = shots.length;
+        shots = [];
+        afterShotRemoval();
+        showClearedToast(n);
+    });
+
+    const toast = el("div", "r2-toast");
+    toast.hidden = true;
+    const undoBtn = el("button", "r2-mini r2-primary", "Undo");
+    undoBtn.type = "button";
+    undoBtn.title = "Restore the cleared plan";
+    undoBtn.addEventListener("click", () => {
+        const raw = node.properties?.[UNDO_PROP];
+        if (raw == null) return;
+        flush();
+        // Write the RAW string, not writePlan(): re-serializing through
+        // planToJson would not be byte-identical. Same widget-write mechanics
+        // as the raw JSON drawer below.
+        const w = widgetByName(node, "shot_plan");
+        if (w) {
+            w.value = raw;
+            try { w.callback?.(w.value, node.graph?.canvas, node); } catch (_) { /* */ }
+            node.graph?.setDirtyCanvas?.(true, true);
+        }
+        delete node.properties[UNDO_PROP];
+        setMode("shots");
+        onSelect?.(active);
+        onChange?.();
+        toast.hidden = true;
+    });
+    function showClearedToast(n) {
+        toast.textContent = "";
+        toast.appendChild(el("span", null,
+            `Cleared ${n} hop${n === 1 ? "" : "s"}. Refs and media were kept.`));
+        toast.appendChild(undoBtn);
+        toast.hidden = false;
+    }
+    // Any plan edit after a clear retires the Undo, so it can never overwrite
+    // hops added since the clear (Claude review, Phase A fix 2).
+    function invalidateClearUndo() {
+        toast.hidden = true;
+        if (node.properties) delete node.properties[UNDO_PROP];
+    }
+    root.appendChild(toast);
+
     /* -- active shot editor ----------------------------------------------- */
     const editor = el("div", "r2-shot-editor");
 
@@ -142,6 +226,37 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
     dupBtn.type = delBtn.type = "button";
     row.append(noEl, idEl, durChip, lockBtn, el("span", "spacer"), seedNote, dupBtn, delBtn);
     editor.appendChild(row);
+
+    /* Extend (R1.3 item 3): when a clip is being extended, hop 1 continues it.
+     * Read-only reminder of what it ends on; edited in the Extend tab. */
+    const extStrip = el("div", "r2-ext-strip");
+    extStrip.hidden = true;
+    const extThumb = el("span", "r2-ext-strip-th");
+    const extText = el("span", "r2-ext-strip-tx");
+    const extLink = el("button", "r2-mini", "Extend tab \u2192");
+    extLink.type = "button";
+    extLink.addEventListener("click", () => onOpenExtend?.());
+    extStrip.append(extThumb, extText, el("span", "spacer"), extLink);
+    editor.appendChild(extStrip);
+    let extThumbFile = null;
+    function paintExtStrip() {
+        const file = extendFile(node);
+        const show = Boolean(file) && mode === "shots" && active === 0 && shots.length > 0;
+        extStrip.hidden = !show;
+        if (!show) return;
+        if (extThumbFile !== file) {
+            extThumbFile = file;
+            extThumb.textContent = "";
+            extThumb.appendChild(lastFrameVideo(file, "r2-ext-strip-vid"));
+        }
+        const ends = String(node.properties?.[ENDS_ON_PROP] || "").trim();
+        const secs = extendSeconds(node);
+        extText.textContent = "";
+        extText.appendChild(el("b", null, `Continues ${file}${secs ? ` (${secs.toFixed(1)} s)` : ""}. `));
+        extText.appendChild(el("span", null, ends
+            ? `Clip ends on: ${ends}`
+            : "Clip ends on: (not noted yet; describe it in the Extend tab)"));
+    }
 
     const beat = el("textarea", "r2-beat");
     beat.placeholder = "What happens in this hop: who, where, the action, what is heard. @tags cite refs.";
@@ -473,6 +588,7 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
         }
         const s = shots[active];
         if (!s) return;
+        invalidateClearUndo();
         applyFormToShot(s);
         writePlan(node, shots);
         idEl.textContent = s.id || `s${active + 1}`;
@@ -535,6 +651,7 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
         flush();
         const s = shots[active];
         if (!s) return;
+        invalidateClearUndo();
         s.locked = !s.locked;
         writePlan(node, shots);
         render();
@@ -544,6 +661,7 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
         flush();
         const s = shots[active];
         if (!s) return;
+        invalidateClearUndo();
         const copy = JSON.parse(JSON.stringify(s));
         copy.id = freeId(shots);
         copy.locked = false;
@@ -552,10 +670,10 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
         pick(active + 1);
         onChange?.();
     });
-    delBtn.addEventListener("click", () => {
-        flush();
-        if (!shots.length) return;
-        shots.splice(active, 1);
+    /* The post-delete tail, shared by delBtn and clear (R1.2): write the plan,
+     * fall back to Simple when the last shot goes and a prompt exists, persist,
+     * redraw, notify. One copy, so clear cannot drift from delete. */
+    function afterShotRemoval() {
         active = Math.max(0, Math.min(active, shots.length - 1));
         writePlan(node, shots);
         if (!shots.length && readPrompt(node).trim()) {
@@ -565,9 +683,17 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
         render();
         onSelect?.(active);
         onChange?.();
+    }
+    delBtn.addEventListener("click", () => {
+        flush();
+        if (!shots.length) return;
+        invalidateClearUndo();
+        shots.splice(active, 1);
+        afterShotRemoval();
     });
     addBtn.addEventListener("click", () => {
         flush();
+        invalidateClearUndo();
         if (mode !== "shots") setMode("shots");
         const s = blankShot(shots.length);
         s.id = freeId(shots);
@@ -591,6 +717,7 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
 
     function setMode(next) {
         flush();
+        invalidateClearUndo();
         node.properties ??= {};
         const target = next === "simple" ? "simple" : "shots";
         if (target === "simple") {
@@ -663,8 +790,19 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
     /* -- render ----------------------------------------------------------- */
     function updateChips() {
         chips.textContent = "";
+        paintExtStrip();
         if (mode === "simple") return;
         const range = getRenderRange();
+        const srcFile = extendFile(node);
+        if (srcFile) {
+            // Locked source block: never selectable, retaken or deleted here.
+            const secs = extendSeconds(node);
+            const src = el("span", "r2-hop r2-hop-src");
+            src.title = `Source clip ${srcFile}${secs ? ` \u00b7 ${secs.toFixed(1)} s` : ""}. `
+                + "Locked: hop 1 continues it. Change it in the Extend tab.";
+            src.append(el("b", null, "SRC"), el("span", "d", secs ? `${secs.toFixed(1)} s` : "clip"));
+            chips.appendChild(src);
+        }
         shots.forEach((s, i) => {
             const shotNo = i + 1;
             const soloed = range.from === shotNo && range.through === shotNo;
@@ -683,6 +821,12 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
         add.title = "Append a shot";
         add.addEventListener("click", () => addBtn.click());
         chips.appendChild(add);
+        if (shots.length) {
+            // A delete during the 3 s arm window changes the count: disarm
+            // rather than clear a different number than the label promised.
+            if (clearTimer && armedN !== shots.length) disarmClear();
+            chips.appendChild(clearBtn);
+        }
     }
 
     function render() {
@@ -808,6 +952,7 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
             return;
         }
         jsonErr.hidden = true;
+        invalidateClearUndo();
         shots = parsed;
         if (mode === "simple" && parsed.length) {
             node.properties ??= {};
@@ -826,6 +971,7 @@ export function createScriptPane(node, { onChange, onSelect } = {}) {
         w.value = rawEl.value;
         try { w.callback?.(w.value, node.graph?.canvas, node); } catch (_) { /* */ }
         node.graph?.setDirtyCanvas?.(true, true);
+        invalidateClearUndo();
         if (parsePlan(rawEl.value) !== null) {
             render();
             onChange?.();

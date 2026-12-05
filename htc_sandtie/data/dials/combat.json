@@ -8,7 +8,7 @@
       "id": "combat_jab_cross_uppercut",
       "label": "Boxing — 1-2 Jab-Cross -> Duck Hook -> Knockout Uppercut & Sweat Spray",
       "group": "Martial Arts & Hand-to-Hand",
-      "rule": "Frame a dynamic three-quarter medium shot in a tight fighting stance with fists raised guarding the chin. In Beat 1, snap a crisp left jab followed immediately by a full-hip-rotation right cross straight toward the foreground with sharp exhales (`(DIALOGUE) ... <d>[sharp, explosive fighter exhale] Hah—! Tshh!!</d>`). in Beat 2, duck low beneath a swinging strike, pivot on the front foot, and drive a devastating left liver hook into a rising right uppercut that blasts a visible mist of glistening sweat droplets into the air. in Beat 3, roll the shoulders back, wipe a thumb across the lower lip with a fierce, victorious smirk, and beckon the camera lens closer (`(DIALOGUE) ... <d>[cocky, breathless taunt] Is that all you got?! Come on~!!</d>`).",
+      "rule": "Frame a dynamic three-quarter medium shot with <Subject 1> in a tight fighting stance on screen-left facing an opponent on screen-right, fists raised guarding the chin. In Beat 1, <Subject 1> snaps a crisp left jab followed immediately by a full-hip-rotation right cross straight toward the opponent with sharp exhales (`(DIALOGUE) ... <d>[sharp, explosive fighter exhale] Hah—! Tshh!!</d>`). in Beat 2, <Subject 1> ducks low beneath a swinging strike, pivots on the front foot, and drives a devastating left liver hook into a rising right uppercut that blasts a visible mist of glistening sweat droplets into the air. in Beat 3, <Subject 1> rolls their shoulders back, wipes a thumb across their lower lip with a fierce, victorious smirk, and beckons the camera lens closer (`(DIALOGUE) ... <d>[cocky, breathless taunt] Is that all you got?! Come on~!!</d>`).",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
@@ -20,7 +20,7 @@
       "id": "combat_spinning_roundhouse",
       "label": "Martial Arts — 360° Spinning Hook Kick -> Guard Smash -> Stance Lock",
       "group": "Martial Arts & Hand-to-Hand",
-      "rule": "Frame a medium-wide action shot capturing full-body footwork and crisp rotational kick mechanics. In Beat 1, shift weight onto the lead foot, chamber the rear knee high, and whip a fast lead roundhouse kick across the frame (`(DIALOGUE) ... <d>[fierce martial arts kiai] Hyaaah--!!</d>`). in Beat 2, plant the foot and torque the torso through ONE crisp clockwise airborne spinning hook kick whose heel slices cleanly through the air toward the lens kicking up floor dust and sweat spray. in Beat 3, plant both boots firmly in a low wide-legged martial arts horse stance, snap the lead knife-hand guard steady toward the camera lens, and lock an unblinking glare (`(DIALOGUE) ... <d>[low, commanding warrior voice] Stay down... or the next one lands!!</d>`).",
+      "rule": "Frame a medium-wide action shot capturing full-body footwork with <Subject 1> anchored screen-left facing an opponent screen-right. In Beat 1, <Subject 1> shifts weight onto the lead foot, chambers the rear knee high, and whips a fast lead roundhouse kick across the frame (`(DIALOGUE) ... <d>[fierce martial arts kiai] Hyaaah--!!</d>`). in Beat 2, <Subject 1> plants the foot and torques their torso through ONE crisp clockwise airborne spinning hook kick whose heel slices cleanly across the opponent's guard kicking up floor dust and sweat spray. in Beat 3, <Subject 1> plants both boots firmly in a low wide-legged martial arts horse stance, snaps a knife-hand guard steady toward the camera lens, and locks an unblinking glare (`(DIALOGUE) ... <d>[low, commanding warrior voice] Stay down... or the next one lands!!</d>`).",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
@@ -32,7 +32,7 @@
       "id": "combat_muay_thai_clinch_knee",
       "label": "Muay Thai — Double Neck Clinch -> Flying Knee -> Spinning Elbow Slash",
       "group": "Martial Arts & Hand-to-Hand",
-      "rule": "Frame a visceral medium close-up of brutal close-range Muay Thai striking. In Beat 1, lunge forward and clamp both hands in a tight plum clinch behind the opponent's neck, yanking downward while driving a piston right knee strike straight up into the midsection. in Beat 2, release the clinch, step inside on the lead foot, and whip a razor-sharp horizontal spinning back-elbow across the foreground that sends a spray of sweat beads catching the rim light (`(DIALOGUE) ... <d>[guttural, explosive strike roar] Owww-EEEEE!! Raaagh!!</d>`). in Beat 3, raise both taped fists high in a traditional Muay Thai guard, bouncing lightly on the toes while glaring straight down into the lens (`(DIALOGUE) ... <d>[adrenaline-fueled, breathless challenge] Step back in the ring!! Let's go~!!</d>`).",
+      "rule": "Frame a visceral medium-wide action shot framing full head-to-knee stance with clear headroom, with <Subject 1> anchored screen-left facing an opponent screen-right. In Beat 1, <Subject 1> lunges forward and clamps both hands in a tight plum clinch behind the opponent's neck, yanking downward while driving a piston right knee strike straight up into the midsection. in Beat 2, <Subject 1> releases the clinch, steps inside on the lead foot, and whips a razor-sharp horizontal spinning back-elbow across the opponent's jaw that sends a spray of sweat beads catching the rim light (`(DIALOGUE) ... <d>[guttural, explosive strike roar] Owww-EEEEE!! Raaagh!!</d>`). in Beat 3, <Subject 1> raises both taped fists high in a traditional Muay Thai guard, bouncing lightly on their toes while glaring straight into the lens (`(DIALOGUE) ... <d>[adrenaline-fueled, breathless challenge] Step back in the ring!! Let's go~!!</d>`).",
       "aspect_best": "9:16",
       "aspect_badge": "📱 9:16",
       "aspect_tip": "📱 BEST RESOLUTION: 9:16 Portrait (768×1344) — Vertical Y-axis stunt/combat (high kicks, uppercuts, sky drops, towering avatars, or tight stairwell/elevator quarters) stacks cleanly in 9:16.",
@@ -44,7 +44,7 @@
       "id": "combat_wing_chun_chain_palm",
       "label": "Kung Fu — Wing Chun Trapping Hands -> Rapid Chain Punches -> Double-Palm Blast",
       "group": "Martial Arts & Hand-to-Hand",
-      "rule": "Frame a tight medium shot focused on lightning-fast centerline hand choreography. In Beat 1, slide into a narrow centerline stance and execute crisp Pak-Sao and Lap-Sao trapping-hand deflections with audible forearm skin-slaps. in Beat 2, unleash a blinding, high-velocity flurry of vertical-fist chain punches straight toward the camera lens before sinking the hips and driving both open palms forward in a thunderous double-palm chest blast that ripples the air (`(DIALOGUE) ... <d>[focused, explosive kung fu shout] Haaah—!! Yah!!</d>`). in Beat 3, draw one open hand back beside the hip while holding the lead palm upright toward the lens in calm, unshakeable mastery (`(DIALOGUE) ... <d>[calm, ice-cold master tone] Too slow... your defense is wide open.</d>`).",
+      "rule": "Frame a tight medium shot focused on centerline hand choreography with <Subject 1> screen-left facing an incoming opponent screen-right. In Beat 1, <Subject 1> slides into a narrow centerline stance and executes crisp Pak-Sao and Lap-Sao trapping-hand deflections with audible forearm skin-slaps. in Beat 2, <Subject 1> unleashes a blinding, high-velocity flurry of vertical-fist chain punches straight into the opponent's guard before sinking the hips and driving both open palms forward in a thunderous double-palm chest blast (`(DIALOGUE) ... <d>[focused, explosive kung fu shout] Haaah—!! Yah!!</d>`). in Beat 3, <Subject 1> draws one open hand back beside the hip while holding the lead palm upright toward the lens in calm mastery (`(DIALOGUE) ... <d>[calm, ice-cold master tone] Too slow... your defense is wide open.</d>`).",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
@@ -56,7 +56,7 @@
       "id": "combat_flying_superman_punch",
       "label": "MMA — Cage/Wall Kick-Off -> Airborne Superman Punch -> Camera Roar",
       "group": "Martial Arts & Hand-to-Hand",
-      "rule": "Frame a low-angle dynamic medium-wide shot. In Beat 1, sprint two steps forward, plant one foot high against the wall or cage mesh, and push off into mid-air. in Beat 2, extend the rear leg backward for counterbalance while cocking and driving the right fist forward in a full-extension airborne Superman punch straight toward the camera lens with a shockwave of dust and sweat (`(DIALOGUE) ... <d>[explosive, roaring battle cry] BOOOOOM~!!</d>`). in Beat 3, land solidly on both feet, thump the chest with a clenched fist, and lean straight into the lens with wild, adrenaline-charged eyes (`(DIALOGUE) ... <d>[hyped, booming victory shout] One shot!! Lights out, baby!!</d>`).",
+      "rule": "Frame a low-angle dynamic medium-wide shot with <Subject 1> charging from screen-left toward an opponent screen-right. In Beat 1, <Subject 1> sprints two steps forward, plants one foot high against the wall cage mesh, and pushes off into mid-air. in Beat 2, <Subject 1> extends the rear leg backward for counterbalance while driving the right fist forward in a full-extension airborne Superman punch straight into the opponent's guard with a burst of dust and sweat (`(DIALOGUE) ... <d>[explosive, roaring battle cry] BOOOOOM~!!</d>`). in Beat 3, <Subject 1> lands solidly on both feet, thumps their chest with a clenched fist, and glares straight into the lens (`(DIALOGUE) ... <d>[hyped, booming victory shout] One shot!! Lights out, baby!!</d>`).",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
@@ -68,7 +68,7 @@
       "id": "combat_axe_kick_drop",
       "label": "Taekwondo — High Vertical Axe-Kick Heel Drop -> Floor Crack -> Beckon",
       "group": "Martial Arts & Hand-to-Hand",
-      "rule": "Frame a full-to-medium shot highlighting extreme leg flexibility and vertical impact. In Beat 1, pivot sideways and swing the extended right leg straight up past shoulder height until the heel hovers above head level. in Beat 2, whip the raised leg straight down like a falling guillotine in a brutal axe kick that slams into the floor, cracking the surface tiles and kicking up a radial puff of dust (`(DIALOGUE) ... <d>[sharp, fierce kiai] HAAAH—!!</d>`). in Beat 3, hold the split-stance poise, hook two fingers toward the camera lens in a classic 'bring it on' gesture, and flash a fearless smirk (`(DIALOGUE) ... <d>[playful, arrogant smirk] My reach is longer than you think~!</d>`).",
+      "rule": "Frame a full-to-medium vertical action shot keeping head to boots in view as <Subject 1> faces forward-right. In Beat 1, <Subject 1> pivots sideways and swings the extended right leg straight up past shoulder height until the heel hovers above head level. in Beat 2, <Subject 1> whips the raised leg straight down like a falling guillotine in a brutal axe kick that slams into the floor, cracking the surface tiles and kicking up a radial puff of dust (`(DIALOGUE) ... <d>[sharp, fierce kiai] HAAAH—!!</d>`). in Beat 3, <Subject 1> holds the split-stance poise, hooks two fingers toward the camera lens in a 'bring it on' gesture, and flashes a fearless smirk (`(DIALOGUE) ... <d>[playful, arrogant smirk] My reach is longer than you think~!</d>`).",
       "aspect_best": "9:16",
       "aspect_badge": "📱 9:16",
       "aspect_tip": "📱 BEST RESOLUTION: 9:16 Portrait (768×1344) — Vertical Y-axis stunt/combat (high kicks, uppercuts, sky drops, towering avatars, or tight stairwell/elevator quarters) stacks cleanly in 9:16.",
@@ -80,7 +80,7 @@
       "id": "combat_counter_parry_rib_shot",
       "label": "Street Fight — Slip Dodge -> Forearm Parry -> Liver Hook & Backfist",
       "group": "Martial Arts & Hand-to-Hand",
-      "rule": "Frame a gritty close-medium shot with raw street-fight intensity. In Beat 1, slip the head sharply to the outside as a strike whizzes past the cheek, slapping the incoming wrist aside with a crisp inside forearm parry. in Beat 2, sink the knees and dig a vicious left hook into the ribs followed immediately by a snapping spinning backfist across the foreground (`(DIALOGUE) ... <d>[gritty, breathless grunt and bark] Ughh—! Take THAT!!</d>`). in Beat 3, shake out the knuckles of the striking hand, spit to the side, and step right up to the camera lens with a dangerous scowl (`(DIALOGUE) ... <d>[low, menacing street growl] Stay on the pavement where you belong.</d>`).",
+      "rule": "Frame a gritty close-medium shot with <Subject 1> screen-left facing an attacking opponent screen-right. In Beat 1, <Subject 1> slips their head sharply to the outside as a punch whizzes past the cheek, slapping the incoming wrist aside with a crisp inside forearm parry. in Beat 2, <Subject 1> sinks the knees and digs a vicious left hook into the opponent's ribs followed immediately by a snapping spinning backfist across their jaw (`(DIALOGUE) ... <d>[gritty, breathless grunt and bark] Ughh—! Take THAT!!</d>`). in Beat 3, <Subject 1> shakes out their knuckles and steps closer to the camera lens with a fierce scowl (`(DIALOGUE) ... <d>[low, menacing street growl] Stay on the pavement where you belong.</d>`).",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
@@ -92,7 +92,7 @@
       "id": "combat_drunken_weave_strike",
       "label": "Evasive Weave — Swaying Slip-Dodge Combo -> Whip-Backfist -> Cheeky Wink",
       "group": "Martial Arts & Hand-to-Hand",
-      "rule": "Frame a medium shot showcasing fluid, unpredictable head movement and counter-striking. In Beat 1, keep hands loose and low, weaving the head and upper torso smoothly left, right, and backward to slip three consecutive strikes by millimeters with an amused grin. in Beat 2, snap from the backward lean into a sudden lightning-fast whip-backfist and palm heel strike straight at the lens (`(DIALOGUE) ... <d>[laughing, teasing strike] Missed me...missed me... BAM~!!</d>`). in Beat 3, tap the side of their temple with one index finger, wink directly at the camera lens, and laugh (`(DIALOGUE) ... <d>[bratty, victorious chuckle] Ahaha~! You cannot even touch me!!</d>`).",
+      "rule": "Frame a medium shot with <Subject 1> screen-left facing an opponent swinging from screen-right. In Beat 1, <Subject 1> keeps hands loose and low, weaving head and upper torso smoothly left, right, and backward to slip three consecutive strikes by millimeters with an amused grin. in Beat 2, <Subject 1> snaps from the backward lean into a sudden lightning-fast whip-backfist and palm heel strike straight into the opponent's chest (`(DIALOGUE) ... <d>[laughing, teasing strike] Missed me...missed me... BAM~!!</d>`). in Beat 3, <Subject 1> taps the side of their temple with one index finger, winks directly at the camera lens, and laughs (`(DIALOGUE) ... <d>[bratty, victorious chuckle] Ahaha~! You cannot even touch me!!</d>`).",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
@@ -104,7 +104,7 @@
       "id": "combat_judo_hip_throw",
       "label": "Grappling — Collar-and-Sleeve Grip -> Explosive Hip Throw -> Mat Slam",
       "group": "Grappling, Wrestling & Catfight",
-      "rule": "Frame a medium-wide two-person shot capturing full throwing leverage and mat impact. In Beat 1, <Subject 1> lunges in to seize a tight two-handed grip on the opponent's collar and sleeve, breaking their balance forward. in Beat 2, <Subject 1> pivots 180 degrees to sink their hips low beneath the opponent's center of gravity and heaves them clean up and over their back in a textbook Judo hip throw, slamming them flat onto the floor with a heavy dust shockwave (`(DIALOGUE) ... <d>[explosive throwing exertion roar] HNGHHH—YAAAH!!</d>`). in Beat 3, <Subject 1> drops one knee onto the pinned opponent's chest, retains the wrist lock, and looks straight up into the camera lens with triumphant authority (`(DIALOGUE) ... <d>[commanding, breathless triumph] Pinned!! Tap out right now~!!</d>`).",
+      "rule": "Frame a medium-wide two-person shot capturing full throwing leverage and mat impact, with <Subject 1> anchored screen-left facing screen-right and the opponent standing opposite screen-right facing screen-left. In Beat 1, <Subject 1> lunges forward to seize a tight two-handed grip on the opponent's collar and sleeve, pulling them off balance toward screen-left. in Beat 2, <Subject 1> pivots 180 degrees to sink their hips low beneath the opponent's center of gravity and heaves them clean up and over their hip in a textbook Judo throw, slamming them flat onto the floor on screen-left (`(DIALOGUE) ... <d>[explosive throwing exertion roar] HNGHHH—YAAAH!!</d>`). in Beat 3, <Subject 1> drops one knee onto the pinned opponent's chest, retains the wrist lock, and looks straight up into the camera lens with triumphant authority (`(DIALOGUE) ... <d>[commanding, breathless triumph] Pinned!! Tap out right now~!!</d>`).",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
@@ -116,7 +116,7 @@
       "id": "combat_spear_tackle_ground_pound",
       "label": "Brawl — Full-Speed Spear Tackle -> Crash Impact -> Mounted Ground-and-Pound",
       "group": "Grappling, Wrestling & Catfight",
-      "rule": "Frame a high-adrenaline medium shot. In Beat 1, <Subject 1> lowers their shoulder and explodes forward across the room, driving straight into the opponent's waist in a bone-rattling spear tackle. in Beat 2, both crash down onto the floor in a tangle of limbs, and <Subject 1> scrambles immediately into high full mount, raining down alternating left-and-right hammerfists (`(DIALOGUE) ... <d>[ferocious, breathless brawl cries] Raaagh!! Take it—take it!!</d>`). in Beat 3, <Subject 1> grabs two fistfuls of the pinned opponent's collar, pulls them up inches from their face, and glares straight at the camera lens heaving for breath (`(DIALOGUE) ... <d>[fierce, dominant snarl] Yield!! Say you give up!!</d>`).",
+      "rule": "Frame a high-adrenaline medium-wide side shot keeping full bodies and floor visible, with <Subject 1> screen-left facing an opponent standing screen-right. In Beat 1, <Subject 1> lowers their shoulder and explodes rightward across the floor, driving squarely into the opponent's midsection in a bone-rattling spear tackle. in Beat 2, both crash down onto the floor on screen-right as <Subject 1> scrambles immediately astride the opponent's torso into high full mount, raining down alternating left-and-right hammerfists (`(DIALOGUE) ... <d>[ferocious, breathless brawl cries] Raaagh!! Take it—take it!!</d>`). in Beat 3, <Subject 1> grabs two fistfuls of the pinned opponent's collar, pulls them up inches from their face, and glares fiercely heaving for breath (`(DIALOGUE) ... <d>[fierce, dominant snarl] Yield!! Say you give up!!</d>`).",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
@@ -128,7 +128,7 @@
       "id": "combat_rear_naked_choke",
       "label": "Submission — Back-Take Spin -> Rear Naked Chokehold Lock -> Lens Glare",
       "group": "Grappling, Wrestling & Catfight",
-      "rule": "Frame a tight close-medium shot keeping both heads and upper torsos clearly in view. In Beat 1, <Subject 1> ducks under a wild swing, spins swiftly behind the opponent's back, and hooks one arm tightly around their throat. in Beat 2, <Subject 1> locks their right hand onto their own left bicep and places their left palm behind the opponent's head to cinch a vice-like Rear Naked Chokehold, flexing their biceps as the opponent gasps and claws at the locked forearm (`(DIALOGUE) ... <d>[intense, commanding whisper] Shhh... go to sleep now~</d>`). in Beat 3, <Subject 1> squeezes the choke tighter while staring dead into the camera lens over the opponent's shoulder with a cold, predatory smirk (`(DIALOGUE) ... <d>[icy, victorious smirk] Nowhere left to run... tap out!!</d>`).",
+      "rule": "Frame a tight close-medium shot keeping each fighter's face and upper torso clearly in view, opening with <Subject 1> screen-left facing an opponent screen-right. In Beat 1, <Subject 1> ducks under a wild swing, steps smoothly behind the opponent's back so the chest of <Subject 1> presses directly behind the opponent's shoulder blades (both facing forward-right), and wraps one forearm tightly around the opponent's throat. in Beat 2, <Subject 1> locks the right hand onto the left bicep and presses the left palm behind the opponent's head to cinch a tight Rear Naked Chokehold as the opponent claws at the locked forearm (`(DIALOGUE) ... <d>[intense, commanding whisper] Shhh... go to sleep now~</d>`). in Beat 3, <Subject 1> squeezes the choke tighter while staring into the camera lens past the opponent's shoulder with a cold smirk (`(DIALOGUE) ... <d>[icy, victorious smirk] Nowhere left to run... tap out!!</d>`).",
       "aspect_best": "9:16",
       "aspect_badge": "📱 9:16",
       "aspect_tip": "📱 BEST RESOLUTION: 9:16 Portrait (768×1344) — Vertical Y-axis stunt/combat (high kicks, uppercuts, sky drops, towering avatars, or tight stairwell/elevator quarters) stacks cleanly in 9:16.",
@@ -140,7 +140,7 @@
       "id": "combat_flying_scissor_takedown",
       "label": "Black-Widow Stunt — Airborne Thigh-Scissor Neck Wrap -> Twisting Takedown -> Pose",
       "group": "Grappling, Wrestling & Catfight",
-      "rule": "Frame a cinematic medium-wide stunt shot. In Beat 1, <Subject 1> sprints forward and leaps high into the air, wrapping both thighs in a tight scissor-lock around the opponent's neck and shoulders. in Beat 2, <Subject 1> arches and twists their torso violently mid-air to whip the opponent off their feet in a corkscrew hurricanrana takedown that slams them onto the floor (`(DIALOGUE) ... <d>[sharp, athletic exertion cry] Hup—HAH!!</d>`). in Beat 3, <Subject 1> rolls smoothly onto one knee in a three-point Black-Widow landing, flips their hair back over their shoulder, and smirks straight into the lens (`(DIALOGUE) ... <d>[sultry, effortless confidence] Too easy~ Next?</d>`).",
+      "rule": "Frame a cinematic medium-wide side stunt shot with <Subject 1> sprinting from screen-left toward an opponent standing upright screen-right. In Beat 1, <Subject 1> leaps high into the air onto the opponent's shoulders, wrapping both thighs in a tight scissor-lock around the opponent's neck and shoulders. in Beat 2, <Subject 1> arches and twists their torso violently mid-air to whip the opponent off their feet in a corkscrew hurricanrana takedown that slams them onto the floor (`(DIALOGUE) ... <d>[sharp, athletic exertion cry] Hup—HAH!!</d>`). in Beat 3, <Subject 1> rolls smoothly onto one knee in a three-point landing beside the downed opponent, flips their hair back, and smirks into the lens (`(DIALOGUE) ... <d>[sultry, effortless confidence] Too easy~ Next?</d>`).",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
@@ -158,13 +158,14 @@
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
       "domain": "combat_action",
       "duration_best": "8-12 s",
-      "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange."
+      "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange.",
+      "people": 2
     },
     {
       "id": "combat_wall_slam_collar_pin",
       "label": "Intimidation — Two-Hand Collar Slam Against Wall -> Dust Puff -> Point-Blank Threat",
       "group": "Grappling, Wrestling & Catfight",
-      "rule": "Frame a tense close-medium shot against a wall. In Beat 1, <Subject 1> lunges forward, grabs two tight fistfuls of the target's collar, and slams their back hard against the wall so plaster dust puffs into the light. in Beat 2, <Subject 1> plants one forearm across their chest to pin them flush against the wall and leans their face two inches away with blazing eyes (`(DIALOGUE) ... <d>[seething, low dangerous growl] Listen to me VERY carefully—!!</d>`). in Beat 3, <Subject 1> turns their head sharply toward the camera lens while keeping the target pinned with one arm, pointing a warning finger at the viewer (`(DIALOGUE) ... <d>[icy, commanding threat] And YOU stay out of my way, understood?!</d>`).",
+      "rule": "Frame a tense close-medium shot with <Subject 1> on screen-left facing a target backed against a solid wall on screen-right. In Beat 1, <Subject 1> lunges forward, grabs two tight fistfuls of the target's collar, and slams the target's back hard against the wall so plaster dust puffs into the light. in Beat 2, <Subject 1> plants one forearm across the target's chest to pin them flush against the wall and leans the face of <Subject 1> inches away with blazing eyes (`(DIALOGUE) ... <d>[seething, low dangerous growl] Listen to me VERY carefully—!!</d>`). in Beat 3, <Subject 1> turns toward the camera lens while keeping the target pinned against the screen-right wall with one forearm and pointing a warning finger at the viewer (`(DIALOGUE) ... <d>[icy, commanding threat] And YOU stay out of my way, understood?!</d>`).",
       "aspect_best": "9:16",
       "aspect_badge": "📱 9:16",
       "aspect_tip": "📱 BEST RESOLUTION: 9:16 Portrait (768×1344) — Vertical Y-axis stunt/combat (high kicks, uppercuts, sky drops, towering avatars, or tight stairwell/elevator quarters) stacks cleanly in 9:16.",
@@ -434,7 +435,8 @@
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
       "domain": "combat_action",
       "duration_best": "8-12 s",
-      "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange."
+      "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange.",
+      "people": 2
     },
     {
       "id": "combat_1vmany_corridor_3man_clear",
@@ -458,7 +460,8 @@
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
       "domain": "combat_action",
       "duration_best": "8-12 s",
-      "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange."
+      "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange.",
+      "people": 2
     },
     {
       "id": "combat_table_slam_collar_interrogation",
@@ -470,7 +473,8 @@
       "aspect_tip": "📱 BEST RESOLUTION: 9:16 Portrait (768×1344) — Vertical Y-axis stunt/combat (high kicks, uppercuts, sky drops, towering avatars, or tight stairwell/elevator quarters) stacks cleanly in 9:16.",
       "domain": "combat_action",
       "duration_best": "8-12 s",
-      "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange."
+      "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange.",
+      "people": 2
     },
     {
       "id": "combat_dual_pistol_slide_reload_kneel",
@@ -494,7 +498,8 @@
       "aspect_tip": "📱 BEST RESOLUTION: 9:16 Portrait (768×1344) — Vertical Y-axis stunt/combat (high kicks, uppercuts, sky drops, towering avatars, or tight stairwell/elevator quarters) stacks cleanly in 9:16.",
       "domain": "combat_action",
       "duration_best": "8-12 s",
-      "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange."
+      "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange.",
+      "people": 2
     },
     {
       "id": "combat_katana_blood_flick_sheathe_click",
@@ -764,7 +769,7 @@
       "id": "combat_anime2real_solo_leveling_arise_shadow_army",
       "label": "🖤 Anime2Real: Shadow Monarch 'ARISE' — Black-and-Blue Shadow Soldiers Rising from Floor Shadows",
       "group": "00 · Anime-to-Real-Life (Anime2Real) & Mixed-Reality VFX",
-      "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, stage the iconic live-action photorealistic Shadow Monarch summoning sequence: in Beat 1, <Subject 1> stands calm in a dark hall with glowing ice-blue eyes and extends one hand palm-down toward the pitch-black shadow pool on the floor (`(DIALOGUE) ... <d>[deep, echoing monarch command] Arise.</d>`). in Beat 2, the black floor shadow boils upward like liquid tar and solidifies into three towering, smoky-black armored shadow knights with glowing cyan eyes and plumes that charge forward and overwhelm the enemy goons. in Beat 3, <Subject 1> twirls dual glowing daggers at their sides as their shadow soldiers kneel behind them.",
+      "rule": "<Subject 1> stands anchored screen-left in a dynamic wide-medium tracking frame inside a dark hall with glowing ice-blue eyes, opponents entering screen-right. In Beat 1, <Subject 1> extends one hand palm-down toward the pitch-black shadow pool on the floor, commanding the iconic live-action photorealistic Shadow Monarch summoning (`(DIALOGUE) ... <d>[deep, echoing monarch command] Arise.</d>`). In Beat 2, the black floor shadow boils upward like liquid tar and solidifies into three towering, smoky-black armored shadow knights with glowing cyan eyes and plumes that charge forward and overwhelm the enemy goons. In Beat 3, <Subject 1> twirls dual glowing daggers at their sides as their shadow soldiers kneel behind them.",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen horizontal arena fits the hero plus flanking/rushing goons, wide sword/elemental arcs, and lateral combat travel without side-clipping.",
@@ -914,7 +919,8 @@
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen 16:9 frame gives opposing left-to-right sprint lanes for the center-frame energy collision.",
       "domain": "combat_action",
       "duration_best": "10-14 s",
-      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room."
+      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room.",
+      "people": 2
     },
     {
       "id": "combat_anime2real_stand_phantom_ora_barrage",
@@ -932,7 +938,7 @@
       "id": "combat_anime2real_sandevistan_afterimage_time_freeze_blitz",
       "label": "🌈 Anime2Real Cyberpunk Sandevistan Blitz — Spine Implant Ignites Neon Chromatic Afterimage Trail as World Freezes",
       "group": "00 · Anime-to-Real-Life (Anime2Real) & Mixed-Reality VFX",
-      "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, stage a Cyberpunk Edgerunners Sandevistan speed-blitz in dynamic three-quarter framing: in Beat 1, electric emerald-and-cyan light flares along the spine of <Subject 1> implant, shoulders, and eyes as time slows to a near-crawl with raindrops and enemy muzzle flashes hanging suspended in mid-air. in Beat 2, <Subject 1> streaks across the suspended room leaving a ribbon of 8 glowing neon-prismatic afterimage clones trailing behind every stride while delivering blazing strikes past three frozen goons. in Beat 3, <Subject 1> skids swiftly out of the glowing chromatic afterimage trail into a foreground guard with neon sparks still crackling off their shoulders as real-time snaps back and all three goons collapse simultaneously behind them.",
+      "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, stage a Cyberpunk Edgerunners Sandevistan speed-blitz in dynamic three-quarter framing: in Beat 1, electric emerald-and-cyan light flares along the spine implant, shoulders, and eyes of <Subject 1> as time slows to a near-crawl with raindrops and enemy muzzle flashes hanging suspended in mid-air. in Beat 2, <Subject 1> streaks across the suspended room leaving a ribbon of 8 glowing neon-prismatic afterimage clones trailing behind every stride while delivering blazing strikes past three frozen goons. in Beat 3, <Subject 1> skids swiftly out of the glowing chromatic afterimage trail into a foreground guard with neon sparks still crackling off their shoulders as real-time snaps back and all three goons collapse simultaneously behind them.",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
       "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen span displays the full chain of 8 chromatic afterimage clones trailing across the room.",
@@ -995,7 +1001,8 @@
       "rule": "Stage an explosive two-fighter katana duel in widescreen: in Beat 1, <Subject 1> holds the left foreground lunging forward with a two-handed diagonal upward slash while <Subject 2> holds the right side sweeping the blade into a taut cross-body steel parry that erupts in bright white-hot sparks. in Beat 2, both fighters slide backward a half-step in the blade-lock glow and whip a blinding spinning heel kick that breaks distance. in Beat 3, both settle into low opposing drawn-sword stances facing each other.",
       "domain": "combat_action",
       "duration_best": "10-14 s",
-      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room."
+      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room.",
+      "people": 2
     },
     {
       "id": "combat_s1_s2_wing_chun_trapping_exchange",
@@ -1004,7 +1011,8 @@
       "rule": "Frame a tight torso-to-hips two-shot of <Subject 1> on frame left and <Subject 2> on frame right locked at elbow range in lightning-fast Wing Chun hand trapping: in Beat 1, <Subject 1> deflects the snapping lead jab of <Subject 2> aside with a sharp open-palm open-palm forearm slap parry. in Beat 2, <Subject 1> slips under a counter hook and slaps both forearms down in a crisp forearm-to-forearm trapping bridge. in Beat 3, <Subject 1> drives an explosive open-palm strike straight into the ribs of <Subject 2> with sweat droplets misting backward off the impact.",
       "domain": "combat_action",
       "duration_best": "10-14 s",
-      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room."
+      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room.",
+      "people": 2
     },
     {
       "id": "combat_s1_s2_tag_team_combo_finisher",
@@ -1013,7 +1021,8 @@
       "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, stage a seamless two-hero tag-team brawl against rushing dark-clad attackers: in Beat 1, <Subject 1> drops low at left foreground into a spinning ankle sweep that buckles the lead attacker's knees while bracing both palms forward. in Beat 2, <Subject 2> sprints in from right midground, plants a boot into the interlaced hands of <Subject 1> to vault skyward, and blasts a devastating mid-air flying knee into the staggering attacker's jaw. in Beat 3, both heroes land cleanly back-to-back in alert guard.",
       "domain": "combat_action",
       "duration_best": "10-14 s",
-      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room."
+      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room.",
+      "people": 2
     },
     {
       "id": "combat_s1_s2_gun_disarm_wrist_lock_reversal",
@@ -1022,16 +1031,18 @@
       "rule": "Stage a close-range point-blank disarm reversal: in Beat 1, <Subject 2> on screen-right aims a matte-black pistol across at <Subject 1> on screen-left inches from the chest of <Subject 1> while <Subject 1> snaps the lead hand onto the pistol slide to push the barrel off-line and clamps the other hand over the wrist of <Subject 2>. in Beat 2, <Subject 1> pivots inside the arm of <Subject 2> in a tight inward-twisting kote-gaeshi wrist lock wrenching the pistol free into the own palm of <Subject 1>. in Beat 3, <Subject 1> spins <Subject 2> shoulders-first into the concrete pillar behind them and levels the captured pistol under the chin of <Subject 2>.",
       "domain": "combat_action",
       "duration_best": "10-14 s",
-      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room."
+      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room.",
+      "people": 2
     },
     {
       "id": "combat_s1_s2_grappling_takedown_armbar_escape",
       "label": "🤼 S1 vs S2: MMA Scramble — Single-Leg Takedown -> Guard Pass -> Spinning Armbar Escape",
       "group": "00 · Partner / Two-Subject Combat Interactions (S1 vs S2 & Tag-Team)",
-      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: stage a breathless close-range MMA grappling scramble across the mat: in Beat 1, <Subject 1> shoots low to scoop the right knee of <Subject 2> in a crisp single-leg dump onto the canvas and slices across the hips of <Subject 2> into tight side control. in Beat 2, <Subject 1> pivots over the chest of <Subject 2> trapping the extended arm between both thighs for a deep armbar stretch. in Beat 3, <Subject 2> bridges forcefully, stacks weight forward, and rolls free back to a squared guard stance.",
+      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0 across the mat in a breathless close-range MMA grappling scramble: in Beat 1, <Subject 1> drives low to scoop the right knee of <Subject 2> in a crisp single-leg dump onto the canvas and slices across the hips of <Subject 2> into tight side control. In Beat 2, <Subject 1> pivots over the chest of <Subject 2> trapping the extended arm between both thighs for a deep armbar stretch. In Beat 3, <Subject 2> bridges forcefully, stacks weight forward, and rolls free back to a squared guard stance.",
       "domain": "combat_action",
       "duration_best": "10-14 s",
-      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room."
+      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room.",
+      "people": 2
     },
     {
       "id": "combat_s1_s2_balcony_railing_struggle_flip",
@@ -1040,7 +1051,8 @@
       "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, stage a penthouse glass-balcony struggle beside glowing city bokeh: in Beat 1, <Subject 1> on screen-left and <Subject 2> on screen-right lock collar-and-wrist beside a tall glass railing as <Subject 2> shoves <Subject 1> hard backward. in Beat 2, <Subject 1> plants a heel inside the stance of <Subject 2>, twists hips deep beneath the center of gravity of <Subject 2>, and launches <Subject 2> in a high judo sweeping hip-throw arc over a low leather sofa. in Beat 3, <Subject 1> draws a sleek sidearm smoothly into a calm tactical standoff aim.",
       "domain": "combat_action",
       "duration_best": "10-14 s",
-      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room."
+      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room.",
+      "people": 2
     },
     {
       "id": "combat_s1_s2_knife_kitchen_counter_brawl",
@@ -1049,7 +1061,8 @@
       "rule": "Stage a brutal handheld close-quarters kitchen counter brawl: in Beat 1, <Subject 2> lunges from frame right slashing a gleaming tactical knife in a tight figure-eight arc while <Subject 1> at left snatches a heavy cast-iron skillet off the stove to block the steel with a metallic clang. in Beat 2, <Subject 1> whips a blinding spinning back-elbow into the jaw of <Subject 2> and traps the knife wrist against the granite island edge. in Beat 3, <Subject 1> slams <Subject 2> flat across the countertop amidst scattering fruit and glass.",
       "domain": "combat_action",
       "duration_best": "10-14 s",
-      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room."
+      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room.",
+      "people": 2
     },
     {
       "id": "combat_s1_s2_back_to_back_breach_clear",
@@ -1058,7 +1071,8 @@
       "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, anchor <Subject 1> facing front-left and <Subject 2> pressed shoulder-blade to shoulder-blade facing front-right in the center of a neon-lit corridor: in Beat 1, both hold tight back-to-back stance and fire crisp center-axis double-taps as orange muzzle flashes light their faces. in Beat 2, both pivot smoothly together through a full 360-degree clockwise sweep firing alternating crossfire bursts as gleaming brass shells spin past the lens. in Beat 3, both finish with a synchronized slide-lock magazine drop and fresh mag slap click.",
       "domain": "combat_action",
       "duration_best": "10-14 s",
-      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room."
+      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room.",
+      "people": 2
     },
     {
       "id": "combat_s1_s2_sword_vs_barehand_catch",
@@ -1067,7 +1081,8 @@
       "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: frame a razor-tense showdown between <Subject 1> and <Subject 2>: in Beat 1, <Subject 2> steps forward from the right swinging a silver katana in a fierce vertical downward cleave straight toward the crown of <Subject 1> while <Subject 1> snaps both open bare palms together to clap the flat sides of the falling steel blade dead in mid-air inches above the forehead. in Beat 2, <Subject 1> twists both wrists to wrench the hilt off-balance and drives a punishing upward knee into the midsection of <Subject 2>. in Beat 3, <Subject 1> strips the blade free and snaps a crisp hilt strike against the jaw of <Subject 2>.",
       "domain": "combat_action",
       "duration_best": "10-14 s",
-      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room."
+      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room.",
+      "people": 2
     },
     {
       "id": "combat_s1_s2_chair_toss_barroom_counter",
@@ -1076,7 +1091,8 @@
       "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, stage an explosive barroom duel: in Beat 1, <Subject 2> swings a heavy wooden barstool from right midground while <Subject 1> steps inside the swing with one forearm raised to block. in Beat 2, <Subject 1> ducks low beneath a spinning follow-up bottle slash that shatters against the wooden bar wall behind and drives a shoulder deep into the ribs of <Subject 2>. in Beat 3, <Subject 1> hoists and slams <Subject 2> straight through a low oak table in an eruption of flying splinters and spilled amber liquid.",
       "domain": "combat_action",
       "duration_best": "10-14 s",
-      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room."
+      "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Gives opening stance, impact VFX, and heroic finish clean breathing room.",
+      "people": 2
     },
     {
       "id": "combat_env_hallway_wall_run_kick",
@@ -1181,7 +1197,7 @@
       "id": "combat_lucha_hurricanrana_ddt_slam",
       "label": "🤼 Grappling: Springboard Rope Leap -> Mid-Air Headscissor Hurricanrana Takedown",
       "group": "Grappling, Wrestling & Catfight",
-      "rule": "Stage an acrobatic wrestling takedown: in Beat 1, <Subject 1> bounds onto an elevated turnbuckle or concrete ledge and springs backward high into the air. in Beat 2, <Subject 1> scissors both agile thighs tightly around the standing opponent's shoulders and neck, snapping hips forward in a blistering rotational hurricanrana whip. in Beat 3, the opponent flips head-over-heels crashing onto the canvas with a booming mat impact as <Subject 1> pops up ready.",
+      "rule": "Frame a wide-medium side-profile stunt shot with <Subject 1> on screen-left facing a standing opponent on screen-right: in Beat 1, <Subject 1> bounds onto a raised concrete ledge on screen-left and springs backward high into the air toward screen-right. in Beat 2, <Subject 1> scissors both agile thighs tightly around the standing opponent's shoulders and neck, snapping hips forward in a blistering rotational hurricanrana whip. in Beat 3, the opponent flips head-over-heels crashing onto the mat on screen-right with a booming impact as <Subject 1> pops up ready.",
       "domain": "combat_action",
       "duration_best": "8-12 s",
       "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange."
@@ -1199,7 +1215,7 @@
       "id": "combat_dominant_collar_wall_choke_slam",
       "label": "😈 Grappling: One-Hand Throat Grip Wall Pin -> Feet Lifted Off Floor -> Heavy Drop",
       "group": "Grappling, Wrestling & Catfight",
-      "rule": "Frame a low-angle power shot: in Beat 1, <Subject 1> closes distance in two deliberate strides, clamps one firm hand squarely around the opponent's throat, and drives their shoulders back cracking against the concrete wall. in Beat 2, <Subject 1> effortlessly hoists the pinned opponent several inches off the ground while holding calm unblinking eye contact. in Beat 3, <Subject 1> releases the grip dropping the opponent heavily onto the floor.",
+      "rule": "Frame a low-angle medium-full side-three-quarter shot framing full head-to-toe standing height with clear headroom and a solid concrete wall on screen-right: <Subject 1> stands screen-left facing the opponent pinned against the wall on screen-right. In Beat 1, <Subject 1> closes distance in two deliberate strides, clamps one firm hand squarely around the opponent's throat, and drives the opponent's shoulders back hard against the concrete wall. in Beat 2, with both boots of <Subject 1> planted firmly on the floor, <Subject 1> hoists the pinned opponent straight upward so the opponent's feet dangle several inches off the floor against the wall while holding calm unblinking eye contact. in Beat 3, <Subject 1> releases the grip dropping the opponent heavily onto the floor.",
       "domain": "combat_action",
       "duration_best": "8-12 s",
       "duration_tip": "⏱ BEST LENGTH: 8–12 s (192–294f) — Crisp 3-beat combat exchange."
@@ -1381,7 +1397,8 @@
       "domain": "combat_action",
       "aspect_best": "16:9",
       "duration_best": "10-14 s",
-      "rule": "Frame a crisp wide-medium two-shot: in Beat 1, <Subject 1> lunges from screen-left with a gleaming katana while <Subject 2> whips a hardwood bo-staff in a two-handed diagonal parry sending sparks flying. in Beat 2, <Subject 1> ducks smoothly beneath the sweeping horizontal staff spin of <Subject 2>. in Beat 3, <Subject 1> steps inside guard stopping the katana edge cleanly an inch from the collar of <Subject 2>."
+      "rule": "Frame a crisp wide-medium two-shot: in Beat 1, <Subject 1> lunges from screen-left with a gleaming katana while <Subject 2> whips a hardwood bo-staff in a two-handed diagonal parry sending sparks flying. in Beat 2, <Subject 1> ducks smoothly beneath the sweeping horizontal staff spin of <Subject 2>. in Beat 3, <Subject 1> steps inside guard stopping the katana edge cleanly an inch from the collar of <Subject 2>.",
+      "people": 2
     },
     {
       "id": "action_s1_s2_back_to_back_reload_sweep",
@@ -1390,7 +1407,8 @@
       "domain": "combat_action",
       "aspect_best": "16:9",
       "duration_best": "8-12 s",
-      "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, orbit smoothly 180 degrees around <Subject 1> and <Subject 2> standing back-to-back (<Subject 1> facing screen-left, <Subject 2> facing screen-right): in Beat 1, both drop spent pistol magazines simultaneously with crisp metallic clatter. in Beat 2, slap fresh mags home in unison and rack slides. in Beat 3, step outward into mirrored two-handed firing stances sweeping opposing corridors."
+      "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, orbit smoothly 180 degrees around <Subject 1> and <Subject 2> standing back-to-back (<Subject 1> facing screen-left, <Subject 2> facing screen-right): in Beat 1, both drop spent pistol magazines simultaneously with crisp metallic clatter. in Beat 2, slap fresh mags home in unison and rack slides. in Beat 3, step outward into mirrored two-handed firing stances sweeping opposing corridors.",
+      "people": 2
     },
     {
       "id": "action_parkour_stairwell_railing_drop",
@@ -1439,7 +1457,8 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — Weightless canopy balance and sword exchanges.",
-      "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, millisecond-paced wire-fu wuxia sword duel high in swaying green bamboo: At 00:00.000-00:02.600, <Subject 1> and <Subject 2> balance effortlessly atop slender bending bamboo stalks in mist, flowing silk robes rippling in wind. At 00:02.600-00:06.000, both spring simultaneously across empty air, clashing slender jian blades mid-flight in a shower of metallic rings and severed bamboo leaves. At 00:06.000-00:09.500, <Subject 1> twists gracefully around a downward slash, kicks off a flexing trunk to reverse momentum, and locks cross-hilts with <Subject 2> inches from each other's eyes. At 00:09.500-00:12.500, both push apart cleanly onto opposite bamboo crowns and settle into poised stillness."
+      "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, millisecond-paced wire-fu wuxia sword duel high in swaying green bamboo: At 00:00.000-00:02.600, <Subject 1> and <Subject 2> balance effortlessly atop slender bending bamboo stalks in mist, flowing silk robes rippling in wind. At 00:02.600-00:06.000, both spring simultaneously across empty air, clashing slender jian blades mid-flight in a shower of metallic rings and severed bamboo leaves. At 00:06.000-00:09.500, <Subject 1> twists gracefully around a downward slash, kicks off a flexing trunk to reverse momentum, and locks cross-hilts with <Subject 2> inches from each other's eyes. At 00:09.500-00:12.500, both push apart cleanly onto opposite bamboo crowns and settle into poised stillness.",
+      "people": 2
     },
     {
       "id": "uber_fight_ipman_wingchun_chain_blitz",
@@ -1479,7 +1498,8 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — Iaido charge, flash-step, and delayed shockwave.",
-      "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, millisecond-paced Anime2Real live-action VFX sword clash: At 00:00.000-00:02.200, framing tight on <Subject 1> alone, <Subject 1> holds already coiled in a low iaido draw stance with thumb clicking the katana guard as glowing kinetic air ripples around footwear. At 00:02.200-00:05.400, <Subject 1> erupts forward in a blinding sonic-boom flash-step streak leaving a brief dust ring, colliding mid-air with <Subject 2> across seven rapid-fire spark-grid blade parries. At 00:05.400-00:09.200, both land opposite each other sliding footwear across cracked pavement as delayed luminous slash-ribbons tear through the air behind. At 00:09.200-00:12.500, <Subject 1> snaps a crisp chiburi blade flick and slides the steel smoothly home until the tsuba clicks shut."
+      "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, millisecond-paced Anime2Real live-action VFX sword clash: At 00:00.000-00:02.200, framing tight on <Subject 1> alone, <Subject 1> holds already coiled in a low iaido draw stance with thumb clicking the katana guard as glowing kinetic air ripples around footwear. At 00:02.200-00:05.400, <Subject 1> erupts forward in a blinding sonic-boom flash-step streak leaving a brief dust ring, colliding mid-air with <Subject 2> across seven rapid-fire spark-grid blade parries. At 00:05.400-00:09.200, both land opposite each other sliding footwear across cracked pavement as delayed luminous slash-ribbons tear through the air behind. At 00:09.200-00:12.500, <Subject 1> snaps a crisp chiburi blade flick and slides the steel smoothly home until the tsuba clicks shut.",
+      "people": 2
     },
     {
       "id": "uber_fight_kingsman_bar_360_onetake",
@@ -1519,7 +1539,8 @@
       "aspect_best": "16:9",
       "duration_best": "10-14 s",
       "duration_tip": "⏱ BEST LENGTH: 10–14 s (241–345f) — Footwork read, counter-hook, and headkick KO.",
-      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: millisecond-paced championship MMA octagon exchange: At 00:00.000-00:02.200, <Subject 1> and <Subject 2> circle crisply under overhead arena spotlights, feinting jabs and checking low calf kicks. At 00:02.200-00:05.400, <Subject 2> lunges with an overhand right—<Subject 1> slips outside the punch and fires a razor-sharp counter check-hook that snaps the head of <Subject 2> sideways with flying sweat mist. At 00:05.400-00:08.800, <Subject 1> follows immediately with a feinted body-cross into a whipping rear high headkick landing flush on the jawline with thunderous impact. At 00:08.800-00:11.500, <Subject 2> drops to the canvas as the referee sprints in waving arms while <Subject 1> backs smoothly toward the cage."
+      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: millisecond-paced championship MMA octagon exchange: At 00:00.000-00:02.200, <Subject 1> and <Subject 2> circle crisply under overhead arena spotlights, feinting jabs and checking low calf kicks. At 00:02.200-00:05.400, <Subject 2> lunges with an overhand right—<Subject 1> slips outside the punch and fires a razor-sharp counter check-hook that snaps the head of <Subject 2> sideways with flying sweat mist. At 00:05.400-00:08.800, <Subject 1> follows immediately with a feinted body-cross into a whipping rear high headkick landing flush on the jawline with thunderous impact. At 00:08.800-00:11.500, <Subject 2> drops to the canvas as the referee sprints in waving arms while <Subject 1> backs smoothly toward the cage.",
+      "people": 2
     },
     {
       "id": "uber_fight_subway_car_pole_swing_brawl",
@@ -1559,7 +1580,8 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — Rain-spray blade arcs and reflection duel.",
-      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: millisecond-paced rain-soaked rooftop katana duel: At 00:00.000-00:02.400, <Subject 1> and <Subject 2> face off across neon-reflecting rooftop puddles in driving rain, water dripping from poised katana tips. At 00:02.400-00:06.000, both dash forward sending twin sheets of rainwater spraying sideways, blades colliding in three blinding spark-bursting parries. At 00:06.000-00:09.600, <Subject 1> ducks beneath a horizontal slash that slices a rooftop vent, counters with a sweeping upward arc that knocks the guard of <Subject 2> wide. At 00:09.600-00:12.500, <Subject 1> halts the wet steel edge inches from the collarbone of <Subject 2> while rain streams down both blades."
+      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: millisecond-paced rain-soaked rooftop katana duel: At 00:00.000-00:02.400, <Subject 1> and <Subject 2> face off across neon-reflecting rooftop puddles in driving rain, water dripping from poised katana tips. At 00:02.400-00:06.000, both dash forward sending twin sheets of rainwater spraying sideways, blades colliding in three blinding spark-bursting parries. At 00:06.000-00:09.600, <Subject 1> ducks beneath a horizontal slash that slices a rooftop vent, counters with a sweeping upward arc that knocks the guard of <Subject 2> wide. At 00:09.600-00:12.500, <Subject 1> halts the wet steel edge inches from the collarbone of <Subject 2> while rain streams down both blades.",
+      "people": 2
     },
     {
       "id": "uber_fight_library_ladder_stair_parkour",
@@ -1599,7 +1621,8 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — Snow-spray footwork and polearm sweeps.",
-      "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, millisecond-paced moonlit snowy bamboo weapon duel: At 00:00.000-00:02.400, <Subject 1> holds a gleaming katana low while <Subject 2> spins a long tasseled steel-tipped spear, kicking up fresh white powder snow. At 00:02.400-00:06.000, <Subject 2> fires three rapid spear thrusts that <Subject 1> deflects with circular blade parries, slicing snow-laden bamboo stalks in half. At 00:06.000-00:09.600, <Subject 1> leaps over a sweeping low shaft strike, runs two steps along the flexing spear shaft itself, and snaps a spinning kick to the shoulder of <Subject 2>. At 00:09.600-00:12.500, both slide apart in crisp snow spray settling into opposite stances."
+      "rule": "In a dynamic wide-medium tracking frame with <Subject 1> anchored screen-left and opponents entering screen-right, millisecond-paced moonlit snowy bamboo weapon duel: At 00:00.000-00:02.400, <Subject 1> holds a gleaming katana low while <Subject 2> spins a long tasseled steel-tipped spear, kicking up fresh white powder snow. At 00:02.400-00:06.000, <Subject 2> fires three rapid spear thrusts that <Subject 1> deflects with circular blade parries, slicing snow-laden bamboo stalks in half. At 00:06.000-00:09.600, <Subject 1> leaps over a sweeping low shaft strike, runs two steps along the flexing spear shaft itself, and snaps a spinning kick to the shoulder of <Subject 2>. At 00:09.600-00:12.500, both slide apart in crisp snow spray settling into opposite stances.",
+      "people": 2
     },
     {
       "id": "uber_fight_viking_shieldwall_axe_clash",
@@ -1619,7 +1642,8 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — Arena sand spray and weapon clash.",
-      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: millisecond-paced Roman Colosseum arena duel: At 00:00.000-00:02.400, golden dust swirls across sunlit sand as <Subject 1> spins a bronze trident while <Subject 2> advances behind a curved scutum shield and gladius. At 00:02.400-00:06.000, <Subject 1> whips a weighted net entangling the sword arm of <Subject 2>, yanks him off-balance, and sparks trident prongs across the iron shield rim. At 00:06.000-00:09.600, <Subject 2> slices free and lunges—<Subject 1> vaults sideways in swirling sand, sweeps the ankle of <Subject 2> with the trident butt, and pins his chest. At 00:09.600-00:12.500, <Subject 1> stands tall in golden sunlight raising the trident toward the roaring stone tiers."
+      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: millisecond-paced Roman Colosseum arena duel: At 00:00.000-00:02.400, golden dust swirls across sunlit sand as <Subject 1> spins a bronze trident while <Subject 2> advances behind a curved scutum shield and gladius. At 00:02.400-00:06.000, <Subject 1> whips a weighted net entangling the sword arm of <Subject 2>, yanks him off-balance, and sparks trident prongs across the iron shield rim. At 00:06.000-00:09.600, <Subject 2> slices free and lunges—<Subject 1> vaults sideways in swirling sand, sweeps the ankle of <Subject 2> with the trident butt, and pins his chest. At 00:09.600-00:12.500, <Subject 1> stands tall in golden sunlight raising the trident toward the roaring stone tiers.",
+      "people": 2
     },
     {
       "id": "uber_fight_pirate_ship_rigging_cutlass_swing",
@@ -1679,7 +1703,8 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — Fire vs ice volumetric steam explosion.",
-      "rule": "Fast blow-for-blow elemental Fire vs Ice duel anchoring <Subject 1> left and <Subject 2> right: At 00:00.000-00:02.400, fighting starts immediately as <Subject 1> launches a blazing spiral flame-whip straight forward while <Subject 2> snaps a translucent ice shield up across frost-rimed stone throwing glowing orange-and-cyan sparks. At 00:02.400-00:06.000, <Subject 2> thrusts twin jagged ice lances forward in rapid lunges while <Subject 1> vaults overhead ducking shards and whipping a spinning fire heel-kick across the guard of <Subject 2> amidst hissing white steam. At 00:06.000-00:09.600, camera zooms rapidly inward as both burst through the steam cloud clashing the roaring magma uppercut of <Subject 1> directly against the frozen lance of <Subject 2> in an ultimate orange-and-cyan shockwave sphere. At 00:09.600-00:12.500, shockwave wind blasts steam clear as both skid backward across cracked icy stone holding poised ready stances."
+      "rule": "Fast blow-for-blow elemental Fire vs Ice duel anchoring <Subject 1> left and <Subject 2> right: At 00:00.000-00:02.400, fighting starts immediately as <Subject 1> launches a blazing spiral flame-whip straight forward while <Subject 2> snaps a translucent ice shield up across frost-rimed stone throwing glowing orange-and-cyan sparks. At 00:02.400-00:06.000, <Subject 2> thrusts twin jagged ice lances forward in rapid lunges while <Subject 1> vaults overhead ducking shards and whipping a spinning fire heel-kick across the guard of <Subject 2> amidst hissing white steam. At 00:06.000-00:09.600, camera zooms rapidly inward as both burst through the steam cloud clashing the roaring magma uppercut of <Subject 1> directly against the frozen lance of <Subject 2> in an ultimate orange-and-cyan shockwave sphere. At 00:09.600-00:12.500, shockwave wind blasts steam clear as both skid backward across cracked icy stone holding poised ready stances.",
+      "people": 2
     },
     {
       "id": "uber_fight_shadow_dagger_assassin_mirror_hall",
@@ -1736,10 +1761,11 @@
       "label": "⚔️🔥 UBER FIGHT (ms): Underground Mat Scramble — Guard Pass, Triangle & Slam (S1 vs S2)",
       "group": "00 · Uber Fight Scene Choreography (Millisecond Paced)",
       "domain": "combat_action",
+      "people": 2,
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — Ground grappling transitions and slam.",
-      "rule": "Millisecond-paced technical MMA grappling scramble: At 00:00.000-00:02.600, <Subject 1> shoots from screen-left in a lightning double-leg takedown driving <Subject 2> on screen-right onto the padded octagon mat with a heavy thud. At 00:02.600-00:06.200, <Subject 2> hooks legs upward locking a tight triangle choke around the neck of <Subject 1> and shoulder—<Subject 1> postures upright fighting the wrist grip. At 00:06.200-00:09.800, <Subject 1> hoists <Subject 2> chest-high, slams <Subject 2> cleanly back to the canvas to break the lock, passes side-control, and snaps into a crisp spinning armbar. At 00:09.800-00:12.500, <Subject 2> taps rapidly on the hip of <Subject 1> as <Subject 1> releases immediately."
+      "rule": "Wide-medium side-profile mat framing keeping both fighters and the canvas clear, anchoring <Subject 1> screen-left and <Subject 2> screen-right: At 00:00.000-00:02.600, <Subject 1> shoots from screen-left in a lightning double-leg takedown driving <Subject 2> on screen-right onto the padded mat with a heavy thud. At 00:02.600-00:06.200, supine <Subject 2> hooks legs upward locking a tight triangle choke around the neck and shoulder of <Subject 1> as <Subject 1> postures upright fighting the wrist grip. At 00:06.200-00:09.800, <Subject 1> hoists <Subject 2> chest-high, slams <Subject 2> cleanly back onto the canvas to break the lock, passes side-control, and snaps into a crisp spinning armbar. At 00:09.800-00:12.500, <Subject 2> taps rapidly on the hip of <Subject 1> as <Subject 1> holds dominant mat control and releases cleanly."
     },
     {
       "id": "uber_fight_parkour_crane_girder_fistfight",
@@ -1749,7 +1775,8 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — Dizzying height parallax and steel girder balance.",
-      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: millisecond-paced high-altitude construction girder fight: At 00:00.000-00:02.500, wind whips across an exposed red steel I-beam high above the city skyline as <Subject 1> and <Subject 2> trade tight balanced punches. At 00:02.500-00:06.200, <Subject 2> swings a wrench—<Subject 1> ducks, hooks one arm around a dangling steel crane cable, and swings around to deliver a chest-height kick. At 00:06.200-00:09.600, <Subject 1> drops onto a lower girder, sprints past sparks from a welder's torch, and slides smoothly down a taut diagonal tension wire. At 00:09.600-00:12.500, <Subject 1> lands cleanly on the concrete floor deck looking up at the skyline."
+      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: millisecond-paced high-altitude construction girder fight: At 00:00.000-00:02.500, wind whips across an exposed red steel I-beam high above the city skyline as <Subject 1> and <Subject 2> trade tight balanced punches. At 00:02.500-00:06.200, <Subject 2> swings a wrench—<Subject 1> ducks, hooks one arm around a dangling steel crane cable, and swings around to deliver a chest-height kick. At 00:06.200-00:09.600, <Subject 1> drops onto a lower girder, sprints past sparks from a welder's torch, and slides smoothly down a taut diagonal tension wire. At 00:09.600-00:12.500, <Subject 1> lands cleanly on the concrete floor deck looking up at the skyline.",
+      "people": 2
     },
     {
       "id": "uber_fight_parking_garage_car_door_cqc",
@@ -1769,7 +1796,7 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — Glowing CRT sparks and synth-arcade colors.",
-      "rule": "Millisecond-paced midnight retro arcade brawl: At 00:00.000-00:02.400, glowing arcade cabinets cast magenta and cyan light across <Subject 1> as three brawlers close in between rows of joysticks. At 00:02.400-00:06.000, <Subject 1> ducks a punch that shatters a glass CRT screen in a shower of blue sparks, then counters with a rapid side-kick slamming attacker #1 into a pinball machine. At 00:06.000-00:09.500, <Subject 1> vaults atop an arcade cabinet, drops with a spinning heel-kick across #2, and pins #3 against a glowing claw machine. At 00:09.500-00:12.000, <Subject 1> steps back smoothly as arcade screens glitch and chime."
+      "rule": "Millisecond-paced midnight retro arcade brawl: At 00:00.000-00:02.400, three brawlers advance between rows of joysticks toward <Subject 1> as glowing arcade cabinets cast magenta and cyan light across the floor. At 00:02.400-00:06.000, <Subject 1> ducks a punch that shatters a glass CRT screen in a shower of blue sparks, then counters with a rapid side-kick slamming attacker #1 into a pinball machine. At 00:06.000-00:09.500, <Subject 1> vaults atop an arcade cabinet, drops with a spinning heel-kick across #2, and pins #3 against a glowing claw machine. At 00:09.500-00:12.000, <Subject 1> steps back smoothly as arcade screens glitch and chime."
     },
     {
       "id": "uber_fight_sniper_overwatch_to_cqc_breach",
@@ -1809,7 +1836,8 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — Two-subject synchronized tag-team relay.",
-      "rule": "Millisecond-paced S1 + S2 synchronized tag-team action: At 00:00.000-00:02.400, brass elevator doors slide open revealing armed guards—<Subject 1> slides low sweeping two guards' ankles while <Subject 2> vaults over the back of <Subject 1>. At 00:02.400-00:06.000, <Subject 2> lands firing twin pistol shots left and right while <Subject 1> pops up disarming a rifleman and tossing him into the spinning elbow of <Subject 2>. At 00:06.000-00:09.500, both stand back-to-back in the marble lobby reloading in crisp unison before launching synchronized finishing kicks at the final two guards. At 00:09.500-00:12.500, both nod briefly and stride briskly toward the glass exit."
+      "rule": "Millisecond-paced S1 + S2 synchronized tag-team action: At 00:00.000-00:02.400, brass elevator doors slide open revealing armed guards—<Subject 1> slides low sweeping two guards' ankles while <Subject 2> vaults over the back of <Subject 1>. At 00:02.400-00:06.000, <Subject 2> lands firing twin pistol shots left and right while <Subject 1> pops up disarming a rifleman and tossing him into the spinning elbow of <Subject 2>. At 00:06.000-00:09.500, both stand back-to-back in the marble lobby reloading in crisp unison before launching synchronized finishing kicks at the final two guards. At 00:09.500-00:12.500, both nod briefly and stride briskly toward the glass exit.",
+      "people": 2
     },
     {
       "id": "uber_fight_boss_phase2_aura_eruption_clash",
@@ -1819,7 +1847,8 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — Anime2Real boss phase transformation and clash.",
-      "rule": "Fast blow-for-blow Boss Phase-2 escalation clash anchoring <Subject 1> left and <Subject 2> right: At 00:00.000-00:02.500, combat erupts immediately as <Subject 2> slams a gauntleted fist down triggering a crimson-and-black lightning pillar that sends shattered stone chunks flying while <Subject 1> bursts straight forward ducking flying slabs. At 00:02.500-00:06.000, camera tracks low and fast upward as <Subject 1> leaps off airborne boulders trading rapid aerial forearm blocks and sparks with <Subject 2> ten feet above the ruined floor. At 00:06.000-00:09.500, camera snaps tightly inward onto <Subject 1> driving an ultimate blinding golden shockwave punch straight into the blade guard of <Subject 2> tearing the floor open beneath them. At 00:09.500-00:12.500, <Subject 2> skids backward kicking up smoking stone dust while <Subject 1> drops cleanly into a crouched ready stance."
+      "rule": "Fast blow-for-blow Boss Phase-2 escalation clash anchoring <Subject 1> left and <Subject 2> right: At 00:00.000-00:02.500, combat erupts immediately as <Subject 2> slams a gauntleted fist down triggering a crimson-and-black lightning pillar that sends shattered stone chunks flying while <Subject 1> bursts straight forward ducking flying slabs. At 00:02.500-00:06.000, camera tracks low and fast upward as <Subject 1> leaps off airborne boulders trading rapid aerial forearm blocks and sparks with <Subject 2> ten feet above the ruined floor. At 00:06.000-00:09.500, camera snaps tightly inward onto <Subject 1> driving an ultimate blinding golden shockwave punch straight into the blade guard of <Subject 2> tearing the floor open beneath them. At 00:09.500-00:12.500, <Subject 2> skids backward kicking up smoking stone dust while <Subject 1> drops cleanly into a crouched ready stance.",
+      "people": 2
     },
     {
       "id": "uber_fight_stairwell_railing_brawl",
@@ -1837,7 +1866,8 @@
       "domain": "combat_action",
       "aspect_best": "either",
       "duration_best": "8-12 s",
-      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: fast-paced Kali and Eskrima close-quarters knife and baton exchange in tight reactive camera tracking: At 00:00.000-00:02.200, blades clash immediately in chest-up two-shot framing as <Subject 1> and <Subject 2> trade rapid double-tap wrist parries and forearm checks sparking across rain light. At 00:02.200-00:05.600, <Subject 1> slaps the knife wrist of <Subject 2> aside twice, drives a sharp horizontal elbow into the cheekbone of <Subject 2>, and wrenches the blade arm behind the shoulder of <Subject 2> while camera whips tight around their elbows. At 00:05.600-00:09.000, camera pushes fast inward as <Subject 1> sweeps the front ankle of <Subject 2> onto wet concrete, twists the knife cleanly free, and slams a palm into the chest of <Subject 2> blasting <Subject 2> back against a steel pillar. At 00:09.000-00:11.000, <Subject 2> slumps hard against the pillar in wet puddle spray while <Subject 1> pivots into sharp ready guard."
+      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: fast-paced Kali and Eskrima close-quarters knife and baton exchange in tight reactive camera tracking: At 00:00.000-00:02.200, blades clash immediately in chest-up two-shot framing as <Subject 1> and <Subject 2> trade rapid double-tap wrist parries and forearm checks sparking across rain light. At 00:02.200-00:05.600, <Subject 1> slaps the knife wrist of <Subject 2> aside twice, drives a sharp horizontal elbow into the cheekbone of <Subject 2>, and wrenches the blade arm behind the shoulder of <Subject 2> while camera whips tight around their elbows. At 00:05.600-00:09.000, camera pushes fast inward as <Subject 1> sweeps the front ankle of <Subject 2> onto wet concrete, twists the knife cleanly free, and slams a palm into the chest of <Subject 2> blasting <Subject 2> back against a steel pillar. At 00:09.000-00:11.000, <Subject 2> slumps hard against the pillar in wet puddle spray while <Subject 1> pivots into sharp ready guard.",
+      "people": 2
     },
     {
       "id": "combat_env_rooftop_parkour_chase_vault",
@@ -1855,7 +1885,8 @@
       "domain": "combat_action",
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
-      "rule": "One unbroken fast-paced lateral fight shot keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle starts immediately as <Subject 2> sprints forward, jumps onto the stainless steel lab table, and launches a flying side-kick at the head of <Subject 1>, <Subject 1> ducks low under the flying boot while camera drops fast, <Subject 2> lands right and <Subject 1> throws rapid jab-cross punches hitting the face of <Subject 2>. At 00:02.600-00:05.600, <Subject 1> checks a low kick, slips a right hook, and snaps a high front kick into the jaw of <Subject 2>, <Subject 2> bounces off the far counter, leaps high off the metal edge throwing a second jump kick over the crouch of <Subject 1>, lands low, and whips a crouching spinning leg sweep that throws bright floor sparks as <Subject 1> jumps straight over the leg of <Subject 2>. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading sharp punches and palm blocks center frame before locking into a tight collar clinch, <Subject 1> twists hips and throws <Subject 2> hard across the room onto the floor with wall sparks flying. At 00:09.000-00:12.400, <Subject 2> scrambles up swinging a wide punch, <Subject 1> ducks inside and camera zooms fast inward onto the ultimate heavy chest thrust-kick of <Subject 1> that blasts <Subject 2> airborne backward straight through the glass containment chamber doorway in a bright orange electrical explosion. At 00:12.400-00:15.000, <Subject 2> crashes hard onto broken glass inside the smoking chamber as bright sparks rain down and camera pulls fast wide around <Subject 1> standing victorious on the left ready to move."
+      "rule": "One unbroken fast-paced lateral fight shot keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle starts immediately as <Subject 2> sprints forward, jumps onto the stainless steel lab table, and launches a flying side-kick at the head of <Subject 1>, <Subject 1> ducks low under the flying boot while camera drops fast, <Subject 2> lands right and <Subject 1> throws rapid jab-cross punches hitting the face of <Subject 2>. At 00:02.600-00:05.600, <Subject 1> checks a low kick, slips a right hook, and snaps a high front kick into the jaw of <Subject 2>, <Subject 2> bounces off the far counter, leaps high off the metal edge throwing a second jump kick over the crouch of <Subject 1>, lands low, and whips a crouching spinning leg sweep that throws bright floor sparks as <Subject 1> jumps straight over the leg of <Subject 2>. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading sharp punches and palm blocks center frame before locking into a tight collar clinch, <Subject 1> twists hips and throws <Subject 2> hard across the room onto the floor with wall sparks flying. At 00:09.000-00:12.400, <Subject 2> scrambles up swinging a wide punch, <Subject 1> ducks inside and camera zooms fast inward onto the ultimate heavy chest thrust-kick of <Subject 1> that blasts <Subject 2> airborne backward straight through the glass containment chamber doorway in a bright orange electrical explosion. At 00:12.400-00:15.000, <Subject 2> crashes hard onto broken glass inside the smoking chamber as bright sparks rain down and camera pulls fast wide around <Subject 1> standing victorious on the left ready to move.",
+      "people": 2
     },
     {
       "id": "uber_fight_jedi_sith_midair_force_clash",
@@ -1864,7 +1895,8 @@
       "domain": "combat_action",
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
-      "rule": "High-velocity blow-for-blow duel in crisp dynamic tracking keeping <Subject 1> screen-left and <Subject 2> screen-right: At 00:00.000-00:02.800, fighting begins immediately as <Subject 1> sprints left-to-right throwing fast punches and a high jump kick, <Subject 2> drops low into a crouching sweep kicking up floor dust and sparks as <Subject 1> flips forward off a wall. At 00:02.800-00:06.000, camera tilts fast upward as both fighters leap off nearby crates into an explosive mid-air clash locking forearms and glowing energy arcs ten feet above floor debris before dropping hard onto opposite feet. At 00:06.000-00:09.500, <Subject 2> raises an outstretched palm firing a dark Sith telekinetic throw launching metal crates straight at <Subject 1>, <Subject 1> slashes through flying debris and camera zooms rapidly inward onto <Subject 1> unleashing an ultimate blinding white-blue Force Push shockwave straight into the chest of <Subject 2>. At 00:09.500-00:12.000, <Subject 2> rockets backward smashing through stacked concrete blocks amidst settling sparks and smoke while camera whips wide around <Subject 1> landing firmly ready on the floor."
+      "rule": "High-velocity blow-for-blow duel in crisp dynamic tracking keeping <Subject 1> screen-left and <Subject 2> screen-right: At 00:00.000-00:02.800, fighting begins immediately as <Subject 1> sprints left-to-right throwing fast punches and a high jump kick, <Subject 2> drops low into a crouching sweep kicking up floor dust and sparks as <Subject 1> flips forward off a wall. At 00:02.800-00:06.000, camera tilts fast upward as both fighters leap off nearby crates into an explosive mid-air clash locking forearms and glowing energy arcs ten feet above floor debris before dropping hard onto opposite feet. At 00:06.000-00:09.500, <Subject 2> raises an outstretched palm firing a dark Sith telekinetic throw launching metal crates straight at <Subject 1>, <Subject 1> slashes through flying debris and camera zooms rapidly inward onto <Subject 1> unleashing an ultimate blinding white-blue Force Push shockwave straight into the chest of <Subject 2>. At 00:09.500-00:12.000, <Subject 2> rockets backward smashing through stacked concrete blocks amidst settling sparks and smoke while camera whips wide around <Subject 1> landing firmly ready on the floor.",
+      "people": 2
     },
     {
       "id": "uber_fight_hong_kong_neon_alley_wingchun_rain",
@@ -1904,7 +1936,8 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — High-altitude kinetic chase & mid-air grapple crash.",
-      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: high-altitude lateral action tracking across a sunlit glass-and-steel skyscraper skybridge: At 00:00.000-00:02.600, <Subject 1> and <Subject 2> erupt straight across tempered glass skylight panels throwing full-sprint punches and ducking wild haymakers as footsteps thunder across steel beams. At 00:02.600-00:06.000, camera darts laterally alongside <Subject 1> kong-vaulting an HVAC rail and kicking a steel catwalk ladder cleanly into the ribs of <Subject 2>, sending sparks flying across the windy skyline. At 00:06.000-00:09.500, camera zooms tightly inward and plunges downward as <Subject 2> lunges off an elevated beam and <Subject 1> counters with an ultimate mid-air grapple slam crashing both through a lower tempered glass canopy in glittering crystal rain. At 00:09.500-00:12.500, crystal shards scatter across marble lobby flooring below as <Subject 1> rolls cleanly onto one knee rising immediately into guard."
+      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: high-altitude lateral action tracking across a sunlit glass-and-steel skyscraper skybridge: At 00:00.000-00:02.600, <Subject 1> and <Subject 2> erupt straight across tempered glass skylight panels throwing full-sprint punches and ducking wild haymakers as footsteps thunder across steel beams. At 00:02.600-00:06.000, camera darts laterally alongside <Subject 1> kong-vaulting an HVAC rail and kicking a steel catwalk ladder cleanly into the ribs of <Subject 2>, sending sparks flying across the windy skyline. At 00:06.000-00:09.500, camera zooms tightly inward and plunges downward as <Subject 2> lunges off an elevated beam and <Subject 1> counters with an ultimate mid-air grapple slam crashing both through a lower tempered glass canopy in glittering crystal rain. At 00:09.500-00:12.500, crystal shards scatter across marble lobby flooring below as <Subject 1> rolls cleanly onto one knee rising immediately into guard.",
+      "people": 2
     },
     {
       "id": "uber_fight_samurai_monsoon_bamboo_iaido_parry",
@@ -2087,7 +2120,8 @@
       "domain": "combat_action",
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
-      "rule": "One unbroken fast-paced lateral fight shot inside a fluorescent midnight laundromat keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> sprints forward, vaults off a stainless steel washing machine, and fires a flying side-kick at the head of <Subject 1>, <Subject 1> ducks low under the boot while camera drops fast, <Subject 2> lands right and <Subject 1> snaps three blistering jab-cross-elbow strikes hitting the jaw of <Subject 2>. At 00:02.600-00:05.600, <Subject 2> rebounds off a chrome vending machine, kicks a rolling wire laundry basket across the wet tile floor at the shins of <Subject 1>, <Subject 1> leaps cleanly over the spinning basket, lands low, and drives a sharp front-kick into the ribs of <Subject 2> throwing soap suds and water droplets across the aisle. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading tight forearm blocks, snapping hooks, and rising knees center frame before locking into a collar clinch where <Subject 1> pivots hips and slams <Subject 2> hard across the folding counter with plastic hangers scattering everywhere. At 00:09.000-00:12.400, <Subject 2> lunges back throwing a wild overhead hook, <Subject 1> slips underneath and camera zooms fast inward onto the ultimate spinning back-kick of <Subject 1> that blasts <Subject 2> airborne backward straight through a row of glowing glass dryer doors in a bright burst of sparks and shattering glass. At 00:12.400-00:15.000, <Subject 2> crashes hard onto broken glass beneath flickering neon tubes as sparks drift down and camera pulls fast wide around <Subject 1> standing victorious on the left ready to move."
+      "rule": "One unbroken fast-paced lateral fight shot inside a fluorescent midnight laundromat keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> sprints forward, vaults off a stainless steel washing machine, and fires a flying side-kick at the head of <Subject 1>, <Subject 1> ducks low under the boot while camera drops fast, <Subject 2> lands right and <Subject 1> snaps three blistering jab-cross-elbow strikes hitting the jaw of <Subject 2>. At 00:02.600-00:05.600, <Subject 2> rebounds off a chrome vending machine, kicks a rolling wire laundry basket across the wet tile floor at the shins of <Subject 1>, <Subject 1> leaps cleanly over the spinning basket, lands low, and drives a sharp front-kick into the ribs of <Subject 2> throwing soap suds and water droplets across the aisle. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading tight forearm blocks, snapping hooks, and rising knees center frame before locking into a collar clinch where <Subject 1> pivots hips and slams <Subject 2> hard across the folding counter with plastic hangers scattering everywhere. At 00:09.000-00:12.400, <Subject 2> lunges back throwing a wild overhead hook, <Subject 1> slips underneath and camera zooms fast inward onto the ultimate spinning back-kick of <Subject 1> that blasts <Subject 2> airborne backward straight through a row of glowing glass dryer doors in a bright burst of sparks and shattering glass. At 00:12.400-00:15.000, <Subject 2> crashes hard onto broken glass beneath flickering neon tubes as sparks drift down and camera pulls fast wide around <Subject 1> standing victorious on the left ready to move.",
+      "people": 2
     },
     {
       "id": "uber_fight_rainy_container_yard_floodlight_ko",
@@ -2096,7 +2130,8 @@
       "domain": "combat_action",
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
-      "rule": "One unbroken fast-paced lateral fight shot between wet steel shipping containers under pouring rain keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> charges through flooded puddles, kicks high off a corrugated steel wall into a lunging roundhouse kick at <Subject 1>, <Subject 1> ducks fast under the sweeping boot while camera drops low, rising straight into a thunderous left hook and right uppercut hitting the chin of <Subject 2> in a spray of rain. At 00:02.600-00:05.600, <Subject 2> staggers off a wooden cargo crate, snaps back with a sharp low calf-kick and straight cross, <Subject 1> checks the kick, parries the punch outward, and whips a crouching spinning heel-sweep through deep water throwing a wide silver sheet of rain spray as <Subject 2> leaps straight over the sweeping leg. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading crisp boxing combinations, palm deflections, and clinch knees center frame before <Subject 1> hooks an underarm shoulder-throw hurling <Subject 2> crashing straight through a stack of wooden pallets in splintering wood. At 00:09.000-00:12.400, <Subject 2> scrambles upright swinging a heavy right haymaker, <Subject 1> ducks inside and camera zooms fast inward onto the ultimate leaping knee-and-chest thrust-kick of <Subject 1> that blasts <Subject 2> airborne backward straight into a towering steel floodlight rig in a bright orange electrical explosion. At 00:12.400-00:15.000, <Subject 2> crashes onto wet asphalt beneath raining sparks and shattered floodlight glass as camera pulls fast wide around <Subject 1> standing victorious on the left ready to move."
+      "rule": "One unbroken fast-paced lateral fight shot between wet steel shipping containers under pouring rain keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> charges through flooded puddles, kicks high off a corrugated steel wall into a lunging roundhouse kick at <Subject 1>, <Subject 1> ducks fast under the sweeping boot while camera drops low, rising straight into a thunderous left hook and right uppercut hitting the chin of <Subject 2> in a spray of rain. At 00:02.600-00:05.600, <Subject 2> staggers off a wooden cargo crate, snaps back with a sharp low calf-kick and straight cross, <Subject 1> checks the kick, parries the punch outward, and whips a crouching spinning heel-sweep through deep water throwing a wide silver sheet of rain spray as <Subject 2> leaps straight over the sweeping leg. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading crisp boxing combinations, palm deflections, and clinch knees center frame before <Subject 1> hooks an underarm shoulder-throw hurling <Subject 2> crashing straight through a stack of wooden pallets in splintering wood. At 00:09.000-00:12.400, <Subject 2> scrambles upright swinging a heavy right haymaker, <Subject 1> ducks inside and camera zooms fast inward onto the ultimate leaping knee-and-chest thrust-kick of <Subject 1> that blasts <Subject 2> airborne backward straight into a towering steel floodlight rig in a bright orange electrical explosion. At 00:12.400-00:15.000, <Subject 2> crashes onto wet asphalt beneath raining sparks and shattered floodlight glass as camera pulls fast wide around <Subject 1> standing victorious on the left ready to move.",
+      "people": 2
     },
     {
       "id": "uber_fight_tokyo_izakaya_counter_shoji_ko",
@@ -2105,16 +2140,18 @@
       "domain": "combat_action",
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
-      "rule": "One unbroken fast-paced lateral fight shot inside a warm lantern-lit Tokyo izakaya keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> charges forward swinging a heavy wooden barstool at the head of <Subject 1>, <Subject 1> drops low while camera dips fast and blasts a rising side-kick straight through the stool splintering wood sideways before snapping two rapid palm strikes into the chest of <Subject 2>. At 00:02.600-00:05.600, <Subject 2> leaps onto the lacquered wooden counter, vaults forward throwing a flying knee over rising kitchen steam, <Subject 1> sidesteps cleanly, grabs the jacket collar of <Subject 2> mid-landing, and slides knee-first across the long counter kicking ceramic bowls airborne while <Subject 2> rolls back onto both boots. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading rapid close-range elbow parries, ribs hooks, and sweeping leg checks center frame before <Subject 1> locks a tight wrist-and-hip judo throw slamming <Subject 2> hard onto the timber floor with glowing paper lanterns swaying overhead. At 00:09.000-00:12.400, <Subject 2> springs up launching a spinning backfist, <Subject 1> ducks inside and camera zooms fast inward onto the ultimate double-palm kinetic chest thrust of <Subject 1> that blasts <Subject 2> airborne backward straight through wooden shoji lattice doors into the rainy neon alley in a shower of torn paper and splinters. At 00:12.400-00:15.000, <Subject 2> skids across wet alley cobblestones beneath drifting paper shards and warm steam as camera pulls fast wide around <Subject 1> standing victorious on the left ready to move."
+      "rule": "One unbroken fast-paced lateral fight shot inside a warm lantern-lit Tokyo izakaya keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> charges forward swinging a heavy wooden barstool at the head of <Subject 1>, <Subject 1> drops low while camera dips fast and blasts a rising side-kick straight through the stool splintering wood sideways before snapping two rapid palm strikes into the chest of <Subject 2>. At 00:02.600-00:05.600, <Subject 2> leaps onto the lacquered wooden counter, vaults forward throwing a flying knee over rising kitchen steam, <Subject 1> sidesteps cleanly, grabs the jacket collar of <Subject 2> mid-landing, and slides knee-first across the long counter kicking ceramic bowls airborne while <Subject 2> rolls back onto both boots. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading rapid close-range elbow parries, ribs hooks, and sweeping leg checks center frame before <Subject 1> locks a tight wrist-and-hip judo throw slamming <Subject 2> hard onto the timber floor with glowing paper lanterns swaying overhead. At 00:09.000-00:12.400, <Subject 2> springs up launching a spinning backfist, <Subject 1> ducks inside and camera zooms fast inward onto the ultimate double-palm kinetic chest thrust of <Subject 1> that blasts <Subject 2> airborne backward straight through wooden shoji lattice doors into the rainy neon alley in a shower of torn paper and splinters. At 00:12.400-00:15.000, <Subject 2> skids across wet alley cobblestones beneath drifting paper shards and warm steam as camera pulls fast wide around <Subject 1> standing victorious on the left ready to move.",
+      "people": 2
     },
     {
       "id": "uber_fight_marble_museum_glass_case_ko",
       "label": "⚡ UBER FIGHT (ms): One-Take Marble Museum Plinth-Vault, Pillar Counter & Glass-Case Blast (16:9)",
       "group": "00 · Uber Fight Scene Choreography (Millisecond Paced)",
       "domain": "combat_action",
+      "people": 2,
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
-      "rule": "One unbroken fast-paced lateral fight shot inside a moonlit marble museum gallery keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> sprints forward, vaults off a stone display plinth, and snaps a high flying kick at the head of <Subject 1>, <Subject 1> leans sharp backward under the boot while camera drops fast, then steps forward firing crisp jab-cross-hook punches cracking the guard of <Subject 2>. At 00:02.600-00:05.600, <Subject 2> bounces off a fluted marble column, counters with a spinning elbow and low shin sweep, <Subject 1> hops cleanly over the sweeping boot, drives a heavy knee into the midsection of <Subject 2>, and redirects the momentum of <Subject 2> shoulder-first into a glass pedestal cracking the top pane. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading lightning forearm deflections, rising uppercuts, and counter side-kicks center frame before locking into a close clinch where <Subject 1> twists hips and hurls <Subject 2> skidding across polished marble floor tiles. At 00:09.000-00:12.400, <Subject 2> charges back throwing a leaping superman punch, <Subject 1> pivots cleanly and camera zooms fast inward onto the ultimate spinning heel-kick of <Subject 1> that blasts <Subject 2> airborne backward straight through a tall illuminated glass display case in a dazzling waterfall of tempered glass shards. At 00:12.400-00:15.000, <Subject 2> crashes hard onto glittering glass across the marble floor beneath glowing gallery spotlights as camera pulls fast wide around <Subject 1> standing victorious on the left ready to move."
+      "rule": "One unbroken fast-paced lateral fight shot inside a moonlit marble museum gallery keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> sprints forward, vaults off a stone display plinth, and snaps a high flying kick at the head of <Subject 1>, <Subject 1> leans sharp backward under the boot while camera drops fast, then steps forward firing crisp jab-cross-hook punches cracking the guard of <Subject 2>. At 00:02.600-00:05.600, <Subject 2> bounces off a fluted marble column, counters with a spinning elbow and low shin sweep, <Subject 1> hops cleanly over the sweeping boot, drives a heavy knee into the midsection of <Subject 2>, and redirects <Subject 2> shoulder-first into a glass pedestal cracking the top pane. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading lightning forearm deflections, rising uppercuts, and counter side-kicks center frame before locking into a close clinch where <Subject 1> twists hips and hurls <Subject 2> skidding across polished marble floor tiles. At 00:09.000-00:12.400, <Subject 2> charges back throwing a leaping superman punch, <Subject 1> pivots cleanly and camera zooms fast inward onto the ultimate spinning heel-kick of <Subject 1> that blasts <Subject 2> airborne backward straight through a tall illuminated glass display case in a dazzling waterfall of tempered glass shards. At 00:12.400-00:15.000, <Subject 2> crashes hard onto glittering glass across the marble floor beneath glowing gallery spotlights as camera pulls fast wide around <Subject 1> standing victorious on the left ready to move."
     },
     {
       "id": "uber_fight_cyber_server_hall_core_blast_ko",
@@ -2123,7 +2160,8 @@
       "domain": "combat_action",
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
-      "rule": "One unbroken fast-paced lateral fight shot down a narrow glowing cyan-and-crimson server corridor keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> kicks off a tall blinking steel server rack and launches a flying knee toward <Subject 1>, <Subject 1> ducks fast while camera drops low, slips right, and fires rapid body-hooks and a crisp backfist snapping the head of <Subject 2> sideways. At 00:02.600-00:05.600, <Subject 2> slams against a steel rack showering blue electrical sparks, springs straight back with a spinning hook-kick over the duck of <Subject 1>, lands low, and whips a crouching leg sweep tearing floor cables in bright electric arcs as <Subject 1> jumps straight over the leg of <Subject 2>. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading sharp palm parries, rapid straight punches, and knee counters center frame before locking into a tight clinch where <Subject 1> drives an explosive hip-throw slamming <Subject 2> hard against the steel server bay door. At 00:09.000-00:12.400, <Subject 2> lunges upright swinging a heavy right cross, <Subject 1> slips inside and camera zooms fast inward onto the ultimate charged chest thrust-kick of <Subject 1> that blasts <Subject 2> airborne backward straight through the glowing glass main-core partition in a bright cyan-and-orange spark explosion. At 00:12.400-00:15.000, <Subject 2> crashes onto shattered glass inside the smoking server core as bright sparks rain down and camera pulls fast wide around <Subject 1> standing victorious on the left ready to move."
+      "rule": "One unbroken fast-paced lateral fight shot down a narrow glowing cyan-and-crimson server corridor keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> kicks off a tall blinking steel server rack and launches a flying knee toward <Subject 1>, <Subject 1> ducks fast while camera drops low, slips right, and fires rapid body-hooks and a crisp backfist snapping the head of <Subject 2> sideways. At 00:02.600-00:05.600, <Subject 2> slams against a steel rack showering blue electrical sparks, springs straight back with a spinning hook-kick over the duck of <Subject 1>, lands low, and whips a crouching leg sweep tearing floor cables in bright electric arcs as <Subject 1> jumps straight over the leg of <Subject 2>. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading sharp palm parries, rapid straight punches, and knee counters center frame before locking into a tight clinch where <Subject 1> drives an explosive hip-throw slamming <Subject 2> hard against the steel server bay door. At 00:09.000-00:12.400, <Subject 2> lunges upright swinging a heavy right cross, <Subject 1> slips inside and camera zooms fast inward onto the ultimate charged chest thrust-kick of <Subject 1> that blasts <Subject 2> airborne backward straight through the glowing glass main-core partition in a bright cyan-and-orange spark explosion. At 00:12.400-00:15.000, <Subject 2> crashes onto shattered glass inside the smoking server core as bright sparks rain down and camera pulls fast wide around <Subject 1> standing victorious on the left ready to move.",
+      "people": 2
     },
     {
       "id": "uber_fight_monsoon_helipad_beacon_blast_ko",
@@ -2132,7 +2170,8 @@
       "domain": "combat_action",
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
-      "rule": "One unbroken fast-paced lateral fight shot across a rain-lashed skyscraper helipad ringed by red warning strobes keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> sprints through sheets of rain and launches a leaping axe-kick at <Subject 1>, <Subject 1> sidesteps cleanly while camera dips fast and drives a crushing liver-punch and rising uppercut into <Subject 2> sending a bright burst of rainwater off both jackets. At 00:02.600-00:05.600, <Subject 2> vaults off a yellow steel equipment crate launching a rapid double roundhouse kick, <Subject 1> blocks the first high with twin forearms, ducks the second, and fires a low sweeping leg-kick across flooded tarmac throwing a dramatic wave of glowing red-lit water spray. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading blistering Muay Thai elbows, snapping hooks, and body knees center frame before locking into a collar clinch where <Subject 1> pivots sharply and throws <Subject 2> skidding across the flooded painted helipad circle. At 00:09.000-00:12.400, <Subject 2> surges upright charging forward with a wild right punch, <Subject 1> ducks inside and camera zooms fast inward onto the ultimate flying double-kick of <Subject 1> that blasts <Subject 2> airborne backward straight into the sparking red helipad beacon tower in a bright fiery electrical blast. At 00:12.400-00:15.000, <Subject 2> crashes onto wet concrete beneath cascading orange sparks and pouring rain as camera pulls fast wide around <Subject 1> standing victorious on the left ready to move."
+      "rule": "One unbroken fast-paced lateral fight shot across a rain-lashed skyscraper helipad ringed by red warning strobes keeping <Subject 1> on the left and <Subject 2> on the right with fast reactive camera tracking: At 00:00.000-00:02.600, battle erupts immediately as <Subject 2> sprints through sheets of rain and launches a leaping axe-kick at <Subject 1>, <Subject 1> sidesteps cleanly while camera dips fast and drives a crushing liver-punch and rising uppercut into <Subject 2> sending a bright burst of rainwater off both jackets. At 00:02.600-00:05.600, <Subject 2> vaults off a yellow steel equipment crate launching a rapid double roundhouse kick, <Subject 1> blocks the first high with twin forearms, ducks the second, and fires a low sweeping leg-kick across flooded tarmac throwing a dramatic wave of glowing red-lit water spray. At 00:05.600-00:09.000, camera whips fast sideways tracking both fighters trading blistering Muay Thai elbows, snapping hooks, and body knees center frame before locking into a collar clinch where <Subject 1> pivots sharply and throws <Subject 2> skidding across the flooded painted helipad circle. At 00:09.000-00:12.400, <Subject 2> surges upright charging forward with a wild right punch, <Subject 1> ducks inside and camera zooms fast inward onto the ultimate flying double-kick of <Subject 1> that blasts <Subject 2> airborne backward straight into the sparking red helipad beacon tower in a bright fiery electrical blast. At 00:12.400-00:15.000, <Subject 2> crashes onto wet concrete beneath cascading orange sparks and pouring rain as camera pulls fast wide around <Subject 1> standing victorious on the left ready to move.",
+      "people": 2
     },
     {
       "id": "combat_rooftop_parkour_slide_kick",
@@ -2162,7 +2201,7 @@
       "id": "combat_movie_oldboy_corridor_hammer",
       "label": "🔨 Movie Replication (Oldboy): One-Take Lateral Hammer Corridor Brawl (16:9)",
       "group": "00 · 1-vs-Many Invented Goons & SFX Brawls",
-      "rule": "In a continuous sweeping lateral 16:9 side-tracking wide frame down a gritty dimly-lit apartment hallway: <Subject 1> stands screen-left gripping a steel claw hammer as four thugs rush in from screen-right; in Beat 1, <Subject 1> ducks a wild pipe swing, steps forward driving a brutal horizontal hammer blow into the lead attacker's ribs and shoving him into the peeling wallpaper; in Beat 2, two more thugs grapple his coat from screen-right until <Subject 1> slams an elbow back, breaks free, and drops both with sweeping low kicks and heavy hammer strikes; in Beat 3, <Subject 1> leans panting against the scuffed corridor wall, lowers the hammer slowly to his side, and locks a battered, exhausted stare down the empty hall.",
+      "rule": "In a continuous sweeping lateral 16:9 side-tracking wide frame down a gritty dimly-lit apartment hallway: <Subject 1> stands screen-left gripping a steel claw hammer as four thugs rush in from screen-right. In Beat 1, <Subject 1> ducks a wild pipe swing, steps forward driving a brutal horizontal hammer blow into the lead attacker's ribs and shoving him into the peeling wallpaper. In Beat 2, two more thugs grapple his coat from screen-right until <Subject 1> slams an elbow back, breaks free, and drops both with sweeping low kicks and heavy hammer strikes. In Beat 3, <Subject 1> leans panting against the scuffed corridor wall, eases the hammer down to his side, and locks a battered, exhausted stare down the empty hall.",
       "domain": "combat_action",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
@@ -2174,7 +2213,7 @@
       "id": "combat_movie_raid_silat_hallway_ambush",
       "label": "🥋 Movie Replication (The Raid): Tight Doorway Silat Trapping & Wall-Crush (16:9)",
       "group": "Martial Arts & Hand-to-Hand",
-      "rule": "In a kinetic close-medium tracking frame inside a cramped concrete apartment corridor: anchoring <Subject 1> screen-left and two attackers rushing from screen-right, Beat 1 opens with blistering Indonesian Silat forearm parries, a crisp wrist-lock redirection, and a rapid double knee-strike into the first attacker's sternum; in Beat 2, <Subject 1> spins cleanly past a lunge, seizes the second attacker's collar, and drives his shoulder hard into the plaster doorway frame before firing a spinning heel kick; in Beat 3, <Subject 1> steps back cleanly into a tight low Silat guard with chest heaving as dust settles in the hallway.",
+      "rule": "In a kinetic close-medium tracking frame inside a cramped concrete apartment corridor: anchoring <Subject 1> screen-left and two attackers rushing from screen-right, Beat 1 opens with blistering Indonesian Silat forearm parries, a crisp wrist-lock redirection, and a rapid double knee-strike into the first attacker's sternum. In Beat 2, <Subject 1> spins cleanly past a lunge, seizes the second attacker's collar, and drives his shoulder hard into the plaster doorway frame before firing a spinning heel kick. In Beat 3, <Subject 1> steps back cleanly into a tight low Silat guard with chest heaving as dust settles in the hallway.",
       "domain": "combat_action",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
@@ -2186,7 +2225,7 @@
       "id": "combat_movie_matrix_subway_duel",
       "label": "🕶️ Movie Replication (The Matrix): Subway Platform Trench-Coat Kung-Fu Clash (16:9)",
       "group": "00 · Partner / Two-Subject Combat Interactions (S1 vs S2 & Tag-Team)",
-      "rule": "In a crisp wide-medium side-profile frame on a cool fluorescent-lit tiled subway platform: <Subject 1> faces right screen-left and <Subject 2> faces left screen-right in dark tailored coats; in Beat 1, both launch into ultra-fast Wing Chun centerline chain-punches and forearm blocks throwing coat tails wide with sharp wind-snap impacts; in Beat 2, <Subject 2> fires a sweeping roundhouse kick as <Subject 1> leans far backward in fluid slow-motion arc dodging the boot millimeters above his chest; in Beat 3, <Subject 1> plants one palm on the tile floor, springs smoothly back to his feet, and snaps into a composed one-handed beckon stance.",
+      "rule": "In a crisp wide-medium side-profile frame on a cool fluorescent-lit tiled subway platform: <Subject 1> faces right screen-left and <Subject 2> faces left screen-right in dark tailored coats. In Beat 1, both launch into ultra-fast Wing Chun centerline chain-punches and forearm blocks throwing coat tails wide with sharp wind-snap impacts. In Beat 2, <Subject 2> fires a sweeping roundhouse kick as <Subject 1> leans far backward in fluid slow-motion arc dodging the boot millimeters above his chest. In Beat 3, <Subject 1> plants one palm on the tile floor, springs smoothly back to his feet, and snaps into a composed one-handed beckon stance.",
       "domain": "combat_action",
       "people": 2,
       "aspect_best": "16:9",
@@ -2199,7 +2238,7 @@
       "id": "combat_movie_ipman_wingchun_dojo_blitz",
       "label": "🥊 Movie Replication (Ip Man): 1-vs-Many Wooden-Floor Wing Chun Chain-Punch (16:9)",
       "group": "00 · 1-vs-Many Invented Goons & SFX Brawls",
-      "rule": "In a clean wide-medium eye-level frame across a sunlit hardwood dojo floor: <Subject 1> stands grounded center-left in calm upright posture while five black-belt opponents circle from screen-right; in Beat 1, <Subject 1> steps inside the first lunge, deflects a punch with a crisp pak-sao palm check, and unleashes a rapid-fire blur of Wing Chun centerline chain-punches dropping two attackers backward; in Beat 2, <Subject 1> pivots sharply on his heel, sweeps an attacker's ankle out from under him, and lands a crisp low side-kick to the ribs of the next; in Beat 3, <Subject 1> exhales steadily, lowers both palms smoothly to his sides, and holds calm unshaken posture.",
+      "rule": "In a clean wide-medium eye-level frame across a sunlit hardwood dojo floor: <Subject 1> stands grounded center-left in calm upright posture while five black-belt opponents circle from screen-right. In Beat 1, <Subject 1> steps inside the first lunge, deflects a punch with a crisp pak-sao palm check, and unleashes a rapid-fire blur of Wing Chun centerline chain-punches dropping two attackers backward. In Beat 2, <Subject 1> pivots sharply on his heel, sweeps an attacker's ankle out from under him, and lands a crisp low side-kick to the ribs of the next. In Beat 3, <Subject 1> exhales steadily, lowers both palms smoothly to his sides, and holds calm unshaken posture.",
       "domain": "combat_action",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
@@ -2211,7 +2250,7 @@
       "id": "combat_movie_fallout_restroom_mirror_brawl",
       "label": "💥 Movie Replication (MI: Fallout): White-Tile Restroom Mirror-Smash Brawl (16:9)",
       "group": "00 · Partner / Two-Subject Combat Interactions (S1 vs S2 & Tag-Team)",
-      "rule": "In a hard-hitting handheld medium tracking frame inside a stark white-tiled luxury restroom: <Subject 1> stands screen-left and towering <Subject 2> charges from screen-right; in Beat 1, <Subject 2> cocks both forearms down like pistons and drives a heavy haymaker that <Subject 1> ducks, countering with two crisp body hooks; in Beat 2, <Subject 2> hurls <Subject 1> sideways across the marble vanity counter, shattering the wall mirror into glittering glass shards across the floor; in Beat 3, <Subject 1> rolls off the counter onto one knee, wipes a bead of sweat from his brow, and rises back into a tight boxing guard.",
+      "rule": "In a hard-hitting handheld medium tracking frame inside a stark white-tiled luxury restroom: <Subject 1> stands screen-left and towering <Subject 2> charges from screen-right. In Beat 1, <Subject 2> cocks both forearms down like pistons and drives a heavy haymaker that <Subject 1> ducks, countering with two crisp body hooks. In Beat 2, <Subject 2> hurls <Subject 1> sideways across the marble vanity counter, shattering the wall mirror into glittering glass shards across the floor. In Beat 3, <Subject 1> rolls off the counter onto one knee, wipes a bead of sweat from his brow, and rises back into a tight boxing guard.",
       "domain": "combat_action",
       "people": 2,
       "aspect_best": "16:9",
@@ -2224,7 +2263,7 @@
       "id": "combat_movie_kingsman_pub_umbrella_brawl",
       "label": "☂️ Movie Replication (Kingsman): Tailored Pub Table-Vault & Umbrella Hook (16:9)",
       "group": "Environmental, Prop & Parkour Combat Interactions",
-      "rule": "In a kinetic whip-panning one-take wide-medium frame inside a wood-paneled British pub: <Subject 1> stands screen-left in a tailored suit holding a sleek black hooked umbrella as three bar brawlers rush from screen-right; in Beat 1, <Subject 1> hooks an attacker's ankle with the umbrella crook to flip him cleanly onto a wooden table, then parries a swinging bottle with the shaft; in Beat 2, <Subject 1> plants one hand on the leather booth to vault smoothly over two lunging thugs, landing behind them with a crisp spinning back-elbow; in Beat 3, <Subject 1> straightens his suit cuffs calmly and rests the umbrella tip neatly on the floor.",
+      "rule": "In a kinetic whip-panning one-take wide-medium frame inside a wood-paneled British pub: <Subject 1> stands screen-left in a tailored suit holding a sleek black hooked umbrella as three bar brawlers rush from screen-right. In Beat 1, <Subject 1> hooks an attacker's ankle with the umbrella crook to flip him cleanly onto a wooden table, then parries a swinging bottle with the shaft. In Beat 2, <Subject 1> plants one hand on the leather booth to vault smoothly over two lunging thugs, landing behind them with a crisp spinning back-elbow. In Beat 3, <Subject 1> straightens his suit cuffs with steady hands and rests the umbrella tip neatly on the floor.",
       "domain": "combat_action",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",

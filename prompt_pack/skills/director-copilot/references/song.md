@@ -41,7 +41,10 @@ put verse 1, the pre-hook, both hook とまれ shouts, the bridge and the hard s
 the hand-checked times, where Whisper had heard almost none of verse 1. Give it the lyrics as
 actually sung (a generator repeats or drops lines; fix the file first). Japanese kana is romanised
 built in; write a reading after any kanji, `右(みぎ)へ`, or it is skipped. Stacked or gang vocals
-score low but keep their order; under 0.12 is flagged for the ear. Lines with no `[Section]` tag of
+score low but keep their order; under 0.12 is flagged for the ear. Chant hooks (gang vocals, a two-word
+chant) no longer sink the whole map: a repeated section is placed where its sound repeats the first
+one, a clean drop never holds a line, and the note says which sections were placed that way
+(measured 12-03: Yoko's hook 2, bridge and final hook went from up to 17 s off to on the bar). Lines with no `[Section]` tag of
 their own are counted in the section above them.
 
 Read the output for:

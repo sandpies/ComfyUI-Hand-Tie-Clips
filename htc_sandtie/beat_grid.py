@@ -201,16 +201,14 @@ def compute_shot_topology(
             max_seq_picks = max(max_seq_picks, len(parse_multi_ids(flavors.get(k_dial))))
 
     raw_cc = str(flavors.get("cut_count") or "auto").strip().lower()
+    _exp_opts_cont = _cat.resolve_dial_opts("explicit", explicit_id or flavors.get("explicit"))
     is_single_continuous_ask = (
         raw_cc == "1"
-        or any(e.startswith("cont_") or e in ("deepthroat_to_smile_facial", "stage_aftercare_cooldown_whisper", "stage_slow_grind_lap_tease_insertion") for e in eids)
+        or any(bool(o.get("single_take")) for o in _exp_opts_cont)
         or any(c in ("oner", "static_close", "push_in", "slow_push", "copilot_hand_tie_calm_join") for c in cids)
         or bool(re.search(r"\b(?:one\s+(?:continuous|unbroken)\s+(?:shot|take)|single\s+(?:continuous\s+|unbroken\s+)?(?:shot|take)|zero\s+cuts|no\s+cuts)\b", brief or "", re.I))
     )
-    is_cont_explicit = any(
-        e.startswith("cont_") or e in ("stage_aftercare_cooldown_whisper", "stage_slow_grind_lap_tease_insertion")
-        for e in eids
-    )
+    is_cont_explicit = any(bool(o.get("single_take")) for o in _exp_opts_cont)
     is_combat_scene = _dir.is_combat(brief, str(flavors.get("combat") or ""), str(flavors.get("wardrobe") or ""), str(flavors.get("fx") or ""))
     pose_opts_t = _cat.resolve_dial_opts("pose", flavors.get("pose"))
     is_dance_scene = bool(
@@ -690,8 +688,8 @@ def camera_trajectory_plan(
     cid = cids[0].lower() if cids else ""
     has_exp_stage = bool(eids)
     has_exp_cuts = any(
-        e.startswith(("stage_", "multi_pos_")) and e not in ("stage_aftercare_cooldown_whisper", "stage_slow_grind_lap_tease_insertion")
-        for e in eids
+        str(o.get("id", "")).startswith(("stage_", "multi_pos_")) and not o.get("single_take")
+        for o in _cat.resolve_dial_opts("explicit", explicit_id)
     )
     amp_boost = " with large amplitude across the full shot" if has_bg_plate else ""
     pace_adv = "fast and briskly" if is_combat else "smoothly"

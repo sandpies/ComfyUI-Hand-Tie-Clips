@@ -107,7 +107,7 @@ BOUNDARY_BARS = 4
 # genuinely change and leaves the other six whole.
 SPLIT_MIN_RATIO = 1.6
 
-_CACHE_VERSION = "songmap-v14"
+_CACHE_VERSION = "songmap-v15"      # v15: chant-safe lyric alignment (repeats, vocal-free gaps)
 _CACHE_DIR = os.path.join(tempfile.gettempdir(), "h3_songmap")
 
 
@@ -2285,6 +2285,22 @@ _YOUON = {"ゃ": "ya", "ゅ": "yu", "ょ": "yo"}
 ALIGN_SURE_WORD = 0.5
 ALIGN_MIN_SURE_SHARE = 0.12
 ALIGN_MIN_SHARE = 0.6        # this share of the lyric lines must align, or Whisper is used
+# A gang-chant hook (よこ, ジグ/ザグ) scores near 0 even with the RIGHT lyrics, dragging the sure-word
+# share under 0.12 (Yoko 10%, Jiguzagu 9%) and throwing away well-timed verses with it. Right lyrics
+# still hold a run of consecutive lines scoring >= 0.25 (Tomare 9, Yoko 8, Jiguzagu 6); swapped
+# lyrics never held more than 2 (12-03, three songs x wrong lyrics). Either test passing keeps it.
+ALIGN_RUN_SCORE = 0.25
+ALIGN_RUN_LINES = 4
+# A repeated section (same first 4 lines) is found again by its sound: chroma + band energy of its
+# first instance slid along the song (stem + mix averaged). Right repeats matched 0.54-0.79, the best
+# false peak 0.42-0.44 (Yoko, Tomare, Jiguzagu): a thin margin on Yoko's final hook, so a placed repeat
+# must also fall in order between the lines the aligner is sure of.
+REPEAT_MATCH = 0.45
+REPEAT_MIN_LINES = 4
+# Vocal-free stretch: the stem this far under its 75th-percentile level for this long holds no lyric
+# (a sung line never sits in a clean drop). Whispered bridges stay ~3-6 dB under.
+VOCAL_FREE_DB = 18.0
+VOCAL_FREE_MIN_S = 2.5
 
 
 def romanise_kana(s):
@@ -2373,10 +2389,243 @@ def _mms_fa_present():
     return False
 
 
-def align_lyrics(stem, sr, lyrics, *, status=_log, allow_download=False, device=None):
+def _section_gaps(text, n_lines):
+    """gap[i] is True when a section with no lyric lines ([Drop], [Chop], [Instrumental]) sits
+    between line i-1 and line i. Walks the same text parse_lyrics reads."""
+    text = str(text or "")
+    blocks = re.findall(r"```[a-z]*\n(.*?)```", text, re.S)
+    tagged = [b for b in blocks if re.search(r"^\s*\[[^\]]+\]\s*$", b, re.M)]
+    if tagged:
+        text = max(tagged, key=len)
+    gap, i, tag_lines, pending, seen_tag = [False] * n_lines, 0, 0, False, False
+    for raw in text.splitlines():
+        s = raw.strip()
+        if not s or s.startswith("#"):
+            continue
+        if re.fullmatch(r"\[([^\]]*)\]", s):
+            if seen_tag and tag_lines == 0 and i > 0:
+                pending = True
+            seen_tag, tag_lines = True, 0
+            continue
+        if parse_lyrics(s) and i < n_lines:
+            gap[i], pending = pending, False
+            tag_lines += 1
+            i += 1
+    return gap
+
+
+def _vocal_free_spans(stem, sr, *, win=0.25):
+    """[(a, b)] seconds where the vocal stem sits VOCAL_FREE_DB under its 75th percentile for at
+    least VOCAL_FREE_MIN_S: a clean drop or intro no lyric line can sit in."""
+    x = np.asarray(stem, np.float32)
+    n = max(1, int(win * sr))
+    k = len(x) // n
+    if k < 4:
+        return []
+    r = 20 * np.log10(np.sqrt((x[:k * n].reshape(k, n).astype(np.float64) ** 2).mean(1)) + 1e-9)
+    low = r < np.percentile(r, 75) - VOCAL_FREE_DB
+    spans, i = [], 0
+    while i < k:
+        if low[i]:
+            j = i
+            while j < k and low[j]:
+                j += 1
+            if (j - i) * win >= VOCAL_FREE_MIN_S:
+                spans.append((i * win, j * win))
+            i = j
+        else:
+            i += 1
+    return spans
+
+
+def _music_feats(x, sr, hop_s=0.05):
+    """Frames x 36 for finding a section again by its sound: 12-bin chroma (unit length) and 24
+    log-spaced band energies (z-scored, weight 0.3). Numpy only. -> (features, first-frame offset s)."""
+    x = np.asarray(x, np.float32)
+    sr = float(sr)
+    if sr > 22050:
+        f = int(sr // 22050)
+        x = x[: len(x) // f * f].reshape(-1, f).mean(1)
+        sr = sr / f
+    n_fft, hop = 4096, max(1, int(hop_s * sr))
+    n = 1 + max(0, (len(x) - n_fft) // hop)
+    if len(x) < n_fft:
+        return np.zeros((0, 36), np.float32), 0.0
+    win = np.hanning(n_fft).astype(np.float32)
+    freqs = np.fft.rfftfreq(n_fft, 1.0 / sr)
+    ok = (freqs >= 55) & (freqs <= 5000)
+    pc = np.round(12 * np.log2(freqs[ok] / 440.0)).astype(int) % 12
+    band = np.digitize(freqs, np.geomspace(40, min(11000, sr / 2 - 1), 25)) - 1
+    out = []
+    for s in range(0, n, 512):
+        idx = np.arange(n_fft)[None] + hop * np.arange(s, min(n, s + 512))[:, None]
+        mag = np.abs(np.fft.rfft(x[idx] * win, axis=1))
+        ch = np.stack([mag[:, ok][:, pc == k].sum(1) for k in range(12)], 1)
+        ch /= np.linalg.norm(ch, axis=1, keepdims=True) + 1e-9
+        bd = np.stack([np.log(mag[:, band == b].mean(1) + 1e-6) if (band == b).any()
+                       else np.zeros(len(mag)) for b in range(24)], 1)
+        out.append(np.hstack([ch, bd]).astype(np.float32))
+    F = np.vstack(out)
+    F[:, 12:] = (F[:, 12:] - F[:, 12:].mean(0)) / (F[:, 12:].std(0) + 1e-6) * 0.3
+    return F, n_fft / 2.0 / sr
+
+
+def _match_curve(F, a, b, hop_s=0.05):
+    """Correlation of the frames [a, b) s against every start in F (index i = start i*hop_s)."""
+    i0, i1 = int(a / hop_s), int(b / hop_s)
+    T = F[max(0, i0):i1]
+    if len(T) < 20 or len(F) <= len(T):
+        return np.zeros(0)
+    T = T - T.mean(0)
+    tn = np.linalg.norm(T) + 1e-9
+    n = len(T)
+    out = np.zeros(len(F) - n)
+    for i in range(len(out)):
+        W = F[i:i + n] - F[i:i + n].mean(0)
+        out[i] = float((W * T).sum()) / (float(np.linalg.norm(W)) * tn + 1e-9)
+    return out
+
+
+def _fa_lines(torch, torchaudio, em, ratio, parsed, dictionary, frames=None, lead=True):
+    """Forced-align `parsed` on emission rows `frames` (all if None); times in song seconds.
+    lead=False drops the skip before the first line, so it starts where the frames start."""
+    idx = np.arange(em.shape[1]) if frames is None else np.nonzero(frames)[0]
+    words, owner = (["*"], [None]) if lead else ([], [])
+    for li, ln in enumerate(parsed):
+        for w in ln["words"]:
+            clean = w if w == "*" else "".join(ch for ch in w if ch in dictionary)
+            if clean:
+                words.append(clean)
+                owner.append(li)
+        words.append("*")
+        owner.append(None)
+    tokens = [[dictionary[ch] for ch in w] for w in words]
+    flat = torch.tensor([t for w in tokens for t in w], dtype=torch.int32)[None]
+    if len(idx) < flat.shape[1] + 2:
+        return None
+    ali, sc = torchaudio.functional.forced_align(em[:, torch.from_numpy(idx)], flat, blank=0)
+    spans = torchaudio.functional.merge_tokens(ali[0], sc[0].exp())
+    per = [[] for _ in parsed]
+    k = 0
+    for w, tok, o in zip(words, tokens, owner):
+        sp = spans[k:k + len(tok)]
+        k += len(tok)
+        if o is None or w == "*":
+            continue
+        n = sum(s.end - s.start for s in sp)
+        a = idx[min(sp[0].start, len(idx) - 1)] * ratio
+        b = idx[min(sp[-1].end, len(idx) - 1)] * ratio
+        per[o].append((w, a, b, sum(float(s.score) * (s.end - s.start) for s in sp) / max(1, n)))
+    lines = []
+    for ln, ws in zip(parsed, per):
+        if ws:
+            lines.append({"a": round(ws[0][1], 3), "b": round(ws[-1][2], 3), "text": ln["text"],
+                          "section": ln["section"], "kanji": ln["kanji"],
+                          "score": round(sum(x[3] for x in ws) / len(ws), 3),
+                          "words": [(w, round(a, 2), round(b, 2), round(s, 3)) for w, a, b, s in ws]})
+    return lines
+
+
+def _best_run(lines):
+    best = cur = 0
+    for ln in lines:
+        cur = cur + 1 if (ln["score"] >= ALIGN_RUN_SCORE and len(ln["words"]) >= 3) else 0
+        best = max(best, cur)
+    return best
+
+
+def _norm_line(t):
+    return re.sub(r"\W+", "", str(t).lower())
+
+
+def _repeat_pins(lines, parsed, stem, sr, mix=None, mix_sr=None):
+    """Place repeated sections (same first REPEAT_MIN_LINES lines) by their sound.
+    -> (pins {line index: start s}, ends {line index: start s of the line after a placed repeat},
+    notes [str]). The first instance is the template: it sits between two verses the aligner
+    times well, while later repeats get smeared across drops and bridges (Yoko hook 2: +2.6 s,
+    bridge +17 s)."""
+    inst, prev = [], None
+    for i, ln in enumerate(parsed):
+        if ln["section"] != prev or not inst:
+            inst.append([i])
+            prev = ln["section"]
+        else:
+            inst[-1].append(i)
+    groups = {}
+    for k, ix in enumerate(inst):
+        if len(ix) >= REPEAT_MIN_LINES:
+            key = tuple(_norm_line(parsed[i]["text"]) for i in ix[:REPEAT_MIN_LINES])
+            groups.setdefault(key, []).append(k)
+    groups = [ks for ks in groups.values() if len(ks) >= 2]
+    if not groups:
+        return {}, {}, []
+    hop = 0.05
+    Fs, off = _music_feats(stem, sr, hop)
+    Fm = _music_feats(mix, mix_sr, hop)[0] if mix is not None and mix_sr else None
+    trusted = [ln["score"] >= ALIGN_RUN_SCORE and len(ln["words"]) >= 3 for ln in lines]
+    pins, ends, notes = {}, {}, []
+    import itertools  # noqa: PLC0415
+    for ks in groups:
+        t0 = inst[ks[0]]
+        a = lines[t0[0]]["a"]
+        b = min(max(lines[t0[REPEAT_MIN_LINES - 1]]["b"], a + 6.0), a + 14.0)
+        c = _match_curve(Fs, a - off, b - off, hop)
+        if Fm is not None:
+            cm = _match_curve(Fm, a - off, b - off, hop)
+            n = min(len(c), len(cm))
+            c = (c[:n] + cm[:n]) / 2.0
+        if not len(c):
+            continue
+        cands = []
+        for i in np.argsort(-c):
+            if c[i] < REPEAT_MATCH or len(cands) == 8:
+                break
+            if all(abs(i * hop + off - t) > 6.0 for t, _ in cands):
+                cands.append((i * hop + off, float(c[i])))
+        span = b - a
+
+        def window(k):
+            first, last = inst[k][0], inst[k][-1]
+            lo = max([lines[i]["b"] for i in range(first) if trusted[i]] + [b])
+            hi = min([lines[i]["a"] for i in range(last + 1, len(lines)) if trusted[i]] + [1e9])
+            return lo - 1.0, hi + 1.0
+        opts = []
+        for k in ks[1:]:
+            lo, hi = window(k)
+            opts.append([None] + [cd for cd in cands if lo <= cd[0] <= hi])
+        best = None
+        for combo in itertools.product(*opts):
+            ts = [cd[0] for cd in combo if cd]
+            if ts != sorted(ts) or any(y - x < span for x, y in zip(ts, ts[1:])):
+                continue
+            score = sum(cd[1] for cd in combo if cd)
+            if best is None or score > best[0]:
+                best = (score, combo)
+        if not best or not any(best[1]):
+            continue
+        pins[t0[0]] = a
+        full = lines[t0[-1]]["b"] - a
+        tmpl = [_norm_line(parsed[i]["text"]) for i in t0]
+        for k, cd in zip(ks[1:], best[1]):
+            if not cd:
+                continue
+            pins[inst[k][0]] = cd[0]
+            if [_norm_line(parsed[i]["text"]) for i in inst[k]] == tmpl and inst[k][-1] + 1 < len(parsed):
+                ends[inst[k][-1] + 1] = cd[0] + full + 0.3
+            notes.append("%s at %.2f (repeat of %.2f, match %.2f)" % (
+                parsed[inst[k][0]]["section"] or "repeat", cd[0], a, cd[1]))
+    return pins, ends, notes
+
+
+def align_lyrics(stem, sr, lyrics, *, status=_log, allow_download=False, device=None,
+                 mix=None, mix_sr=None):
     """Time KNOWN lyric lines on a vocal stem. -> (lines [{"a","b","text","score","section","words"}],
     note). Lines are [] when it cannot or should not be trusted; the note says why, and the caller
-    falls back to transcription."""
+    falls back to transcription. `mix` (mono, `mix_sr`) helps find repeated sections by sound.
+
+    Chant-heavy songs: lines the aligner cannot hear (gang chants) are still placed, in order,
+    between the lines it can; repeated sections are found again by their sound; vocal-free
+    stretches never hold a line. Weak lines keep their low score for the "check by ear" flag."""
     parsed = parse_lyrics(lyrics)
     if not parsed:
         return [], "no lyric lines to align"
@@ -2396,55 +2645,65 @@ def align_lyrics(stem, sr, lyrics, *, status=_log, allow_download=False, device=
         wav = wav / (wav.abs().max() + 1e-8) * 0.9
         model = bundle.get_model(with_star=True).to(dev).eval()
         dictionary = bundle.get_dict(star="*")
-        words, owner = ["*"], [None]              # a skip at the start, between lines, at the end
-        for li, ln in enumerate(parsed):
-            for w in ln["words"]:
-                clean = w if w == "*" else "".join(ch for ch in w if ch in dictionary)
-                if clean:
-                    words.append(clean)
-                    owner.append(li)
-            words.append("*")
-            owner.append(None)
-        tokens = [[dictionary[ch] for ch in w] for w in words]
         status("aligning %d known lyric lines on the vocal stem (%s)" % (len(parsed), dev))
         with torch.inference_mode():
             step = bundle.sample_rate * 30             # 30 s emission pieces keep memory flat
             em = torch.cat([model(wav[:, i:i + step].to(dev))[0].cpu()
                             for i in range(0, wav.shape[1], step)], dim=1)
-            flat = torch.tensor([t for w in tokens for t in w], dtype=torch.int32)[None]
-            if em.shape[1] < flat.shape[1]:
-                return [], "lyrics longer than the song can hold; transcribed instead"
-            ali, sc = torchaudio.functional.forced_align(em, flat, blank=0)
-            spans = torchaudio.functional.merge_tokens(ali[0], sc[0].exp())
         del model
         free_device(dev)
+        ratio = wav.shape[1] / bundle.sample_rate / em.shape[1]
+        t_em = np.arange(em.shape[1]) * ratio
+        keep = np.ones(em.shape[1], bool)
+        gaps = _vocal_free_spans(stem, sr)
+        for a, b in gaps:
+            keep &= ~((t_em >= a + 0.3) & (t_em < b - 0.3))
+        with torch.inference_mode():
+            lines = _fa_lines(torch, torchaudio, em, ratio, parsed, dictionary, keep)
+            if lines is None:
+                return [], "lyrics longer than the song can hold; transcribed instead"
+            pins, ends, rnotes = {}, {}, []
+            if len(lines) == len(parsed):
+                try:
+                    pins, ends, rnotes = _repeat_pins(lines, parsed, stem, sr, mix, mix_sr)
+                except Exception as e:                  # never lose the plain alignment to this
+                    rnotes = ["repeat search skipped (%s)" % type(e).__name__]
+            if any(i not in pins for i in ends) or len(pins) > 1:
+                gap = _section_gaps(lyrics, len(parsed))
+                allp = dict(pins)
+                for i, t in ends.items():
+                    allp.setdefault(i, t)
+                bounds = [(0, 0.0)] + sorted(allp.items()) + [(len(parsed), float(t_em[-1] + ratio))]
+                out = []
+                for (i0, a0), (i1, a1) in zip(bounds, bounds[1:]):
+                    if i1 <= i0:
+                        continue
+                    anchored = i0 in ends and i0 not in pins and not gap[i0]
+                    m = keep & (t_em >= max(0.0, a0 - 0.3)) & (t_em < a1)
+                    seg = _fa_lines(torch, torchaudio, em, ratio, parsed[i0:i1], dictionary, m,
+                                    lead=not anchored)
+                    if seg is None or len(seg) != i1 - i0:
+                        out = None
+                        break
+                    out += seg
+                if out is not None:
+                    lines = out
+                else:
+                    rnotes.append("repeat placement did not fit; plain alignment kept")
     except Exception as e:
         free_device(dev)
         return [], "alignment failed (%s: %s); transcribed instead" % (type(e).__name__, str(e)[:80])
-    ratio = wav.shape[1] / bundle.sample_rate / em.shape[1]
-    per = [[] for _ in parsed]
-    k = 0
-    for w, tok, o in zip(words, tokens, owner):
-        sp = spans[k:k + len(tok)]
-        k += len(tok)
-        if o is None or w == "*":
-            continue
-        n = sum(s.end - s.start for s in sp)
-        per[o].append((w, sp[0].start * ratio, sp[-1].end * ratio,
-                       sum(float(s.score) * (s.end - s.start) for s in sp) / max(1, n)))
-    lines = []
-    for ln, ws in zip(parsed, per):
-        if ws:
-            lines.append({"a": round(ws[0][1], 3), "b": round(ws[-1][2], 3), "text": ln["text"],
-                          "section": ln["section"], "kanji": ln["kanji"],
-                          "score": round(sum(x[3] for x in ws) / len(ws), 3),
-                          "words": [(w, round(a, 2), round(b, 2), round(s, 3)) for w, a, b, s in ws]})
     share = len(lines) / max(1, len(parsed))
     ws = [x[3] for line in lines for x in line["words"]]
     sure = sum(1 for v in ws if v > ALIGN_SURE_WORD) / max(1, len(ws))
-    note = "forced alignment of the known lyrics (MMS_FA): %d/%d lines, %.0f%% of words sure" % (
-        len(lines), len(parsed), 100 * sure)
-    if share < ALIGN_MIN_SHARE or sure < ALIGN_MIN_SURE_SHARE:
+    run = _best_run(lines)
+    note = "forced alignment of the known lyrics (MMS_FA): %d/%d lines, %.0f%% of words sure, " \
+           "best run %d lines" % (len(lines), len(parsed), 100 * sure, run)
+    if gaps:
+        note += "; vocal-free " + ", ".join("%.1f-%.1f" % g for g in gaps)
+    if rnotes:
+        note += "; " + "; ".join(rnotes)
+    if share < ALIGN_MIN_SHARE or (sure < ALIGN_MIN_SURE_SHARE and run < ALIGN_RUN_LINES):
         return [], note + " -- too weak to trust (wrong lyrics for this song?); transcribed instead"
     return lines, note
 
@@ -2610,7 +2869,8 @@ def song_map(path, *, listen=False, status=_print, allow_download=False,
         lines, lnote = [], ""
         if lkey and stem is not None:
             lines, lnote = align_lyrics(stem, stem_sr, lyrics, status=status,
-                                        allow_download=bool(allow_download), device=device)
+                                        allow_download=bool(allow_download), device=device,
+                                        mix=mono, mix_sr=sr)
             status(lnote)
         sm["aligned"] = bool(lines)
         sm["lyrics_key"] = lkey                  # tried with these lyrics, aligned or not

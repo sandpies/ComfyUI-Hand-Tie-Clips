@@ -195,7 +195,10 @@ const MSEL_CSS = `
 }
 .h3e-msel-tag.asp-916 { color: #7dd3fc; border-color: rgba(125,211,252,0.45); background: rgba(14,116,144,0.22); }
 .h3e-msel-tag.asp-169 { color: #fcd34d; border-color: rgba(252,211,77,0.45); background: rgba(180,83,9,0.22); }
+.h3e-msel-tag.cam-tag { color: #d8b4fe; border-color: rgba(216,180,254,0.42); background: rgba(107,33,168,0.22); }
 .h3e-msel-tag.dur-tag { color: #a7f3d0; border-color: rgba(95,191,122,0.4); background: rgba(16,85,55,0.22); }
+.h3e-msel-tag.cat-tag { color: #fda4af; border-color: rgba(253,164,175,0.4); background: rgba(136,19,55,0.22); }
+.h3e-root select.h3e-msel-dom { background: var(--h3-panel); color: inherit; }
 .h3st-vdrop {
     position: relative; width: 72px; height: 42px; flex: 0 0 72px;
     border: 1px dashed var(--h3-border); border-radius: var(--h3-radius-sm);
@@ -434,7 +437,7 @@ export const BUILTIN_DIAL_COMBOS = [
     { id: "__builtin_kpop_katseye_touch_916", label: "✨ K-Pop Viral (Katseye Touch): Cheek-Trace, Shoulder Shimmy & Cross-Step (9:16)", values: { style: "style_kpop_music_bank_4k_stage", camera: "cam_kpop_fpv_orbit_beat_cut", pose: "dance_kpop_katseye_touch_cheek_shimmy", place: "plate_led_cube_kpop_stage", wardrobe: "wear_kpop_y2k_cargo_crop_bolero", light: "light_beautydish_editorial_key", colour: "colour_kpop_pastel_milk_highlights", music: "music_uk_garage_2step_132", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
     { id: "__builtin_kpop_lesserafim_smart_916", label: "💃 K-Pop Viral (Smart): Isolated Figure-Eight Hip Roll & Step-Touch (9:16)", values: { style: "style_douyin_highgloss_neon_beauty", camera: "cam_beat_drop_punch_wide_combo", pose: "dance_kpop_lesserafim_smart_hip_groove", place: "plate_mirror_dance_rehearsal_studio", wardrobe: "street_kpop_denim_micro_corset_boots", light: "soft_natural_light", colour: "colour_kpop_pastel_milk_highlights", music: "kpop_sensual_velvet_rnb_98", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sly", life: "alive", talk_mode: "silent" } },
     { id: "__builtin_stage_clean_kitchen_2cut_169", label: "NSFW 2-Cut Kitchen Island: Heated Counter Embrace -> Seated Edge Ride (16:9)", values: { style: "glamour_boudoir_8k", camera: "coverage_match_on_action", explicit: "stage_clean_kitchen_counter_lift_2cut", place: "plate_luxury_kitchen_island_night", wardrobe: "wear_satin_slip_dress_cardigan", light: "penthouse_blue_amber", colour: "champagne_honey_glow", ambience: "penthouse_night_hum", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
-    { id: "__builtin_stage_clean_shower_press_916", label: "NSFW 1-Take Shower: Steamy Glass-Wall Press & Steady Rear Rhythm (9:16)", values: { style: "glamour_boudoir_8k", camera: "portrait_vertical_stack", explicit: "stage_clean_shower_glass_press_916", place: "plate_simple_enclosed_soft_natural_bedroom", wardrobe: "nude_wet_shower", light: "soft_natural_window", colour: "champagne_honey_glow", ambience: "bathhouse_steam_water_drip", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
+    { id: "__builtin_stage_clean_shower_press_916", label: "NSFW 1-Take Shower: Steamy Glass-Wall Press & Steady Rear Rhythm (9:16)", values: { style: "glamour_boudoir_8k", camera: "portrait_vertical_stack", explicit: "stage_clean_shower_glass_press_916", place: "steamy_glass_shower", wardrobe: "nude_wet_shower", light: "soft_natural_window", colour: "champagne_honey_glow", ambience: "bathhouse_steam_water_drip", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
     { id: "__builtin_stage_clean_sofa_lap_916", label: "NSFW 1-Take Sofa Lap: Reclined Eye-Lock Cowgirl -> Climax Hold (9:16)", values: { style: "glamour_boudoir_8k", camera: "portrait_vertical_stack", explicit: "stage_clean_sofa_lap_eye_lock_916", place: "plate_penthouse_fireplace_lounge", wardrobe: "wear_cozy_oversized_knit_shorts", light: "light_fireplace_ember_flicker", colour: "champagne_honey_glow", ambience: "silk_sheets_skin_breath", motion: "slow", energy: "steady", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
     { id: "__builtin_stage_clean_hotel_mirror_169", label: "NSFW 1-Take Hotel Mirror: Reflection Eye-Lock Rear Embrace (16:9)", values: { style: "erotic_thriller_90s_35mm", camera: "coverage_match_on_action", explicit: "stage_clean_hotel_mirror_behind_169", place: "plate_penthouse_master_bed_mirror", wardrobe: "wear_satin_slip_dress_cardigan", light: "candlelight_flicker_boudoir", colour: "champagne_honey_glow", ambience: "intimate_skin_foley", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
 ];
@@ -918,7 +921,7 @@ function createSandTieCore(node, {
         search.type = "text";
         search.placeholder = "Filter…";
         const randBtn = button("🎲", `Randomize ${key} cleanly`, () => {
-            const cands = itemsData.filter((it) => !it.multi_hop_only && (aspectFilter === "all" || it.aspect_best === "either" || it.aspect_best === aspectFilter));
+            const cands = itemsData.filter((it) => !it.multi_hop_only && (aspectFilter === "all" || it.aspect_best === "either" || it.aspect_best === aspectFilter) && (domainFilter === "all" || String(it.domain || "").trim() === domainFilter));
             if (!cands.length) return;
             const pick = cands[Math.floor(Math.random() * cands.length)];
             setValue(pick.id);
@@ -932,6 +935,16 @@ function createSandTieCore(node, {
             aspBtn.classList.toggle("h3e-on", aspectFilter !== "all");
             filterRows(search.value);
         }, "h3e-btn h3e-msel-mode");
+
+        let domainFilter = "all";
+        const domSel = el("select", "h3e-msel-mode h3e-msel-dom");
+        domSel.hidden = true;
+        domSel.title = "Filter options by domain (scene type)";
+        domSel.style.maxWidth = "130px";
+        domSel.addEventListener("change", () => {
+            domainFilter = domSel.value || "all";
+            filterRows(search.value);
+        });
 
         let mode = flavors.dial_modes?.[key] || defaultMode;
         const modeLabels = opts.allowSplit
@@ -962,7 +975,7 @@ function createSandTieCore(node, {
             renderActiveStrip();
         }, "h3e-btn h3e-msel-clear");
 
-        head.append(search, lockBtn, randBtn, aspBtn, modeBtn, clearBtn);
+        head.append(search, lockBtn, randBtn, aspBtn, domSel, modeBtn, clearBtn);
         const sub = el("div", "h3e-msel-sub", placeholder);
         const list = el("div", "h3e-msel-list");
         pop.append(head, sub, list);
@@ -1004,7 +1017,8 @@ function createSandTieCore(node, {
             for (const r of rowEntries) {
                 const textOk = !tok || r.searchBlob.includes(tok);
                 const aspOk = aspectFilter === "all" || r.item.aspect_best === "either" || r.item.aspect_best === aspectFilter;
-                r.row.hidden = !(textOk && aspOk);
+                const domOk = domainFilter === "all" || String(r.item.domain || "").trim() === domainFilter;
+                r.row.hidden = !(textOk && aspOk && domOk);
             }
             for (const g of list.querySelectorAll(".h3e-msel-grp")) {
                 const grpName = g.dataset.grp || "";
@@ -1026,14 +1040,30 @@ function createSandTieCore(node, {
             rowEntries = [];
             list.textContent = "";
 
+            const doms = [...new Set(itemsData.map((it) => String(it.domain || "").trim()).filter(Boolean))].sort();
+            domSel.textContent = "";
+            const domAll = el("option", null, "Domains: All");
+            domAll.value = "all";
+            domSel.appendChild(domAll);
+            for (const dm of doms) {
+                const op = el("option", null, dm);
+                op.value = dm;
+                domSel.appendChild(op);
+            }
+            domSel.hidden = doms.length === 0;
+            if (domainFilter !== "all" && !doms.includes(domainFilter)) domainFilter = "all";
+            domSel.value = domainFilter;
+
             const grouped = new Map();
             for (const it of itemsData) {
                 const g = it.group || "General";
                 if (!grouped.has(g)) grouped.set(g, []);
                 grouped.get(g).push(it);
             }
+            // Structural-first: "00 ·" groups float to the top, everything else keeps catalog order.
+            const grpOrder = [...grouped.entries()].sort((a, b) => Number(b[0].startsWith("00")) - Number(a[0].startsWith("00")));
             const frag = document.createDocumentFragment();
-            for (const [grp, gItems] of grouped.entries()) {
+            for (const [grp, gItems] of grpOrder) {
                 const gEl = el("div", "h3e-msel-grp", grp);
                 gEl.dataset.grp = grp;
                 frag.appendChild(gEl);
@@ -1043,8 +1073,18 @@ function createSandTieCore(node, {
                     chk.type = "checkbox";
                     const ord = el("span", "h3e-msel-ord");
                     const lbl = el("span", "h3e-msel-lbl", it.label || it.id);
-                    row.title = [it.label, it.aspect_tip, it.duration_tip, it.multi_hop_only ? "Multi-hop Co-Pilot join camera" : ""].filter(Boolean).join("\n");
+                    row.title = [it.label, it.aspect_tip, it.camera_tip, it.duration_tip, it.multi_hop_only ? "Multi-hop Co-Pilot join camera" : ""].filter(Boolean).join("\n");
                     row.append(chk, ord, lbl);
+                    if (it.camera_best) {
+                        const camTag = el("span", "h3e-msel-tag cam-tag", it.camera_best);
+                        if (it.camera_tip) camTag.title = it.camera_tip;
+                        row.appendChild(camTag);
+                    }
+                    if (it.tag) {
+                        const catTag = el("span", "h3e-msel-tag cat-tag", it.tag);
+                        catTag.title = "Category tag";
+                        row.appendChild(catTag);
+                    }
                     if (it.aspect_best === "9:16" || it.aspect_best === "16:9") {
                         row.appendChild(el("span", `h3e-msel-tag asp-${it.aspect_best === "9:16" ? "916" : "169"}`, it.aspect_best));
                     }
@@ -1070,7 +1110,7 @@ function createSandTieCore(node, {
                         row,
                         chk,
                         ord,
-                        searchBlob: `${it.label || ""} ${it.id} ${grp} ${it.domain || ""}`.toLowerCase(),
+                        searchBlob: `${it.label || ""} ${it.id} ${grp} ${it.domain || ""} ${it.camera_best || ""} ${it.tag || ""}`.toLowerCase(),
                     });
                     frag.appendChild(row);
                 }
@@ -2968,6 +3008,39 @@ function createSandTieCore(node, {
             const bestPill = el("span", "h3st-pill h3st-pill-warn", `⏱ Best Length: ${needLong[2].duration_best} (current ${durSec}s)`);
             bestPill.title = needLong[2].duration_tip || "Recommended duration for unhurried pacing";
             activeStrip.appendChild(bestPill);
+        }
+
+        // Recommended Camera advisory when Camera dial is left on Auto
+        if (!parseMultiValue(flavors.camera).length && activeEntries.length) {
+            const camPriority = ["explicit", "combat", "pose", "fetish", "place", "wardrobe", "lens", "talkstyle", "light", "style", "fx", "character", "tv_show", "era", "colour", "accent", "ambience", "music"];
+            let recSrc = null;
+            for (const dk of camPriority) {
+                const hit = activeEntries.find(([k, _id, it]) => k === dk && it.camera_best && it.camera_rec_id && it.camera_best !== "Medium");
+                if (hit) { recSrc = hit; break; }
+            }
+            if (!recSrc) {
+                for (const dk of camPriority) {
+                    const hit = activeEntries.find(([k, _id, it]) => k === dk && it.camera_best && it.camera_rec_id);
+                    if (hit) { recSrc = hit; break; }
+                }
+            }
+            if (recSrc) {
+                const recIt = recSrc[2];
+                const recCamObj = dialControllers.camera?.getItem(recIt.camera_rec_id);
+                const camBtn = button(
+                    `📷 Rec Cam: ${recIt.camera_best}`,
+                    `${recIt.camera_tip || ""}${recCamObj ? `\nClick to set Camera → ${recCamObj.label}` : ""}`.trim(),
+                    () => {
+                        if (!recCamObj) return;
+                        pushUndoSnapshot();
+                        dialControllers.camera?.setValue(recCamObj.id);
+                        renderActiveStrip();
+                        say(`Applied recommended camera: ${recCamObj.label}`, "hint");
+                    },
+                    "h3st-pill h3st-chip-on",
+                );
+                activeStrip.appendChild(camBtn);
+            }
         }
 
         for (const [k, id, it] of activeEntries) {

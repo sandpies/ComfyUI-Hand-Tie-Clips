@@ -46,7 +46,7 @@ the section on [tested single-clip moves](#tested-single-clip-moves) held on sin
 | Hero cam | the lead walking toward a fight or stage | a medium at eye level | low (hip or knee), three-quarter, rim light, walking pace |
 | Steadicam / gimbal | a long connected glide through rooms | handheld bounce | carried, smooth, horizon held, no footfall bounce |
 | Handheld | panic, nearness, documentary | a shaking still frame | someone holding it: breath, small corrections, attention moving |
-| SnorriCam | panic, drink, a body out of control | a follow | the camera fixed to the body facing the face; the face stays pinned while the room swings |
+| SnorriCam | panic, drink, a body out of control | a follow; a visible chest harness when the rig is named | describe only what the frame shows, never the rig: "very close on her face, her face locked dead centre while the street behind her swings and streams past" ("a camera rigged to her chest" drew the harness on her, Jiguzagu v4) |
 | Locked-on / car grip | speed, a body in a vehicle | the vehicle drifting in frame | the camera fixed to the car or body, metal or shoulder in the near frame, only the world streaming |
 | Choreo move | dance, a fight, a gesture | a camera that keeps floating | the camera starts and stops on the same count as the body |
 

@@ -162,6 +162,12 @@ _EACH_PLURAL_RX = re.compile(
 )
 
 
+_THIRD_PARTY_PLURAL_RX = re.compile(
+    r"\b(?:goons?|guards?|opponents?|attackers?|rivals?|enem(?:y|ies)|thugs?|assailants?|assassins?|men|women)\b",
+    re.I,
+)
+
+
 def _scrub_multi_subject_pronouns(text: str, subject_count: int) -> str:
     """Rewrite vague pronouns (`they`/`them`/`their`, `he`/`she`/`his`) and `each performer` to `<Subject N>` handles."""
     n_subj = int(subject_count or 0)
@@ -177,18 +183,29 @@ def _scrub_multi_subject_pronouns(text: str, subject_count: int) -> str:
         return c
     pair_lbl = "<Subject 1> and <Subject 2>" if n_subj == 2 else "the subjects"
     poss_lbl = "<Subject 1> and <Subject 2>'s" if n_subj == 2 else "the subjects'"
-    if n_subj == 2:
-        c = _BOTH_SUBJ_ACT_RX.sub(pair_lbl, c)
-    c = re.sub(r"\bthey(?:\s+are|'re)\b", f"{pair_lbl} are", c, flags=re.I)
-    c = re.sub(r"\bthey\s+were\b", f"{pair_lbl} were", c, flags=re.I)
-    c = re.sub(r"\bthey(?:\s+have|'ve)\b", f"{pair_lbl} have", c, flags=re.I)
-    c = _THEIR_PLURAL_RX.sub(poss_lbl, c)
-    c = re.sub(r"\btheirs?\b", poss_lbl, c, flags=re.I)
-    c = _EACH_PLURAL_RX.sub(poss_lbl, c)
-    c = re.sub(r"\beach\s+performer(?:'s|\u2019s)\b", poss_lbl, c, flags=re.I)
-    c = re.sub(r"\bthemselves\b", "each other", c, flags=re.I)
-    c = re.sub(r"\b(?:them|they)\b", pair_lbl, c, flags=re.I)
-    return c
+
+    def _scrub_sent(sent: str) -> str:
+        s = sent
+        has_both_kw = bool(_BOTH_SUBJ_ACT_RX.search(s) or re.search(r"\beach\s+performer\b", s, re.I))
+        sub_nums = {int(x) for x in re.findall(r"<Subject\s+(\d+)>", s)}
+        # Leave enemy-group `they`/`them`/`their` intact unless the sentence clearly refers to the cast pair together
+        if _THIRD_PARTY_PLURAL_RX.search(s) and not has_both_kw:
+            return s
+        if n_subj == 2:
+            s = _BOTH_SUBJ_ACT_RX.sub(pair_lbl, s)
+        s = re.sub(r"\bthey(?:\s+are|'re)\b", f"{pair_lbl} are", s, flags=re.I)
+        s = re.sub(r"\bthey\s+were\b", f"{pair_lbl} were", s, flags=re.I)
+        s = re.sub(r"\bthey(?:\s+have|'ve)\b", f"{pair_lbl} have", s, flags=re.I)
+        s = _THEIR_PLURAL_RX.sub(poss_lbl, s)
+        s = re.sub(r"\btheirs?\b", poss_lbl, s, flags=re.I)
+        s = _EACH_PLURAL_RX.sub(poss_lbl, s)
+        s = re.sub(r"\beach\s+performer(?:'s|\u2019s)\b", poss_lbl, s, flags=re.I)
+        s = re.sub(r"\bthemselves\b", "each other", s, flags=re.I)
+        s = re.sub(r"\b(?:them|they)\b", pair_lbl, s, flags=re.I)
+        return s
+
+    parts = re.split(r"((?<=[.!?\n])\s+)", c)
+    return "".join(_scrub_sent(p) if i % 2 == 0 else p for i, p in enumerate(parts))
 
 
 def _clean_outside_d(text: str, fn) -> str:
@@ -1401,8 +1418,8 @@ PASS2_REFINE_SYSTEM_PROMPT = """You are the Pass-2 Double-Knot Continuity Refine
 You receive a Pass-1 draft (`plan` storyboard or complete `block` prompt) and a concise Audit Checklist for this clip.
 Your task:
 1. Satisfy EVERY item in the Audit Checklist while keeping Pass 1's valid labels, timestamps, `[Shot N]` cut headers, single-thought unity, and field structure intact.
-2. Lock any character sheet's racial/ethnic identity and bone structure across `subject_definitions:`, `summary:`, `retention_analysis:`, and `[Shot 1]`, writing `<Subject 1> Name` smoothly (omitting parentheses and UI emojis).
-3. Enforce strict wardrobe, screen-left/right spatial axis, set, and transition continuity across EVERY beat—keep active outfits locked per assigned subject (and keep any explicitly bunched/pulled/removed garment in that state), explicitly declare camera angle/distance on every `[Shot N]` cut, and bridge every posture/position transition with concrete step-by-step physical motion (`unseat/pivot/brace -> align -> enter/move -> secondary reaction`).
+2. Lock any character sheet's racial/ethnic identity and bone structure cleanly in `subject_definitions:` and `retention_analysis:`, while keeping `<Subject 1> Name` concise inside `[Shot 1]` (no duplicated full bio copy-paste, omitting parentheses and UI emojis).
+3. Enforce strict wardrobe, spatial separation/screen-axis, set, and transition continuity across EVERY beat—keep active outfits locked per assigned subject (respecting partial outfits like `bottomless`/upper tops cleanly), preserve separate silhouettes on stacked/carried poses, explicitly declare camera angle/distance on every `[Shot N]` cut, and bridge every posture transition cleanly.
 4. Write direct literal visual prose free of literary filler; in explicit/NSFW scenes name anatomy directly (`cock`, `erect penis`, `pussy`, `bare breasts`, `asshole`, `cum`) and use `his erect cock` / `the man` rather than euphemisms.
 5. Keep every sentence outside `<d>...</d>` 100% affirmative (describing what IS visible and moving), keep `overall_soundscape:` and `non_diegetic_music:` free of semicolons and spoken words, and keep each beat to one clear foreground audio focus.
 6. Reply with ONLY the JSON object `{ "block": "<the refined prompt block>" }` (or `{ "plan": "<the refined storyboard>" }` when Stage is `plan`)."""
@@ -1452,8 +1469,8 @@ def build_pass2_audit_checklist(
                     extra_f = f" plus face/eye likeness, marks, build, and hair (`{full_anchor}`) re-rendered in {style_xfer_p2['label']}" if (full_anchor and full_anchor.lower() != eth.lower()) else f" re-rendered in {style_xfer_p2['label']}"
                     checks.append(f"STYLE-TRANSFER IDENTITY LOCK (<Subject {s_n}>): Keep `partially_preserved` in `retention_analysis:` and identify `{eth}`{extra_f} — omit source-medium labels.")
                 else:
-                    extra_f = f" plus exact medium/style, face/eye geometry, marks, build, and hair (`{full_anchor}`)" if (full_anchor and full_anchor.lower() != eth.lower()) else ""
-                    checks.append(f"RACIAL LOCK (<Subject {s_n}>): Name explicitly as `{eth}` in `subject_definitions:`, `summary:`, `retention_analysis:`, and `[Shot 1]`{extra_f}.")
+                    extra_f = f" plus hair/marks/build (`{full_anchor}`)" if (full_anchor and full_anchor.lower() != eth.lower()) else ""
+                    checks.append(f"RACIAL LOCK (<Subject {s_n}>): Name `{eth}` in `subject_definitions:` and `retention_analysis:`{extra_f}; keep `<Subject {s_n}>` concise in `[Shot 1]` (no full bio copy-paste).")
             elif s_desc:
                 if style_xfer_p2:
                     checks.append(f"STYLE-TRANSFER SHEET LOCK (<Subject {s_n}>): Keep likeness/outfit from {sp['label']} ({(full_anchor or s_desc)[:180]}) re-rendered in {style_xfer_p2['label']} (`partially_preserved`).")

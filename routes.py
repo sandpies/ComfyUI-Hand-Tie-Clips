@@ -69,6 +69,7 @@ MV_SOLVE_ROUTE = "/h3_ref_chain/mv/solve"
 MV_GRAPH_ROUTE = "/h3_ref_chain/mv/build_graph"
 MV_EXTRACT_FRAME_ROUTE = "/h3_ref_chain/mv/extract_frame"
 SWAP_PICK_ROUTE = "/h3_ref_chain/swap/pick_frames"
+EXTEND_PROBE_ROUTE = "/h3_ref_chain/extend/probe"
 SWAP_PAINT_PROMPT_ROUTE = "/h3_ref_chain/swap/paint_prompt"
 SWAP_CHECK_PIN_ROUTE = "/h3_ref_chain/swap/check_pin"
 SWAP_TRACK_SUMMARY_ROUTE = "/h3_ref_chain/swap/track_summary"
@@ -2517,6 +2518,28 @@ def register():
             return web.json_response(got)
         except Exception as exc:  # noqa: BLE001
             print(f"[{TAG}] swap pick_frames failed: {exc!r}", flush=True)
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
+
+    @instance.routes.post(EXTEND_PROBE_ROUTE)
+    async def _extend_probe(request):
+        import asyncio
+        from . import extend as _extend
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        body = body if isinstance(body, dict) else {}
+        try:
+            got = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: _extend.probe(
+                    str(body.get("file") or "").strip(),
+                    int(body.get("width") or 0),
+                    int(body.get("height") or 0)))
+            return web.json_response(got)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{TAG}] extend probe failed: {exc!r}", flush=True)
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
 
     @instance.routes.post(SWAP_PAINT_PROMPT_ROUTE)

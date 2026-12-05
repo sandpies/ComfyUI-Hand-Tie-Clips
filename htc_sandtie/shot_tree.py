@@ -303,7 +303,65 @@ def adapt_rule_subjects(rule_text: str, lab: dict | None = None, *, brief: str =
         )
         out = re.sub(r"\bher\s+partner'?s\b", "the man's", out, flags=re.I)
         out = re.sub(r"\bher\s+partner\b", "the man", out, flags=re.I)
+    if _ward_keeps_top_covered(flavors):
+        out = re.sub(r"\b(?:completely\s+naked|bare)\s+shoulder\s+blades\b", "upper back", out, flags=re.I)
+        out = re.sub(r"\b(?:bare|naked|exposed)\s+(?:(?:natural|oiled|heavy|bouncing|jiggling|full)\s+){0,2}(?:breasts|tits)\b", "covered chest", out, flags=re.I)
+        out = re.sub(r"\bcompletely\s+naked\s+(?=<Subject)", "", out, flags=re.I)
+        out = re.sub(r"\bboth\s+partners\s+completely\s+nude\s+from\s+Frame\s+0\b", "bottoms cleared cleanly from Frame 0", out, flags=re.I)
     return out
+
+
+_ACTIVE_KINETIC_VERB_RX = re.compile(
+    r"\b(?:pumps?|pumping|thrusts?|thrusting|bounces?|bouncing|drives?|driving|strokes?|stroking|"
+    r"grinds?|grinding|sucks?|sucking|licks?|licking|punches?|punching|kicks?|kicking|strikes?|striking|"
+    r"slashes?|slashing|launches?|launching|slides?|sliding|spins?|spinning|rocks?|rocking|sways?|swaying|"
+    r"rides?|riding|pulls?|pulling|pushes?|pushing|slams?|slamming|whips?|whipping|rips?|ripping|"
+    r"drops?|dropping|dives?|diving|leaps?|leaping|pounds?|pounding|throttles?|throttling|bobs?|bobbing|"
+    r"laps?|lapping|fucks?|fucking|humps?|humping|"
+    # Frame-0 audit additions: unambiguous MOTION verbs only. Hold/pose verbs "
+    # (holds|presses|grips|plants|rests|straddles|kneels|sits|lies|stands|coils|braces|hovers)"
+    # stay OUT on purpose so frozen Beat-1 openings keep failing this criterion.
+    r"rubs?|rubbing|lifts?|lifting|slaps?|slapping|sinks?|sinking|squirts?|squirting|spurts?|spurting|"
+    r"erupts?|erupting|throbs?|throbbing|pulses?|pulsing|spasms?|spasming|convulses?|convulsing|"
+    r"writhes?|writhing|squirms?|squirming|shimmies?|shimmying|shakes?|shaking|quivers?|quivering|"
+    r"trembles?|trembling|bucks?|bucking|heaves?|heaving|arches?|arching|bends?|bending|twists?|twisting|"
+    r"twerks?|twerking|scissoring|caresses?|caressing|kneads?|kneading|stimulates?|stimulating|"
+    r"circles?|circling|swirls?|swirling|jerks?|jerking|massages?|massaging|pours?|pouring|"
+    r"tugs?|tugging|yanks?|yanking|glides?|gliding|slips?|slipping|unzips?|unzipping|"
+    r"unbuttons?|unbuttoning|unhooks?|unhooking|shrugs?|shrugging|flips?|flipping|vaults?|vaulting|"
+    r"ducks?|ducking|steps?|stepping|lunges?|lunging|swings?|swinging|jabs?|jabbing|uppercuts?|"
+    r"counters?|countering|parries?|parrying|weaves?|weaving|dodges?|dodging|kiss(?:es)?|kissing|"
+    r"nuzzles?|nuzzling|nibbles?|nibbling|bites?|biting|teases?|teasing|"
+    # audit wave 2: motion verbs the frozen-beat1 triage surfaced (climbs/advances/wraps/...):
+    r"climbs?|climbing|advances?|advancing|breaches?|breaching|blocks?|blocking|"
+    r"wraps?|wrapping|tilts?|tilting|folds?|folding|parts?|parting|unfastens?|unfastening|"
+    r"interlocks?|interlocking|draws?|drawing|rises?|rising|"
+    # audit wave 3: slow-motion verbs the triage surfaced (morning stretch, strap work, undress):
+    r"stretches?|stretching|turns?|turning|fastens?|fastening|buckles?|buckling|"
+    r"cups?|cupping|unties?|untying|peels?|peeling|"
+    # audit wave 4: VFX/energy events that are visible Frame-0 motion, not frozen poses:
+    r"flares?|flaring|expands?|expanding|crackles?|crackling|"
+    # audit wave 5 (burn-down): device + locomotion + projectile motion the frozen-beat1
+    # triage surfaced (vibrating toys, sprinting/throwing shinobi, crawling leash-crawl,
+    # extending summoning hand) -- unambiguous MOTION only, hold/pose verbs still stay OUT:
+    r"vibrates?|vibrating|buzzes?|buzzing|sprints?|sprinting|throws?|throwing|"
+    r"crawls?|crawling|extends?|extending)\b",
+    re.I,
+)
+
+
+def _ward_keeps_top_covered(flavors: dict | None) -> bool:
+    """Return True when active wardrobe keeps an upper garment on (e.g. bottomless, skirt_up, bikini, shirt)."""
+    w_opts = _cat.resolve_dial_opts("wardrobe", (flavors or {}).get("wardrobe"))
+    if not w_opts:
+        return False
+    for o in w_opts:
+        oid = str(o.get("id") or "").lower()
+        txt = f"{oid} {o.get('label') or ''} {o.get('rule') or ''}".lower()
+        if oid.startswith("nude_") or re.search(r"\b(?:topless|all\s+nude|completely\s+nude|strip(?:ping)?\s+naked)\b", txt):
+            return False
+    blob = " ".join(f"{o.get('id') or ''} {o.get('label') or ''} {o.get('rule') or ''}" for o in w_opts)
+    return bool(re.search(r"\b(?:upper top|bottomless|skirt|blouse|shirt|hoodie|jacket|sweater|bra|bikini|dress|bodysuit|uniform|lingerie|coat|suit)\b", blob, re.I))
 
 
 def strip_rule_intro_scaffold(txt: str) -> tuple[str, str]:
@@ -342,7 +400,7 @@ def strip_rule_intro_scaffold(txt: str) -> tuple[str, str]:
         else:
             cleaned_w = re.sub(r"`?\[\s*Shot\s+\d+\s*\]`?", "", wrap_txt, flags=re.I)
             cleaned_w = re.sub(r"^(?:ONE\s+)?(?:unbroken|continuous|unhurried|\d+\s+crisp|\d+\s+distinct)?\s*(?:continuous\s+)?", "", cleaned_w, flags=re.I).strip(" .,-`")
-            if re.search(r"\b(?:shot|close-?up|angle|view|portrait|framing)\b", cleaned_w, re.I) and 6 <= len(cleaned_w) <= 110:
+            if re.search(r"\b(?:shot|close-?up|angle|view|portrait|framing)\b", cleaned_w, re.I) and 6 <= len(cleaned_w) <= 220:
                 if not re.search(r"\b(?:multi-angle|multi-position|orbiting|table\s+dialogue|graphic\s+match|smash\s+cut)\b", cleaned_w, re.I):
                     intro_cam = cleaned_w
         # Strip trailing meta-instructions between ":" and "In Beat 1" / "One hand is" / "Across the beats"
@@ -361,7 +419,7 @@ def strip_rule_intro_scaffold(txt: str) -> tuple[str, str]:
         rest = m_frame_sent.group(2).strip()
         cand_clean = re.sub(r"\s*\([^)]*\)\s*", " ", cand).strip()
         if re.search(r"\b(?:shot|angle|close-?up|medium|wide|pov|view|portrait|framing)\b", cand_clean, re.I):
-            intro_cam = cand_clean[:120].strip(" .,")
+            intro_cam = cand_clean[:260].rsplit(" ", 1)[0].strip(" .,") if len(cand_clean) > 260 else cand_clean.strip(" .,")
         return intro_cam, rest
 
     # Handle "Frame a <camera/angle> looking [up/down] at/across/from ... <Subject N> <participle...>"
@@ -376,7 +434,8 @@ def strip_rule_intro_scaffold(txt: str) -> tuple[str, str]:
         verb_ing = m_frame_part.group(3).lower()
         rest_p = m_frame_part.group(4)
         fin_v = _PARTICIPLE_TO_FINITE.get(verb_ing, "sits perched" if verb_ing == "perched" else ("reclines" if verb_ing == "reclined" else verb_ing))
-        return cam_p[:120], f"{subj_p} {fin_v}{rest_p}"
+        cam_out = cam_p[:260].rsplit(" ", 1)[0].strip(" .,") if len(cam_p) > 260 else cam_p
+        return cam_out, f"{subj_p} {fin_v}{rest_p}"
 
     return intro_cam, s
 
@@ -391,7 +450,7 @@ def clean_shot_cam_and_action(raw_clause: str, s_idx: int) -> tuple[str, str]:
 
     # 0. Explicit `<framing cue>: <action clause>` (e.g. "Frame a three-quarter side medium shot keeping ... in clear view: he lies...")
     m_colon = re.match(
-        r"^(?:frame\s+(?:a|an)\s+|frames?\s+|opens?\s+(?:in|with|on)\s+(?:a|an)?\s*)?([^:\n]{6,180}):\s*(.+)$",
+        r"^(?:frame\s+(?:a|an)\s+|frames?\s+|opens?\s+(?:in|with|on)\s+(?:a|an)?\s*)?([^:\n]{6,340}):\s*(.+)$",
         c,
         flags=re.I | re.S,
     )
@@ -521,6 +580,27 @@ def clean_shot_cam_and_action(raw_clause: str, s_idx: int) -> tuple[str, str]:
     return cam_cue.strip(" .,"), act.strip(" .,;")
 
 
+def _kinetic_beat1_merge(out: dict[int, str], explicit_id: str) -> dict[int, str]:
+    """Frame-0 guard: when Beat 1's clause is a static state but Beat 2's clause carries
+    the kinetic motion, merge them into Beat 1 with the ", and from 00:00.000" pattern so
+    00:00.000 opens mid-action instead of on a frozen pose. Slow-buildup presets
+    (cont_ / stage_slow / aftercare / tease / strip) keep their staged openings."""
+    _slow_buildup = bool(re.search(r"^(?:cont_|stage_(?:slow|aftercare|tease)|.*strip)", str(explicit_id or ""), re.I))
+    if _slow_buildup:
+        return out
+    b0, b1 = out.get(0), out.get(1)
+    if (b0 and b1
+            and not _ACTIVE_KINETIC_VERB_RX.search(b0)
+            and _ACTIVE_KINETIC_VERB_RX.search(b1)):
+        out[0] = f"{b0.rstrip('.;')}, and from 00:00.000 {_lc_lead(b1)}"
+        del out[1]
+        # Re-index remaining keys contiguously: consumers index sub.get(k_idx) directly,
+        # so a hole at 1 would silently drop that beat.
+        for k in sorted(k for k in out if k > 1):
+            out[k - 1] = out.pop(k)
+    return out
+
+
 def extract_shot_segments_from_rule(
     rule_text: str,
     lab: dict | None = None,
@@ -602,12 +682,18 @@ def extract_shot_segments_from_rule(
         # Prepend non-camera opening context cleanly onto Beat 0 if distinct from Beat 0 (never prepend meta-imperatives)
         is_meta_lead = bool(re.match(r"^(?:stage|frame|keep|maintain|ensure|write|repeat|deliver|choreograph|capture|show|structure)\b", lead_act or "", re.I))
         if lead_act and not is_meta_lead and 0 in out and lead_act.lower()[:24] not in out[0].lower():
-            if len(lead_act.split()) >= 5:
-                b0_cap = out[0][0].upper() + out[0][1:] if (out[0] and out[0][0].islower()) else out[0]
-                out[0] = f"{lead_act.rstrip('.')}. {b0_cap}"
+            # Non-kinetic leads always merge (setting context rides along); the >=5-word
+            # floor only guards short KINETIC leads from being demoted into a prefix.
+            if len(lead_act.split()) >= 5 or not _ACTIVE_KINETIC_VERB_RX.search(lead_act):
+                _slow_buildup = bool(re.search(r"^(?:cont_|stage_(?:slow|aftercare|tease)|.*strip)", str(explicit_id or ""), re.I))
+                if not _slow_buildup and not _ACTIVE_KINETIC_VERB_RX.search(lead_act) and _ACTIVE_KINETIC_VERB_RX.search(out[0]):
+                    out[0] = f"{lead_act.rstrip('.;')}, and from 00:00.000 {_lc_lead(out[0])}"
+                else:
+                    b0_cap = out[0][0].upper() + out[0][1:] if (out[0] and out[0][0].islower()) else out[0]
+                    out[0] = f"{lead_act.rstrip('.')}. {b0_cap}"
         elif lead_act and not is_meta_lead and 0 not in out:
             out[0] = lead_act
-        return cams, out
+        return cams, _kinetic_beat1_merge(out, explicit_id)
 
     # 4. Multi-cut camera prose without `[Shot N]` tags (e.g. `cam_viral_dutch_90roll_wipe_cuts`)
     cut_clauses = [p.strip(" .;,-") for p in re.split(r",\s+(?:and\s+)?(?=(?:hard[- ]cut|smash\s+(?:far\s+)?out|smash[- ]cut|quick[- ]cut|cut\s+(?:cleanly|smoothly))\b)", body, flags=re.I) if p.strip(" .;,-")]
@@ -637,7 +723,7 @@ def extract_shot_segments_from_rule(
         out[0], out[1] = sents[0], sents[1]
     elif sents:
         out[0] = sents[0]
-    return cams, out
+    return cams, _kinetic_beat1_merge(out, explicit_id)
 
 
 def _lc_lead(txt_s: str) -> str:
@@ -689,8 +775,9 @@ def _make_polish_fn(lab: dict, *, brief: str = "", flavors: dict | None = None):
     return _polish_clause
 
 
-def _infer_active_subject_for_tail(first_half: str, tail: str, lab: dict, brief: str = "", flavors: dict | None = None) -> str:
-    """Infer who performs an elliptical `'and <participle/verb>'` tail cleanly."""
+def _head_clause_subject(first_half: str, lab: dict, *, brief: str = "", flavors: dict | None = None) -> str | None:
+    """Grammatical subject of the clause nearest the split in `first_half` (ignoring
+    prepositional objects like "lap of <Subject 2> Ken"); None when unnamed."""
     subs = sorted((lab.get("subjects") or {}).keys())
     sub_meta = lab.get("subjects") or {}
 
@@ -701,23 +788,6 @@ def _infer_active_subject_for_tail(first_half: str, tail: str, lab: dict, brief:
 
     s1 = _sub_lbl(subs[0]) if subs else "the woman"
     s2 = _sub_lbl(subs[1]) if len(subs) >= 2 else "the man"
-    s1_pron = infer_subject_pronouns(1, lab=lab, brief=brief, flavors=flavors)
-    s2_pron = infer_subject_pronouns(2, lab=lab, brief=brief, flavors=flavors) if len(subs) >= 2 else ("his", "him", "he")
-    t_low = (tail or "").lower()
-
-    # 1. Strong anatomical/possessive cues inside `tail` itself
-    if s1_pron[0] == "her" and re.search(r"\bher\s+(?:parted\s+|wet\s+|bare\s+|arched\s+|own\s+)*(?:labia|pussy|clit|hips|breasts|tits|glutes|head|lips|knees|thighs)\b", t_low):
-        if not re.search(r"\b(?:driv(?:e|es|ing)|thrust(?:s|ing)?|grips?\s+behind|gripping\s+behind|pulls?\s+her\s+bare\s+hips|pulling\s+her\s+bare\s+hips|slides?\s+his|sliding\s+his|into\s+her\s+(?:wet\s+)?(?:pussy|vagina|ass|anus)|from\s+behind)\b", t_low):
-            return s1
-    if len(subs) >= 2 and s2_pron[0] == "his" and re.search(
-        r"\b(?:drives?\s+his|thrusts?\s+his|his\s+(?:erect\s+)?cock|his\s+hands|grips?\s+behind\s+her|pulls?\s+her\s+bare\s+hips|"
-        r"erupts?\s+in\s+(?:thick|glossy|white)|firing\s+(?:thick|glossy|white)|aimed\s+at\s+her|pulls?\s+his\s+(?:glistening|erect))\b",
-        t_low,
-    ):
-        if not re.search(r"\bonto\s+his\s+(?:erect\s+)?cock\b|\bover\s+his\s+(?:erect\s+)?cock\b", t_low):
-            return s2
-
-    # 2. Scan grammatical clause starts in `first_half` (ignore prepositional objects like "lap of <Subject 2> Ken")
     fh = first_half or ""
     clauses = re.split(r"(?:,\s*(?:while|as|then)\s+|\s+(?:while|as)\s+|;\s*)", fh, flags=re.I)
     for cl in reversed(clauses):
@@ -737,7 +807,47 @@ def _infer_active_subject_for_tail(first_half: str, tail: str, lab: dict, brief:
             return s2
         if re.match(r"^both\b", cl_s, re.I):
             return "both"
-    return s1
+    return None
+
+
+def _infer_active_subject_for_tail(first_half: str, tail: str, lab: dict, brief: str = "", flavors: dict | None = None) -> str:
+    """Infer who performs an elliptical `'and <participle/verb>'` tail cleanly."""
+    subs = sorted((lab.get("subjects") or {}).keys())
+    sub_meta = lab.get("subjects") or {}
+
+    def _sub_lbl(sn: int) -> str:
+        m = sub_meta.get(sn) or {}
+        cn = m.get("char_name") or m.get("name") or ""
+        return f"<Subject {sn}> {cn}".strip() if cn else f"<Subject {sn}>"
+
+    s1 = _sub_lbl(subs[0]) if subs else "the woman"
+    s2 = _sub_lbl(subs[1]) if len(subs) >= 2 else "the man"
+    s1_pron = infer_subject_pronouns(1, lab=lab, brief=brief, flavors=flavors)
+    s2_pron = infer_subject_pronouns(2, lab=lab, brief=brief, flavors=flavors) if len(subs) >= 2 else ("his", "him", "he")
+    t_low = (tail or "").lower()
+
+    # 0. Bare-participle tails ("gripping his ...", "gliding ..."): the actor is the HEAD
+    #    clause's grammatical subject -- possessive cues inside describe bodies, not actors
+    #    (misattribution fix: "gripping HIS erect cock" is still HER action when she kneels).
+    if re.match(r"^[a-z]+ing\b", t_low):
+        lbl = _head_clause_subject(first_half, lab, brief=brief, flavors=flavors)
+        if lbl:
+            return lbl
+
+    # 1. Strong anatomical/possessive cues inside `tail` itself
+    if s1_pron[0] == "her" and re.search(r"\bher\s+(?:parted\s+|wet\s+|bare\s+|arched\s+|own\s+)*(?:labia|pussy|clit|hips|breasts|tits|glutes|head|lips|knees|thighs)\b", t_low):
+        if not re.search(r"\b(?:driv(?:e|es|ing)|thrust(?:s|ing)?|grips?\s+behind|gripping\s+behind|pulls?\s+her\s+bare\s+hips|pulling\s+her\s+bare\s+hips|slides?\s+his|sliding\s+his|into\s+her\s+(?:wet\s+)?(?:pussy|vagina|ass|anus)|from\s+behind)\b", t_low):
+            return s1
+    if len(subs) >= 2 and s2_pron[0] == "his" and re.search(
+        r"\b(?:drives?\s+his|thrusts?\s+his|his\s+(?:erect\s+)?cock|his\s+hands|grips?\s+behind\s+her|pulls?\s+her\s+bare\s+hips|"
+        r"erupts?\s+in\s+(?:thick|glossy|white)|firing\s+(?:thick|glossy|white)|aimed\s+at\s+her|pulls?\s+his\s+(?:glistening|erect))\b",
+        t_low,
+    ):
+        if not re.search(r"\bonto\s+his\s+(?:erect\s+)?cock\b|\bover\s+his\s+(?:erect\s+)?cock\b", t_low):
+            return s2
+
+    # 2. Fall back to the head-clause scan (ignores prepositional objects like "lap of <Subject 2> Ken")
+    return _head_clause_subject(first_half, lab, brief=brief, flavors=flavors) or s1
 
 
 def _conjugate_leading_participle(tail: str, subject_lbl: str, is_plural: bool = False) -> str:
@@ -768,19 +878,21 @@ def split_clause_for_two_microbeats(
     *,
     brief: str = "",
     flavors: dict | None = None,
+    preserve_kinetic_lead: bool = False,
 ) -> tuple[str, str] | None:
     """Split a rich single-shot/single-beat clause into two grammatical subject-verb micro-beats if warranted."""
     c = str(clause or "").strip(" .;")
     if len(c.split()) < 13:
         return None
 
-    # 1. Multiple sentences
+    # 1. Multiple sentences (avoid bisecting a static Frame-0 anchor away from its immediate kinetic verb)
     sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", c) if s.strip()]
     if len(sents) >= 2:
         mid = len(sents) // 2
         p1, p2 = " ".join(sents[:mid]).rstrip("."), " ".join(sents[mid:]).rstrip(".")
         if len(p1.split()) >= 4 and len(p2.split()) >= 4:
-            return p1, p2
+            if not preserve_kinetic_lead or _ACTIVE_KINETIC_VERB_RX.search(p1) or not _ACTIVE_KINETIC_VERB_RX.search(p2):
+                return p1, p2
 
     # 2. Semicolons
     if ";" in c:
@@ -789,7 +901,8 @@ def split_clause_for_two_microbeats(
             mid = len(semi) // 2
             p1, p2 = "; ".join(semi[:mid]), "; ".join(semi[mid:])
             if len(p1.split()) >= 4 and len(p2.split()) >= 4:
-                return p1, p2
+                if not preserve_kinetic_lead or _ACTIVE_KINETIC_VERB_RX.search(p1) or not _ACTIVE_KINETIC_VERB_RX.search(p2):
+                    return p1, p2
 
     # 3. Clean middle grammatical hinges
     n_len = len(c)
@@ -810,6 +923,13 @@ def split_clause_for_two_microbeats(
     for rx in hinge_patterns:
         for m in re.finditer(rx, c, flags=re.I):
             if lo <= m.start() <= hi:
+                if preserve_kinetic_lead:
+                    cand_h = c[:m.start()].strip(" .;,")
+                    cand_t = c[m.end():].strip(" .;,")
+                    if len(cand_h.split()) < 5 or len(cand_t.split()) < 4:
+                        continue
+                    if not _ACTIVE_KINETIC_VERB_RX.search(cand_h) and _ACTIVE_KINETIC_VERB_RX.search(cand_t):
+                        continue
                 dist = abs(m.start() - mid_target)
                 if best_hit is None or dist < best_hit[0]:
                     best_hit = (dist, m.start(), m.end())
@@ -1077,9 +1197,17 @@ def _build_state_aware_beat_text(
                     f"I steady both hands at the frame edges{surf_phrase}{carry_tail} as {primary_speaker} shifts into clear close-range alignment"
                     + (" facing away" if is_rear_now else " holding eye contact")
                 )
-            if beat.role in ("peak_settle", "closing_hold", "drive_settle"):
+            if beat.role == "peak_settle":
                 return (
-                    f"My grip tightens steadily around {s1_poss} waist{carry_tail} as breathing peaks and muscles tense into a steady closing hold{prop_tail}"
+                    f"My grip tightens steadily around {s1_poss} waist{carry_tail} as breathing peaks and muscles tense at the height of the rhythm{prop_tail}"
+                )
+            if beat.role == "closing_hold":
+                return (
+                    f"I ease my hold into a warm settle around {s1_poss} waist{carry_tail} as breathing slows and muscles soften cleanly through the final frame{prop_tail}"
+                )
+            if beat.role == "drive_settle":
+                return (
+                    f"I keep driving steady deep strokes at the same unhurried pace{carry_tail} while muscles stay taut and shared breathing stays deep{prop_tail}"
                 )
             return (
                 f"I maintain close eye-level perspective gripping {primary_speaker}{carry_tail} while driving rhythmic full-depth motion"
@@ -1139,21 +1267,38 @@ def _build_state_aware_beat_text(
         if beat.role in ("pivot_align", "cut_transition", "setup_contact"):
             dir_note = "angled forward away from the lens" if is_rear_now else "squarely aligned"
             return f"{primary_speaker} shifts weight{surf_phrase} ({dir_note}){carry_tail} as {partner_lbl} grips {s1_poss} hips firmly to align contact"
-        if beat.role in ("peak_settle", "closing_hold"):
+        if beat.role == "peak_settle":
             if len(subs) < 2 and not is_pov:
                 return (
-                    f"{primary_speaker} holds teasing, confident eye contact{surf_phrase}{carry_tail} with a slow smirk and relaxed shoulder poise through the closing frame{prop_tail}"
+                    f"{primary_speaker} holds teasing, confident eye contact{surf_phrase}{carry_tail} with a slow smirk and relaxed shoulder poise at the height of the rhythm{prop_tail}"
                 )
             return (
-                f"{s1_who} reach peak muscular tension and flush{carry_tail}{surf_phrase}, slowing {pace_w} into a tightly pressed closing hold with parted lips and steady breath{prop_tail}"
+                f"{s1_who} reach peak muscular tension and flush{carry_tail}{surf_phrase}, muscles bracing at the height of the rhythm with parted lips and held breath{prop_tail}"
+            )
+        if beat.role == "closing_hold":
+            if len(subs) < 2 and not is_pov:
+                return (
+                    f"{primary_speaker} settles into a warm closing hold{surf_phrase}{carry_tail} with a soft focused gaze and relaxed shoulder poise through the final frame{prop_tail}"
+                )
+            return (
+                f"{s1_who} settle into a tightly pressed closing hold{carry_tail}{surf_phrase}, slowing {pace_w} as warm flushed skin relaxes cleanly through the final frame{prop_tail}"
             )
         if len(subs) < 2 and not is_pov:
-            return (
-                f"{primary_speaker} sustains poised, unhurried teasing posture and expressive gaze{surf_phrase}{carry_tail}{prop_tail}"
+            _solo_variants = (
+                f"{primary_speaker} sustains poised, unhurried teasing posture and expressive gaze{surf_phrase}{carry_tail}{prop_tail}",
+                f"{primary_speaker} keeps slow deliberate motion across {s1_poss} skin with relaxed shoulders and a soft focused gaze{surf_phrase}{carry_tail}{prop_tail}",
             )
-        return (
-            f"{partner_lbl} and {primary_speaker} drive {pace_w} through full-depth rhythmic strokes{surf_phrase}{carry_tail} with firm waist grips and reactive flesh recoil{prop_tail}"
+            return _solo_variants[abs(int(b_idx)) % len(_solo_variants)]
+        # Adjacent fallback beats must never emit identical text: cycle by beat index.
+        _chest_orient = "chest-to-back" if is_rear_now else "chest-to-chest"
+        # "keep ... rhythm" takes an adjective; the drive/sustain variants take the adverb.
+        _pace_adj = "brisk" if motion_val in ("brisk", "max") else "steady"
+        _drive_variants = (
+            f"{partner_lbl} and {primary_speaker} drive {pace_w} through full-depth rhythmic strokes{surf_phrase}{carry_tail} with firm waist grips and reactive flesh recoil{prop_tail}",
+            f"{partner_lbl} and {primary_speaker} keep a {_pace_adj} {_chest_orient} rhythm{surf_phrase}{carry_tail} with hips pressing close, warm skin sliding cleanly, and steady shared breath{prop_tail}",
+            f"{partner_lbl} and {primary_speaker} sustain the deep driving rhythm{surf_phrase}{carry_tail} as anchored hands work counterpoint muscle to muscle{prop_tail}",
         )
+        return _drive_variants[abs(int(b_idx)) % len(_drive_variants)]
 
     # 2. Fetish / Playbook
     if fetish_opts:
@@ -1168,11 +1313,22 @@ def _build_state_aware_beat_text(
 
     # 3. Combat / Action
     if tree.genre == "combat" or combat_opts:
+        c_blob = " ".join(f"{o.get('id', '')} {o.get('label', '')} {o.get('rule', '')}" for o in combat_opts)
+        is_grapple = bool(re.search(r"\b(?:armbar|choke|grappling|judo|hurricanrana|takedown|jiujitsu|catfight|triangle|headscissor|mount|pin)\b", c_blob, re.I))
+        has_sparks_vfx = (not combat_opts) or bool(re.search(r"\b(?:spark|explosion|blast|fireball|gun|pistol|rifle|shotgun|katana|sword|blade|lightning|anime2real|sandevistan|chakra|ki\b|force\s*push|laser|shockwave)\b", c_blob, re.I))
         if beat.role == "open_burst":
             return f"{s1_who} erupt straight from 00:00.000 into rapid strikes, parries, and low footwork evades"
         if beat.role == "ultimate_strike":
+            if is_grapple:
+                return f"{primary_speaker} snaps cleanly into a decisive takedown and submission lock on {partner_lbl} with tight leverage"
+            if not has_sparks_vfx:
+                return f"{primary_speaker} drives a crisp tight-zoomed finishing strike cleanly into {partner_lbl} with sharp kinetic impact"
             return f"{primary_speaker} winds through a tight snap-zoomed ultimate strike aimed straight at {partner_lbl} as air distortion and sparks flare"
         if beat.role == "impact_recoil":
+            if is_grapple:
+                return f"{primary_speaker} holds dominant mat control and tight leverage over pinned {partner_lbl} through the closing frame"
+            if not has_sparks_vfx:
+                return f"{partner_lbl} reels sharply from the impact as {primary_speaker} snaps back into a poised ready guard"
             return f"Heavy knockback impact blasts debris and bright sparks across the floor while {primary_speaker} lands into a crisp ready guard"
         return f"{s1_who} trade rapid blow-for-blow combos, crouched pivots, and reactive prop impacts across the space"
 
@@ -1429,7 +1585,40 @@ def build_shot_tree(
         )
     else:
         w_base = ", ".join(clean_ui_label(o.get("label") or "") for o in ward_opts) if ward_opts else ""
-    axis_str = f"{_sub_lbl(subs[0])} screen-left, {_sub_lbl(subs[1])} screen-right" if len(subs) >= 2 else (f"{_sub_lbl(subs[0])} center-frame" if subs else "lead center-frame")
+    _axis_rule_blob = " ".join([
+        brief or "",
+        " ".join(f"{o.get('id', '')} {o.get('rule', '')}" for o in (exp_opts + combat_opts + pose_opts)),
+    ])
+    _has_explicit_lr = bool(re.search(r"\b(?:screen-left|screen-right|head screen-left|head screen-right|side-by-side)\b", _axis_rule_blob, re.I))
+    _is_front_stacked = (
+        not _has_explicit_lr
+        and bool(re.search(r"\b(?:full[- ]nelson|suspended_full_nelson|two distinct (?:bodies|silhouettes) clearly separated|dance_duet_couple_idol_stage_back_embrace)\b", _axis_rule_blob, re.I))
+    )
+    _is_depth_stacked = (
+        not _has_explicit_lr
+        and not _is_front_stacked
+        and bool(re.search(r"\b(?:piledriver|mating[- ]press|cowgirl|reverse[- ]cowgirl|astride|straddl\w*|standing_wall|wall[- ]?pin|back[- ]?embrace|stacked_cowgirl|sitting_lap|rear[- ]?naked[- ]?choke)\b", _axis_rule_blob, re.I))
+    )
+    if len(subs) >= 2:
+        if _is_front_stacked:
+            axis_str = (
+                f"TWO SEPARATE BODIES IN DEPTH: {_sub_lbl(subs[1])} stands taller slightly behind-right (head cleanly higher above crown of {_sub_lbl(subs[0])}, torso/legs visible), "
+                f"while {_sub_lbl(subs[0])} hangs LOWER in foreground center-left facing forward toward camera (separate head height & subtle left-right depth stagger)"
+            )
+        elif _is_depth_stacked:
+            axis_str = (
+                f"{_sub_lbl(subs[0])} foreground/top center-frame, "
+                f"{_sub_lbl(subs[1])} depth-stacked cleanly behind/beneath with clearly separate head"
+            )
+        else:
+            axis_str = f"{_sub_lbl(subs[0])} screen-left, {_sub_lbl(subs[1])} screen-right"
+    elif subs:
+        if _is_front_stacked:
+            axis_str = f"{_sub_lbl(subs[0])} carried LOWER in foreground center-left facing forward toward camera, partner taller behind-right with separate higher head"
+        else:
+            axis_str = f"{_sub_lbl(subs[0])} center-frame"
+    else:
+        axis_str = "lead center-frame"
     init_orient = "rear-facing (face/chest turned away)" if (is_sex and rear_scene and not mirror_scene and not mixed_orient) else ("rear-facing with mirror reflection" if (is_sex and rear_scene and mirror_scene and not mixed_orient) else "front-facing")
 
     ledger: dict[str, Any] = {
@@ -1584,7 +1773,7 @@ def build_shot_tree(
                 elif len(ordered) == 3 and n_b0 == 4:
                     split_done = False
                     for try_i in (1, 0, 2):
-                        pair = split_clause_for_two_microbeats(ordered[try_i], lab, brief=brief, flavors=flavors)
+                        pair = split_clause_for_two_microbeats(ordered[try_i], lab, brief=brief, flavors=flavors, preserve_kinetic_lead=(try_i == 0))
                         if pair:
                             if try_i == 0:
                                 single_clauses = {0: pair[0], 1: pair[1], 2: ordered[1], 3: ordered[2]}
@@ -1704,9 +1893,10 @@ def build_shot_tree(
         # Weave user intent (`brief_clean`) into Shot 1 Beat 1 when dials are active so user text never vanishes
         if s_idx == 0 and brief_clean and not (brief_is_speech and 1 in (topo["q_map"] or {})):
             b0_cur = shot_beat_clauses.get(0, "")
+            _b_core = re.sub(r"^(?:<Subject\s+\d+>(?:\s+[A-Z][a-zA-Z'\-]+)?\s+)", "", brief_clean).strip()
             if not b0_cur:
                 shot_beat_clauses[0] = brief_clean
-            elif brief_clean[:24].lower() not in b0_cur.lower():
+            elif (_b_core or brief_clean)[:32].lower() not in b0_cur.lower():
                 shot_beat_clauses[0] = f"{brief_clean.rstrip('.')}; {_lc_lead(b0_cur)}"
 
         sh_node = ShotNode(

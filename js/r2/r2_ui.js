@@ -28,6 +28,7 @@ import { createScriptPane } from "./r2_script.js";
 import { createStage } from "./r2_stage.js";
 import { createStudioPane } from "./r2_studio.js";
 import { createRefModPane } from "./r2_refmod.js";
+import { createExtendPane, extendFile, extendErrors, extendPillText } from "./r2_extend.js";
 
 const TAB_PROP = "h3_r2_tab";
 const PRESET_PROP = "h3_r2_preset";
@@ -47,6 +48,7 @@ const TABS = [
     { id: "media", label: "Media", icon: "\u266b" },
     { id: "write", label: "Write", icon: "\u2726" },
     { id: "swap", label: "Swap", icon: "\u21c4" },
+    { id: "extend", label: "Extend", icon: "\u21a6" },
     { id: "standard", label: "Standard", icon: "\u25a4" },
     { id: "run", label: "Run", icon: "\u2699" },
 ];
@@ -54,7 +56,7 @@ const TABS = [
 const EXPANDED_H = 1140;
 const COLLAPSED_H = 460;
 const WIDTH = 1820;
-const WIDE_TABS = new Set(["studio", "refmod", "write", "swap", "standard", "run"]);
+const WIDE_TABS = new Set(["studio", "refmod", "write", "swap", "extend", "standard", "run"]);
 
 function ensureStyles() {
     if (!document.getElementById("h3rc-style")) {
@@ -130,6 +132,13 @@ export function mountR2(node) {
             warnChip.title = warns.map((w) => w.label).join("\n");
         },
     };
+
+    // Extend pill: only visible while the node is compact (CSS), and only when a
+    // clip is being extended.
+    const extPill = el("span", "r2-extpill");
+    extPill.hidden = true;
+    extPill.addEventListener("click", () => setTab("extend"));
+    head.appendChild(extPill);
 
     const status = el("span", "r2-status");
     head.appendChild(status);
@@ -337,6 +346,7 @@ export function mountR2(node) {
             stage.show(i);
             syncFilm();
         },
+        onOpenExtend: () => setTab("extend"),
     });
     paneEls.script.appendChild(script.root);
 
@@ -489,6 +499,24 @@ export function mountR2(node) {
     swap.root.open = true;
     paneEls.swap.appendChild(swap.root);
 
+    const extendPane = createExtendPane(node, {
+        onChange: () => {
+            script.render();
+            stage.render();
+            syncCounts();
+        },
+        onOpenTimeline: () => setTab("timeline"),
+        onOpenScript: () => {
+            active = 0;
+            node.properties[SHOT_PROP] = 0;
+            script.setActive(0);
+            stage.show(0);
+            syncFilm();
+            setTab("script");
+        },
+    });
+    paneEls.extend.appendChild(extendPane.root);
+
     const standard = createStandardWriter(node, {
         onWritten: (_text, meta) => {
             if (meta && Number.isFinite(meta.hopIndex) && meta.hopIndex >= 0) {
@@ -520,6 +548,12 @@ export function mountR2(node) {
     });
     runPanel.root.open = true;
     runPanel.back.hidden = true;
+    // Extend errors block the run (the Python gate refuses them). ComfyUI owns the
+    // Queue button, so the warning sits on top of RUN and in the compact pill.
+    const runExtWarn = el("div", "r2-ext-runwarn");
+    runExtWarn.hidden = true;
+    runExtWarn.addEventListener("click", () => setTab("extend"));
+    paneEls.run.appendChild(runExtWarn);
     paneEls.run.appendChild(runPanel.root);
 
     /* -- visibility ------------------------------------------------------- */
@@ -574,6 +608,7 @@ export function mountR2(node) {
         if (id === "media") media.render();
         if (id === "write") { writer.root.open = true; writer.refreshIfLoaded?.(); }
         if (id === "swap") { swap.root.open = true; swap.render?.(); }
+        if (id === "extend") extendPane.render();
         if (id === "standard") { standard.root.open = true; standard.render?.(); }
         if (id === "run") { runPanel.sync(); }
         layout();
@@ -746,10 +781,26 @@ export function mountR2(node) {
         setCount("media", mediaCount(node));
         setCount("write", "");
         setCount("swap", String(widgetByName(node, "swap_script")?.value || "").trim() ? "on" : "");
+        setCount("extend", extendFile(node) ? "\u25cf" : "");
+        syncExtend(list);
         setCount("standard", (refPlan?.refs || []).some((r) => r.file) ? "Ref2VA" : "T2VA");
         setCount("run", runPanel ? runPanel.ownedNames().length : "");
         footNext.textContent = list.length ? forecastText(node, list) : (script.mode() === "simple" ? `Simple mode \u00b7 ${ch} hop(s)` : "no shots");
         footCache.textContent = `${cachedCount(node, list)} cached`;
+    }
+
+    function syncExtend(list) {
+        const pill = extendPillText(node, list);
+        extPill.hidden = !pill;
+        extPill.textContent = pill;
+        extPill.title = pill ? "Extending a clip. Click to open the Extend tab." : "";
+        const errs = extendErrors(node);
+        runExtWarn.hidden = !errs.length;
+        runExtWarn.textContent = errs.length
+            ? `\u2716 Extend will refuse to run: ${errs.join(" \u00b7 ")}  (click to open Extend)`
+            : "";
+        runExtWarn.title = errs.join("\n");
+        extPill.classList.toggle("bad", errs.length > 0);
     }
 
     function syncDigest() {
@@ -772,6 +823,7 @@ export function mountR2(node) {
         writer.restore?.();
         writer.syncHops?.();
         swap.render?.();
+        extendPane.render();
         standard.render?.();
         runPanel.sync();
         hideOwned();
@@ -825,7 +877,7 @@ export function mountR2(node) {
     guard.setPinned(true);
 
     node._h3R2 = {
-        root, portal, script, stage, refRail, refMod: refModPane, media, runPanel, writer, swap, standard,
+        root, portal, script, stage, refRail, refMod: refModPane, media, runPanel, writer, swap, extend: extendPane, standard,
         setTab, setPreset, setFocus, setCollapsed, setDockMode, refreshAll, hideOwned,
     };
     node._h3Editor = {
@@ -880,6 +932,7 @@ export function mountR2(node) {
         try { stage.destroy(); } catch (_) { /* */ }
         try { media.destroy?.(); } catch (_) { /* */ }
         try { swap.destroy?.(); } catch (_) { /* */ }
+        try { extendPane.destroy?.(); } catch (_) { /* */ }
         try { portal.remove(); portalBackdrop.remove(); } catch (_) { /* */ }
         return prevRemoved?.apply(this, args);
     };
