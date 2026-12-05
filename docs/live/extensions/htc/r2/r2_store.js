@@ -14,7 +14,7 @@ import { NOT_KEYED, forecastPlan, framesOf, parseJson, shotSig } from "../editor
 
 export const SHOTS_HIDDEN = [
     "prompt", "chains", "hop_script", "shot_plan", "ref_plan",
-    "swap_script", "swap_refs", "establish", "tone_anchor_ref",
+    "swap_script", "swap_refs", "establish", "tone_anchor_ref", "extend_video_file",
 ].concat(MEDIA_WIDGETS);
 
 export const AXES = ["camera", "framing", "pace", "join", "tail"];

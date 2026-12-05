@@ -60,11 +60,11 @@ const STYLE_ID = "h3rc-style";
 // text boxes inviting you to type a path that would not resolve.
 const SHOTS_HIDDEN = [
     "prompt", "chains", "hop_script", "shot_plan", "ref_plan",
-    "swap_script", "swap_refs",
+    "swap_script", "swap_refs", "extend_video_file",
 ].concat(MEDIA_WIDGETS);
 // `prompt` is hidden in Simple too: the SCRIPT tab draws it as its own box.
 const SIMPLE_HIDDEN = [
-    "prompt", "shot_plan", "ref_plan", "swap_script", "swap_refs",
+    "prompt", "shot_plan", "ref_plan", "swap_script", "swap_refs", "extend_video_file",
 ].concat(MEDIA_WIDGETS);
 
 const _cssUrl = new URL("./h3_ref_chain.css", import.meta.url).href;

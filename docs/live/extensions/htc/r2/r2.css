@@ -99,6 +99,14 @@
 .r2-primary.on { background: var(--h3-accent); color: var(--h3-on-accent); font-weight: 700; }
 .r2-root .r2-danger,
 .r2-danger { color: var(--h3-error); border-color: #3a2424; }
+/* Clear (R1.2): the armed second click goes solid red; the toast carries Undo. */
+.r2-root .r2-danger.r2-armed,
+.r2-danger.r2-armed { background: var(--h3-error); border-color: var(--h3-error); color: #fff; font-weight: 600; }
+.r2-toast { display: flex; align-items: center; gap: 6px; flex: 0 0 auto;
+            padding: 5px 7px; border: 1px solid var(--h3-border-soft); border-radius: 3px;
+            background: var(--h3-sunken); color: var(--h3-muted); font-size: 10px; }
+.r2-toast[hidden] { display: none; }
+.r2-toast .r2-mini { margin-left: auto; }
 .r2-chip { display: inline-flex; align-items: center; height: 18px; padding: 0 5px 1px; border: 1px solid #303338;
            border-radius: 3px; background: var(--h3-sunken); color: var(--h3-muted); font-size: 9px; line-height: 1; white-space: nowrap; }
 .r2-ok { color: var(--h3-ok); }
@@ -1080,3 +1088,54 @@
 }
 .r2-sh-check { display: flex; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; }
 .r2-sh-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+
+/* -- Extend mode (Phase C) ------------------------------------------------- */
+.r2-root, .r2-portal { --h3-src: #5b8cff; --h3-src-soft: rgba(91,140,255,.14); }
+.r2-tab[data-r2-tab="extend"] .ct { color: var(--h3-src); background: transparent; border-color: transparent; }
+.r2-extpill { display: none; }
+.r2-root.collapsed .r2-extpill:not([hidden]) { display: inline-flex; align-items: center; height: 18px; padding: 0 7px 1px;
+    font-size: 10px; color: var(--h3-src); background: var(--h3-src-soft); border: 1px solid var(--h3-src); border-radius: 9px;
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46%; }
+.r2-root.collapsed .r2-extpill.bad { color: var(--h3-error); border-color: var(--h3-error); background: rgba(255,59,48,.10); }
+.r2-root .r2-hop.r2-hop-src,
+.r2-hop.r2-hop-src { cursor: default; color: var(--h3-src); border-color: var(--h3-src); border-style: dashed;
+    background: repeating-linear-gradient(115deg, var(--h3-src-soft) 0 2px, transparent 2px 6px); display: inline-flex;
+    flex-direction: column; justify-content: center; align-items: center; }
+.r2-root .r2-hop.r2-hop-src:hover { color: var(--h3-src); border-color: var(--h3-src); }
+.r2-scrubrow { flex: 0 0 26px; display: flex; gap: 2px; min-height: 26px; }
+.r2-scrubrow > .r2-scrub { flex: 1 1 auto; min-width: 0; }
+.r2-srcblk { display: flex; flex-direction: column; justify-content: center; padding: 0 5px; overflow: hidden; min-width: 0;
+    border: 1px dashed var(--h3-src); border-radius: 3px; color: var(--h3-src); font-size: 9px; line-height: 1.15;
+    background: repeating-linear-gradient(115deg, var(--h3-src-soft) 0 2px, transparent 2px 7px); box-shadow: inset -2px 0 0 var(--h3-accent); }
+.r2-srcblk[hidden] { display: none; }
+.r2-srcblk b, .r2-srcblk span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r2-ext-strip { display: flex; align-items: center; gap: 8px; margin: 4px 0; padding: 4px 6px; font-size: 11px;
+    border: 1px solid var(--h3-src); border-radius: var(--h3-radius); background: var(--h3-src-soft); color: var(--h3-text); }
+.r2-ext-strip[hidden] { display: none; }
+.r2-ext-strip-th video { width: 64px; height: 36px; object-fit: cover; border-radius: 2px; display: block; background: #000; }
+.r2-ext-strip-tx b { color: var(--h3-src); font-weight: 600; }
+.r2-extend { display: flex; flex-direction: column; gap: var(--h3-gap); padding: var(--h3-gap); height: 100%; box-sizing: border-box; overflow: auto; }
+.r2-ext-bar { display: flex; align-items: center; gap: 8px; }
+.r2-ext-title { color: var(--h3-src); }
+.r2-ext-intro { font-size: 11px; }
+.r2-ext-body { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.3fr); gap: 14px; }
+.r2-ext-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.r2-ext-h { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--h3-muted); }
+.r2-ext-lastbox { display: flex; flex-direction: column; gap: 3px; }
+.r2-ext-last { width: 100%; max-height: 260px; object-fit: contain; background: #000; border: 1px solid var(--h3-src); border-radius: 3px; }
+.r2-ext-cap { font-size: 10px; color: var(--h3-src); }
+.r2-ext-facts, .r2-ext-checks { margin: 0; padding: 0; list-style: none; font-size: 11px; display: flex; flex-direction: column; gap: 3px; }
+.r2-ext-facts li { color: var(--h3-muted); }
+.r2-ext-checks li { display: flex; gap: 6px; }
+.r2-ext-checks li i { font-style: normal; width: 12px; text-align: center; }
+.r2-ext-ok i { color: var(--h3-ok); }
+.r2-ext-warn i, .r2-ext-warn { color: var(--h3-warn); }
+.r2-ext-err i, .r2-ext-err { color: var(--h3-error); }
+.r2-ext-endson { min-height: 90px; resize: vertical; font: inherit; font-size: 12px; color: var(--h3-text);
+    background: var(--h3-sunken, #111); border: 1px solid var(--h3-border); border-radius: 3px; padding: 5px 6px; }
+.r2-ext-seam { font-size: 10px; border: 1px dashed var(--h3-border); border-radius: 3px; padding: 4px 6px; opacity: .7; }
+.r2-ext-foot { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--h3-border); padding-top: 6px; }
+.r2-ext-sum { font-size: 11px; color: var(--h3-src); font-family: ui-monospace, Consolas, monospace; }
+.r2-ext-runwarn { margin: 0 0 6px; padding: 5px 8px; font-size: 11px; color: var(--h3-error); cursor: pointer;
+    border: 1px solid var(--h3-error); border-radius: var(--h3-radius); background: rgba(255,59,48,.08); }
+.r2-ext-runwarn[hidden] { display: none; }
