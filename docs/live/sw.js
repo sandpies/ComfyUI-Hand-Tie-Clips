@@ -12,7 +12,8 @@ async function media(u) {
   const hit = MEDIA[fn] || MEDIA[(fn.match(/hop[_-]?(\d)/) || [])[1] ? "hop" + fn.match(/hop[_-]?(\d)/)[1] + ".jpg" : ""];
   if (!hit) return new Response("", { status: 404 });
   const b = Uint8Array.from(atob(hit.split(",")[1]), (c) => c.charCodeAt(0));
-  return new Response(b, { headers: { "Content-Type": "image/jpeg" } });
+  const mime = (hit.match(/^data:([^;,]+)/) || [])[1] || "image/jpeg";
+  return new Response(b, { headers: { "Content-Type": mime, "Content-Length": String(b.length) } });
 }
 async function route(req, p) {
   await load();
