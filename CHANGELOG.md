@@ -24,6 +24,9 @@ The newest is first.
     order of priority: your brief, then the staging dials, then camera, then light/style/colour/audio.
   - Grammar, framing and spacing fixes across the explicit, combat and pose catalogs (two-person
     full-body framing, separated silhouettes, screen-left/right facing).
+  - Explicit presets use literal, physical wording the video model draws correctly: hands wrap
+    around rather than "fist" and "pump", every finish says where it comes from and where it lands,
+    and slang the model misreads (food and tool words) is gone. The writer follows the same rules.
 - **Extend a clip (new EXTEND tab).** Drop an existing video and the chain continues it from its last
   frames and sound; the output is the source clip followed by the new hops. Needs `pin_mech` `auto` or
   `motion_context`. A new widget, `extend_video_file`, is added at the end, so saved graphs load as before.
