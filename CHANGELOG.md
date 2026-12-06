@@ -3,10 +3,16 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## 4.0.0 hotfixes — 2026-11-17 to 2026-12-06
+## 4.0.0 hotfixes — 2026-11-17 to 2026-12-07
 
-Ten hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
+Eleven hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
 The newest is first.
+
+### Hotfix 11 — 2026-12-07
+- **SandTie Scribe, explicit Stage presets.** More literal wording on the remaining presets, every
+  climax names where it starts, leftover pronouns are replaced with `<Subject N>` names, and a
+  finished prompt longer than 7000 characters is trimmed (descriptive prose goes first; headers,
+  `[Shot N]` lines, timestamps, tags and dialogue are kept).
 
 ### Hotfix 10 — 2026-12-06
 - **SandTie Scribe writer rework.**
