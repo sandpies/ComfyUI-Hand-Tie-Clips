@@ -65,7 +65,7 @@ def build_system_prompt(
     out.append("")
     out.append("## 2. KINETIC STAGING, CAMERA & CONTINUITY")
     out.append("- **Hands & Cheeks:** Each hand gets one job per beat, stated once (a palm, grip, arm or shoulder move); no finger-by-finger choreography (finger-guns, finger-frames, pinky-to-thumb waves, tutting) unless the shot is a close-up about the hands -- it renders as tangled fingers. Cheeks keep their own colour: no blush or flush unless the brief asks.")
-    out.append("- **Action -> Contact -> Secondary Reaction (Describe to a Blind Listener):** Describe placement, posture, and motion as if to someone who has never seen before—explicit screen-left/right and depth placement, exact limb/origin, axis and direction of motion, and exact contact/landing target, with cloth/hair/spark recoil and practical light. Keep every limb/object anchored to its actual 3D position from the prior pose (e.g., after rear-entry pullout, the shaft stays directly behind the glutes at hip level aimed forward, never floating `above her hips`), describe each performer individually (never group subjects with `both`, `each`, or `from their`), avoid homonyms/idioms that render literally (e.g. `fist` + `pump` -> raised fist-pump), and bridge every transition/finish/pullout/disarm step-by-step so the resolution flows naturally.")
+    out.append("- **Action -> Contact -> Secondary Reaction (Describe to a Blind Listener):** Describe placement, posture, and motion as if to someone who has never seen before—explicit screen-left/right and depth placement, exact limb/origin, axis and direction of motion, and exact contact/landing target, with cloth/hair/spark recoil and practical light. Lock initial screen-left/right placement across all beats of a shot unless an explicit turn/swap is narrated; keep every limb/object anchored to its actual 3D position from the prior pose (e.g., after rear-entry pullout, the shaft stays directly behind the glutes at hip level aimed forward, never floating `above her hips`), bridge every hand relocation (lift from prior surface -> reach -> grip target), describe each performer individually (never group subjects with `both`, `each`, or `from their`), avoid homonyms/idioms that render literally (e.g. `fist` + `pump` -> raised fist-pump), and sustain single-act poses by deepening tempo/grip/expression rather than inventing unrelated filler poses.")
     if need_3d_geom or nsfw:
         out.append("- **3D Geometry (Prompt Description Is King):** Never rely on pose/move shorthand (`cowgirl`, `against the wall`, `mounted`, `kote-gaeshi`, `waacking`, etc.)—spell out camera distance showing support surfaces, vertical vs horizontal orientation, head/chest/hip facing vectors (zero contradictory lens stares on face-to-face poses), exact knee/foot/hand anchors, and physical turns before side-switches. On `cont_*` single takes, bridge shifts step-by-step; keep two subjects' assigned poses and timing distinct.")
     else:
@@ -1982,11 +1982,25 @@ async def run_sandtie_write(
         )
         if pass1_errs:
             checklist = [f"CONTRACT REPAIR: Fix `{pe}` cleanly in Pass 2." for pe in pass1_errs[:4]] + checklist
-        if len(blk) > 4200:
-            checklist.append(f"LENGTH BUDGET: Pass-1 draft is {len(blk)} chars; trim redundant room props and repeated `[Shot 1]` subject bios down toward ~2,500-3,500 chars while preserving every shot, timestamp beat, clothing state, and spatial anchor.")
+        if len(blk) > 5200:
+            checklist.append(f"LENGTH BUDGET: Pass-1 draft is {len(blk)} chars; trim redundant room props and repeated `[Shot 1]` subject bios down under 5,800 chars (never above 6,800) while preserving every shot, timestamp beat, clothing state, and spatial anchor.")
         _is_stacked_scene_p2 = bool(tree and ("TWO SEPARATE BODIES IN DEPTH" in str((tree.initial_state or {}).get("axis") or "") or "depth-stacked" in str((tree.initial_state or {}).get("axis") or "")))
         if not _is_stacked_scene_p2 and len(lab.get("subjects") or {}) >= 2 and re.search(r"\b(?:stands?|standing|kneels?|kneeling)\s+(?:directly\s+|closely\s+)?(?:above|ahead)\b", blk, re.I):
             checklist.append("SPATIAL AXIS FIX: Replace ambiguous `stands above` / `kneels ahead` with explicit `screen-left` / `screen-right` floor or surface placement.")
+        _desc_p2 = _std._field(blk, "detailed_description:" if mode == "Ref2VA" else "integrated_multimodal_description:") or blk
+        _urgent_p2: list[str] = []
+        if re.search(r"\b(?:ropes?|spurts?|shoots?|erupts?|cumshot|thick white cum|streams? of cum)\b|\bfacial(?!\s+(?:features?|identity|structure|bone|expression|likeness))\b", _desc_p2, re.I) and re.search(r"(?<!strapon )(?<!silicone )\b(?:cock|penis|shaft|glans)\b", _desc_p2, re.I):
+            _owner_rx = r"(?:(?:his|my)(?:\s+own)?|(?:the\s+)?(?:man|partner|guy)'?s|(?:<Subject \d+>(?:\s+[A-Z][a-z]+)?|[A-Z][a-z]+)'?s)"
+            _has_orig = re.search(rf"\bfrom\s+(?:the\s+)?(?:swollen\s+)?(?:tip|glans)\s+of\s+{_owner_rx}\s+(?:erect\s+)?(?:cock|penis|shaft)\b|\bfrom\s+{_owner_rx}\s+(?:erect\s+)?(?:cock|penis)\b", _desc_p2, re.I)
+            _ambig_tip = re.search(rf"\bfrom\s+(?:the\s+)?swollen\s+tip(?!\s+of\s+{_owner_rx}\s+(?:erect\s+)?(?:cock|penis|shaft))\b", _desc_p2, re.I)
+            if not _has_orig or _ambig_tip:
+                _urgent_p2.append("CRITICAL CLIMAX ORIGIN REPAIR: Anchor every external cumshot explicitly to `from the swollen tip of <Subject>'s erect cock` (or `his erect cock` / `my erect cock`) and state the exact landing target.")
+        if re.search(r"\bcreampie\b|\bjackhammer(?:s|ing)?\b|(?<!eyes )\bglaz(?:e|es|ing|ed)\b|(?<!thrusting )(?<!machine )(?<!mechanical )\bpiston(?:s|ing)?\b", _desc_p2, re.I) or (re.search(r"(?:grips?|wraps?|clenches?|pumps?|strokes?)[^.!?\n]{0,35}\bfist\b[^.!?\n]{0,35}\b(?:shaft|cock|penis|base|glans|tip)\b|\bfist\b[^.!?\n]{0,40}\b(?:shaft|cock|penis|base|glans|tip|pumping|stroking)\b", _desc_p2, re.I) and "countdown" not in str(flavors.get("explicit") or "")):
+            _urgent_p2.append("CRITICAL LITERALISM REPAIR: Replace any `creampie`, `glaze`, `jackhammer`, `piston`, or shaft-`fist` phrasing with literal anatomical prose (`hand, palm, and fingers wrapped around the shaft`, `rapid pelvic thrusts`, `thick white cum pooling/dripping`).")
+        if re.search(r"\bfrom\s+both\b|\bfrom\s+their\b|\beach\s+man'?s\b|\bsimultaneously\s+from\s+(?:both|their|all|two|three|four)\b|\btheir\s+(?:cocks|tips|shafts|erect)\b", _desc_p2, re.I):
+            _urgent_p2.append("CRITICAL INDIVIDUAL PERFORMER REPAIR: Split every grouped action or climax (`from both`, `from their`, `their erect cocks`, `each man's`) into separate per-performer sentences naming each subject's own shaft, hand, and landing target.")
+        if _urgent_p2:
+            checklist = _urgent_p2 + checklist
         if checklist:
             p2_user = "Audit Checklist:\n" + "\n".join(f"- {c}" for c in checklist) + "\n\nPass-1 Draft:\n" + blk
             try:
@@ -2012,9 +2026,46 @@ async def run_sandtie_write(
                     time_tied=time_tied,
                 )
                 if refined and len(refined) > 80:
-                    blk = _fin.finish_block(refined, mode=mode, lab=lab, duration_s=duration_s, silent=silent, brief=brief, flavors=flavors)
+                    cand_blk = _fin.finish_block(refined, mode=mode, lab=lab, duration_s=duration_s, silent=silent, brief=brief, flavors=flavors)
+                    if len(_std.contract_errors(cand_blk, mode=mode, lab=lab, duration_s=duration_s)) <= len(pass1_errs):
+                        blk = cand_blk
             except Exception:
                 pass
+
+    blk = re.sub(r"<Subject\s+Subject\s+(\d+)>", r"<Subject \1>", blk)
+    blk = re.sub(r"\bfist-on-shaft\b", "hand-on-shaft", blk, flags=re.I)
+    blk = re.sub(r"\bfist(\s+(?:grip|wrapped|around|stroking|in\s+firm[^.!?\n]{0,20}strokes?)\s+(?:at|around|on|along)\s+(?:the\s+)?(?:shaft|cock|penis|base))", r"hand\1", blk, flags=re.I)
+    blk = re.sub(r"\bcreampie\b", "internal cumshot", blk, flags=re.I)
+    if len(lab.get("subjects") or {}) <= 2:
+        _is_pov_tip = bool(_dir.resolve_pov_mode(brief, flavors=flavors, plan=plan) in ("male", "female", "on") or "pov" in str(flavors.get("explicit") or "").lower())
+        if re.search(r"\bmy\s+(?:erect\s+)?(?:cock|penis|shaft)\b", blk, re.I) or (_is_pov_tip and not re.search(r"\bhis\s+(?:erect\s+)?(?:cock|penis|shaft)\b", blk, re.I)):
+            blk = re.sub(r"\bfrom\s+the\s+swollen\s+tip(?:\s+of\s+the\s+(?:erect\s+)?(?:cock|penis|shaft))?(?!\s+of\b)", "from the swollen tip of my erect cock", blk, flags=re.I)
+        elif re.search(r"\bhis\s+(?:erect\s+)?(?:cock|penis|shaft)\b|\bthe\s+(?:erect\s+)?(?:cock|penis|shaft)\b", blk, re.I):
+            blk = re.sub(r"\bfrom\s+the\s+swollen\s+tip(?:\s+of\s+the\s+(?:erect\s+)?(?:cock|penis|shaft))?(?!\s+of\b)", "from the swollen tip of his erect cock", blk, flags=re.I)
+
+    if len(blk) > 6800 and complete_fn is not None:
+        for _t_target in (5800, 5400):
+            if len(blk) <= 6800:
+                break
+            try:
+                _pre_errs = len(_std.contract_errors(blk, mode=mode, lab=lab, duration_s=duration_s))
+                _t_res = await tighten_block(
+                    current_block=blk,
+                    target_chars=_t_target,
+                    complete_fn=complete_fn,
+                    ref_plan=updated_ref_plan,
+                    voice_files=voice_files,
+                    duration_s=duration_s,
+                    flavors=flavors,
+                )
+                _t_cand = str(_t_res.get("block") or "").strip()
+                if 400 <= len(_t_cand) < len(blk) and len(_t_res.get("errors") or []) <= _pre_errs:
+                    blk = _t_cand
+            except Exception:
+                break
+
+    if len(blk) > _fin.MAX_H3_CHARS:
+        blk = _fin.deterministic_cap_block(blk, max_chars=_fin.MAX_H3_CHARS, mode=mode, lab=lab, duration_s=duration_s)
 
     errs = _std.contract_errors(blk, mode=mode, lab=lab, duration_s=duration_s)
     warnings: list[str] = []
@@ -2169,8 +2220,8 @@ async def tighten_block(
     desc_fld = "detailed_description:" if mode == "Ref2VA" else "integrated_multimodal_description:"
 
     sys_msg = (
-        f"You are a precision MiniMax H3 prompt editor. Compress the prompt below to under {int(target_chars)} characters "
-        "by trimming redundant adjectives and filler while keeping EVERY section header, `[Shot N]`, exact `At MM:SS.mmm` timestamp, "
+        f"You are a precision MiniMax H3 prompt editor. Compress the prompt below to STRICTLY under {int(target_chars)} characters "
+        "(trim each verbose beat down to 1-2 crisp physical sentences and remove redundant adjectives/room filler) while keeping EVERY section header, `[Shot N]`, exact `At MM:SS.mmm` timestamp, "
         "`<Subject N>` / `<Picture N>` / `<Audio N>` tag, screen-left/right spatial anchor, `<d>...</d>` dialogue line, "
         "and 100% affirmative wording intact. Reply with ONLY valid JSON: {\"block\": \"...\"}."
     )
@@ -2178,7 +2229,7 @@ async def tighten_block(
         [{"role": "system", "content": sys_msg}, {"role": "user", "content": blk}],
         schema=BLOCK_WRAP_SCHEMA,
         temperature=0.25,
-        max_tokens=2800,
+        max_tokens=3600,
     )
     cand = _extract_json_field(raw, "block").strip()
     if not cand or len(cand) < 60:

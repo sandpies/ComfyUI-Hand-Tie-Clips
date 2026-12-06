@@ -166,6 +166,12 @@ _THIRD_PARTY_PLURAL_RX = re.compile(
     r"\b(?:goons?|guards?|opponents?|attackers?|rivals?|enem(?:y|ies)|thugs?|assailants?|assassins?|men|women)\b",
     re.I,
 )
+_PLURAL_OBJECT_NOUNS_RX = re.compile(
+    r"\b(?:breasts?|nipples?|glutes?|buttocks?|cheeks?|hips?|thighs?|knees?|ankles?|feet|heels?|toes?|"
+    r"hands?|palms?|fingers?|arms?|legs?|lips?|balls|testicles?|labia|folds?|shoulders?|elbows?|wrists?|"
+    r"sheets?|pillows?|straps?|ropes?)\b",
+    re.I,
+)
 
 
 def _scrub_multi_subject_pronouns(text: str, subject_count: int) -> str:
@@ -201,7 +207,9 @@ def _scrub_multi_subject_pronouns(text: str, subject_count: int) -> str:
         s = _EACH_PLURAL_RX.sub(poss_lbl, s)
         s = re.sub(r"\beach\s+performer(?:'s|\u2019s)\b", poss_lbl, s, flags=re.I)
         s = re.sub(r"\bthemselves\b", "each other", s, flags=re.I)
-        s = re.sub(r"\b(?:them|they)\b", pair_lbl, s, flags=re.I)
+        s = re.sub(r"\bthey\b", pair_lbl, s, flags=re.I)
+        if not _PLURAL_OBJECT_NOUNS_RX.search(s):
+            s = re.sub(r"\bthem\b", pair_lbl, s, flags=re.I)
         return s
 
     parts = re.split(r"((?<=[.!?\n])\s+)", c)
@@ -1525,9 +1533,9 @@ def build_pass2_audit_checklist(
         checks.append("BEAT-SCOPED ORAL SEAL: Seal lips tightly in an O-ring ONLY on sucking beats; open naturally on kissing/riding beats.")
     if exp_p2_str:
         if any(x.startswith("cont_") for x in _cat.parse_multi_ids(exp_p2_str)):
-            checks.append("CONTINUOUS TRANSITION CHECK: Keep ONE unbroken shot with clear step-by-step limb/hip/garment movement bridging every micro-beat smoothly across the full timeline.")
+            checks.append("CONTINUOUS TRANSITION CHECK: Keep ONE unbroken shot with clear step-by-step limb/hip/garment movement bridging every micro-beat smoothly across the full timeline; keep screen-left/right placement consistent across beats, account for every hand relocation (lift -> move -> place), and never re-insert after a pullout.")
         elif any(x.startswith(("stage_", "multi_pos_")) for x in _cat.parse_multi_ids(exp_p2_str)):
-            checks.append("MULTI-SHOT POSITION & ANGLE CHECK: Ensure every `[Shot N]` cut states camera distance/angle, screen-left/right placement, sticky displaced clothes, and exact hand/body contact.")
+            checks.append("MULTI-SHOT POSITION & ANGLE CHECK: Ensure every `[Shot N]` cut states camera distance/angle, each performer's posture/height (standing vs kneeling vs lying, including POV partner stance), consistent screen-left/right placement, sticky displaced clothes/restraints/props, same room setting (no location teleports), and explicit mount/pullout transitions with no limb or cock-state teleports.")
     if tree is not None and getattr(tree, "shots", None):
         plan_sh_n = len(re.findall(r"(?m)^\s*\[\s*Shot\s+\d+\s*\]", str(plan or "")))
         n_sh = plan_sh_n if plan_sh_n >= 1 else len(tree.shots)
@@ -1571,3 +1579,94 @@ def build_pass2_audit_checklist(
     if str(prev_hop_context or "").strip() and not any("HOP" in c for c in checks):
         checks.append(f"HOP CONTINUITY CHECK: Ensure [Shot 1] smoothly continues the previous hop ending (`{str(prev_hop_context).strip()[:160]}`) with continuous posture and camera axis.")
     return checks[:14]
+
+
+def deterministic_cap_block(
+    block: str,
+    *,
+    max_chars: int = MAX_H3_CHARS,
+    mode: str = "Ref2VA",
+    lab: dict | None = None,
+    duration_s: float = 10.0,
+) -> str:
+    """Deterministically trim verbose prose to <= max_chars while preserving headers, [Shot N], timestamps, tags, and <d>."""
+    blk = str(block or "").strip()
+    if not blk or len(blk) <= max_chars:
+        return blk
+
+    lines = blk.splitlines()
+
+    def _section_map(lns: list[str]) -> list[str]:
+        sec = ""
+        out_sec: list[str] = []
+        for ln in lns:
+            s = ln.strip().lower()
+            if s in ("subject_definitions:", "summary:", "retention_analysis:", "detailed_description:", "integrated_multimodal_description:", "overall_soundscape:", "non_diegetic_music:"):
+                sec = s.rstrip(":")
+                out_sec.append("header")
+            else:
+                out_sec.append(sec)
+        return out_sec
+
+    secs = _section_map(lines)
+    desc_idxs = [i for i, s in enumerate(secs) if s in ("detailed_description", "integrated_multimodal_description") and lines[i].strip()]
+
+    def _split_dlg(ln: str) -> tuple[str, str]:
+        dlgs = re.findall(r"\s*<d>.*?</d>", ln, flags=re.I | re.S)
+        prose = re.sub(r"\s*<d>.*?</d>", "", ln, flags=re.I | re.S).strip()
+        return prose, "".join(dlgs)
+
+    # Pass A: drop trailing sentences from the longest description lines (keep at least 1 sentence + <d>)
+    for _ in range(120):
+        if len("\n".join(lines)) <= max_chars:
+            break
+        best_i = -1
+        best_len = 0
+        for i in desc_idxs:
+            prose, _ = _split_dlg(lines[i])
+            sents = re.split(r"(?<=[.!?])\s+", prose)
+            if len(sents) >= 2 and len(prose) > best_len:
+                best_len = len(prose)
+                best_i = i
+        if best_i < 0:
+            break
+        prose, dlg = _split_dlg(lines[best_i])
+        sents = re.split(r"(?<=[.!?])\s+", prose)
+        new_prose = " ".join(sents[:-1]).strip()
+        if new_prose and new_prose[-1] not in ".!?":
+            new_prose += "."
+        lines[best_i] = f"{new_prose}{dlg}"
+
+    # Pass B: shorten retention_analysis notes if still over max_chars
+    if len("\n".join(lines)) > max_chars:
+        for i, s in enumerate(secs):
+            if s == "retention_analysis" and len(lines[i]) > 140:
+                m = re.match(r"^([^:]+:\s*(?:fully_preserved|partially_preserved|reference))\s*-\s*.+$", lines[i].strip(), re.I)
+                if m:
+                    lines[i] = m.group(1).strip()
+            if len("\n".join(lines)) <= max_chars:
+                break
+
+    # Pass C: hard word-boundary trim on longest description lines if still over max_chars
+    for _ in range(40):
+        cur = "\n".join(lines)
+        if len(cur) <= max_chars or not desc_idxs:
+            break
+        over = len(cur) - max_chars
+        best_i = max(desc_idxs, key=lambda idx: len(_split_dlg(lines[idx])[0]))
+        prose, dlg = _split_dlg(lines[best_i])
+        if len(prose) <= 120:
+            break
+        cut_n = min(len(prose) - 80, over + 24)
+        trimmed = prose[:-cut_n].rsplit(" ", 1)[0].rstrip(",;:- ")
+        if trimmed and trimmed[-1] not in ".!?":
+            trimmed += "."
+        lines[best_i] = f"{trimmed}{dlg}"
+
+    cand = "\n".join(lines).strip()
+    if len(cand) <= max_chars:
+        if lab is None:
+            return cand
+        if len(_std.contract_errors(cand, mode=mode, lab=lab, duration_s=duration_s)) <= len(_std.contract_errors(blk, mode=mode, lab=lab, duration_s=duration_s)):
+            return cand
+    return blk
