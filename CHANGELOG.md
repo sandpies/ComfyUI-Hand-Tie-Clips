@@ -3,10 +3,33 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## 4.0.0 hotfixes — 2026-11-17 to 2026-12-07
+## 4.0.0 hotfixes — 2026-11-17 to 2026-12-12
 
-Eleven hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
+Twelve hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
 The newest is first.
+
+### Hotfix 12 — 2026-12-12
+- **Token LoRA on current ComfyUI.** ComfyUI now runs each H3 block's feed-forward in two
+  halves on long hops, and a Token LoRA that touches the feed-forward layers stopped with
+  `Bad in-place call ... should match`. Rows are now placed correctly whatever way the
+  feed-forward is split.
+- **Token LoRA with H3-SLA's streaming engines (spark, comfy_kitchen).** Works with
+  `reference_protection` Off. With Light or Heavy, SLA reorders the attention rows and the
+  LoRA cannot tell which row is which, so SLA runs that render dense (correct, slower) and
+  the log says why.
+- **SandTie Director Vision** stopped with `readRefPlanText is not defined` (since hotfix 9).
+  Fixed; it now also reads your voice files like the other SandTie buttons.
+- **Panels collapsed to a thin strip** on ComfyUI frontend 1.61. Fixed for the editor, R2 and
+  RefMod panels; older frontends keep working.
+- **Faster long runs.** The master file for long renders is sized instantly on Windows (was
+  about 18 s of writing zeros before the first step), finished hops are written to the hop
+  cache in the background while the next hop samples, and with the hop cache on the upcoming
+  hops' prompts are encoded in the first Qwen pass (needs `pin_to_qwen` off).
+- **Local writer (basalt)** reloads faster after HTC unloads it.
+- **Director co-pilot skill.** Pruned the retired hand_tie mode from its pages; new post
+  effects in `post.py` (hop landings, outlines, bubbles, glow, split cards and more) with
+  `post.md` to match; notes on re-using a cue sheet after a re-render; render-time and
+  continuation guidance updated.
 
 ### Hotfix 11 — 2026-12-07
 - **SandTie Scribe, explicit Stage presets.** More literal wording on the remaining presets, every
