@@ -261,6 +261,28 @@ def _round_add_(dst, lhs, B, alpha=1.0):
         dst[r0:r1].copy_(acc)
 
 
+def _view_row(x, seq_len):
+    """First row of `x` inside the seq_len-row tensor it is a row slice of,
+    or None when `x` is not such a view (a copy or gather has no place).
+    The base may be [seq_len, hidden] or any flat buffer of exactly
+    seq_len * hidden elements (a kernel's output viewed to 2D)."""
+    if x is None or x.dim() != 2:
+        return None
+    base = x._base
+    if base is None:
+        return None
+    hid = x.shape[1]
+    if x.stride(1) != 1 or x.stride(0) != hid:
+        return None
+    if base.numel() != seq_len * hid or not base.is_contiguous():
+        return None
+    off = x.storage_offset() - base.storage_offset()
+    if off < 0 or off % hid:
+        return None
+    start = off // hid
+    return start if start + x.shape[0] <= seq_len else None
+
+
 class Session:
     """Forward hooks for one model call. `items`: {(i, target): [(A, B, scale, spans)]}
     already on the compute device, or `grouped` {(i, target): (A_all, B_all, span_ops, gather_spec)}
@@ -278,13 +300,14 @@ class Session:
         self.stochastic = bool(stochastic)
         self.cursor = {}
         self.fc2_parts = {}
+        self.mlp_cursor = {}
         self.handles = []
         self._w = {}
         self._gw = {}
         self._pad_idx = None
 
     # rows of this call
-    def _rows(self, idx, tgt, n):
+    def _rows(self, idx, tgt, n, x=None):
         key = (idx, tgt)
         c = self.cursor.get(key, 0)
         # The VSA tile order first: a permuted qkv call that happens to be
@@ -298,8 +321,31 @@ class Session:
                                    f"sparse tile order ({c}/{total})")
             self.cursor[key] = 0 if c + n >= total else c + n
             return ("gather", sel)
-        if c == 0 and n == self.seq_len:
+        if n == self.seq_len:
+            # A whole-sequence call is always rows 0..n (also the dense call
+            # after another node's chunked path gave up half-way).
+            self.cursor[key] = 0
             return ("slice", 0)
+        start = _view_row(x, self.seq_len)
+        if start is not None:
+            # A row slice of the full block input: its place is exact, in
+            # whatever order the caller feeds the chunks (core MLP halves,
+            # H3-SLA's streaming producer).
+            return ("slice", start)
+        # Only qkv is fed by other nodes (H3-SLA's streaming producer, which
+        # may reorder rows). Every other target is called by core alone, in
+        # row order (whole or split, view or copy): the running cursor is exact.
+        if x is not None and tgt == "attn.qkv_proj":
+            # A copied part of the sequence (gathered rows): nothing says
+            # which rows these are, and a guess would put the wrong
+            # strengths on them.
+            raise RuntimeError(
+                f"{TAG}: blocks.{idx}.{tgt} got {n} copied rows of {self.seq_len}, so their "
+                f"places are unknown. H3-SLA's streaming engine reorders rows when "
+                f"reference_protection is Light/Heavy: set it to Off on the SLA node, "
+                f"or load these LoRAs without HTCTokenLoRA "
+                f"[input stride {tuple(x.stride())}, base "
+                f"{None if x._base is None else (tuple(x._base.shape), tuple(x._base.stride()))}]")
         if c + n > self.seq_len:
             raise RuntimeError(f"{TAG}: blocks.{idx}.{tgt} got {n} rows at row {c} of "
                                f"{self.seq_len}: another node changed how H3 feeds this layer")
@@ -404,7 +450,7 @@ class Session:
             x = inputs[0]
             if x.ndim != 2:
                 raise RuntimeError(f"{TAG}: blocks.{idx}.{tgt} input {tuple(x.shape)} is not packed rows")
-            rows = self._rows(idx, tgt, x.shape[0])
+            rows = self._rows(idx, tgt, x.shape[0], x)
             if g_own is not None:
                 self._add_grouped(out, x, g_own, rows)
             else:
@@ -458,8 +504,13 @@ class Session:
 
     def _mlp_hook(self, idx):
         def hook(mod, inputs, out):
+            # Core may call the whole MLP once per row chunk (MLP_CHUNK_TOKENS,
+            # ComfyUI #18298): parts hold absolute rows, `out` starts at `base`.
+            n = out.shape[0]
+            base = 0 if n == self.seq_len else self.mlp_cursor.get(idx, 0)
+            self.mlp_cursor[idx] = 0 if base + n >= self.seq_len else base + n
             for lo, dA, B, alpha in self.fc2_parts.pop(idx, ()):
-                self._addmm(out[lo:lo + dA.shape[0]], dA, B, alpha=alpha)
+                self._addmm(out[lo - base:lo - base + dA.shape[0]], dA, B, alpha=alpha)
             return out
         return _nocompile(hook)
 
@@ -486,6 +537,7 @@ class Session:
             h.remove()
         self.handles = []
         self.fc2_parts.clear()
+        self.mlp_cursor.clear()
         self.cursor.clear()
         self._w.clear()
         self._gw.clear()
