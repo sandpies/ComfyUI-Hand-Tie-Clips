@@ -237,6 +237,7 @@ export function installHeightGuard(node, domWidget, {
     if (node._h3HeightGuard) return node._h3HeightGuard;
 
     let measuring = false;
+    let inNodeCompute = false;   // set while node.computeSize() runs (the floor caller)
     let chromeVal = null;
     let chromeKey = "";
 
@@ -395,9 +396,16 @@ export function installHeightGuard(node, domWidget, {
         //
         //   _arrangeWidgets()         calls computeSize(), no argument.
         //     The real layout pass. Report the live height.
-        domWidget.computeSize = (width) => [
+        //
+        // Frontend 1.61 broke the argument test: its _arrangeWidgets goes
+        // through getWidgetSizing -> computeSize(width), WITH a width, and
+        // takes the answer as a FIXED row height -- so the panel collapsed to
+        // minHeight (140 px strip). The floor caller is now told apart by the
+        // node.computeSize wrapper below (inNodeCompute), which works on both
+        // the old and the new frontend.
+        domWidget.computeSize = () => [
             Math.max(minWidth, +(node.size?.[0] ?? node.width) || minWidth),
-            measuring ? 0 : (width === undefined ? guard.panelHeight() : minHeight),
+            measuring ? 0 : (inNodeCompute ? minHeight : guard.panelHeight()),
         ];
         // TRACK, DO NOT FREEZE. Defined unconditionally so both Classic
         // LiteGraph (`computeSize`) and Vue Nodes 2.0 (`computeLayoutSize`)
@@ -430,7 +438,14 @@ export function installHeightGuard(node, domWidget, {
     const prevComputeSize = node.computeSize;
     if (typeof prevComputeSize === "function") {
         node.computeSize = function (...args) {
-            const r = prevComputeSize.apply(this, args) || [0, 0];
+            const was = inNodeCompute;
+            inNodeCompute = true;
+            let r;
+            try {
+                r = prevComputeSize.apply(this, args) || [0, 0];
+            } finally {
+                inNodeCompute = was;
+            }
             if (r[0] < minWidth) r[0] = minWidth;
             return r;
         };
