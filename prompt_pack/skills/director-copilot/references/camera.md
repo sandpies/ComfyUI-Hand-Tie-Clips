@@ -36,8 +36,8 @@ the first hop ignores it.
 - **Both:** a moving take into the action, then a cut to the aftermath.
 - Two or three shots per 12-15 s hop with lines, each at least 2 s. A hop with no lines can hold
   7-8 (see [action hops](#action-hops-with-no-lines)).
-- Under `hand_tie` a hop is one take: no `[Shot N]` cuts, one framing for the whole piece, the
-  join windows calm ([one_take](one_take.md)).
+- Under `sand_tie` a take is one shot: no `[Shot N]` cuts, one camera sentence for the take
+  ([one_take](one_take.md)).
 
 ### Writing shots
 
@@ -75,10 +75,10 @@ times counted from the hop's start.
 - **Inserts are their own shot,** and name whose hands.
 - **No small step on the same axis.** A cut to a slightly tighter or wider size from about the same
   angle reads as the picture skipping, not as a cut, and worst right after a camera move stops on a
-  face (a half circle that ends on her face, then "a cut to a close shot" of her: the user called it
-  the moment that killed the vibe). Let the move land on the size you want and hold it in the same
-  take, or cut to a clearly new side and height, or to a new subject. Read every pair of shots in
-  a hop for this before the hand-over; on Ue e it was hiding in seven places.
+  face (a half circle that ends on her face, then "a cut to a close shot" of her killed the moment).
+  Let the move land on the size you want and hold it in the same take, or cut to a clearly new
+  side and height, or to a new subject. Read every pair of shots in a hop for this before the
+  hand-over; one video hid it in seven places.
 - **A multi-shot beat runs long** (200-300 words for 3 shots in 12 s); the node's length warning
   is for one-take beats.
 

@@ -36,15 +36,15 @@ A song that is easy to film:
 ```
 
 **When the lyrics are known, use `--lyrics`, not `--listen`.** It times the given words by forced
-alignment (torchaudio MMS_FA, on the Demucs vocal stem, CPU) instead of guessing them: on Tomare it
-put verse 1, the pre-hook, both hook とまれ shouts, the bridge and the hard stop within ~0.3 s of
+alignment (torchaudio MMS_FA, on the Demucs vocal stem, CPU) instead of guessing them: on one
+song it put verse 1, the pre-hook, both hook shouts, the bridge and the hard stop within ~0.3 s of
 the hand-checked times, where Whisper had heard almost none of verse 1. Give it the lyrics as
 actually sung (a generator repeats or drops lines; fix the file first). Japanese kana is romanised
 built in; write a reading after any kanji, `右(みぎ)へ`, or it is skipped. Stacked or gang vocals
 score low but keep their order; under 0.12 is flagged for the ear. Chant hooks (gang vocals, a two-word
 chant) no longer sink the whole map: a repeated section is placed where its sound repeats the first
 one, a clean drop never holds a line, and the note says which sections were placed that way
-(measured 12-03: Yoko's hook 2, bridge and final hook went from up to 17 s off to on the bar). Lines with no `[Section]` tag of
+(on one song, hook 2, the bridge and the final hook went from up to 17 s off to on the bar). Lines with no `[Section]` tag of
 their own are counted in the section above them.
 
 Read the output for:

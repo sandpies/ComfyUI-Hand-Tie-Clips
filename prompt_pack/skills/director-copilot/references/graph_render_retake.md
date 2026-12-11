@@ -30,11 +30,11 @@ python scripts/build_graph.py TEMPLATE.json OUT.json \
   Anything else is fixed or listed in `waivers.json` as `{"match": "text of the line", "why": "the
   reason it is safe"}`; a waiver without a reason is refused. The passed run prints every waiver:
   that is the audit you hand the user.
-- `pin_mech`: `motion_context` for many places, `hand_tie` for one take (SKILL.md). Under
-  `hand_tie` also set `last_frame_guide=off` and `dialogue_lock=off`.
-- `establish` empty (`"establish="`) when `prompt_prefix` carries the look. It is added to hop 1
-  and to every `hand_tie` previs, so the same line twice doubles the look and any place words
-  in it. Its one job is the medium on hop 1 when nothing else names it.
+- `pin_mech`: `motion_context` for many places, `sand_tie` for one take (SKILL.md). `hand_tie` is
+  retired (renders as `auto`).
+- `establish` empty (`"establish="`) when `prompt_prefix` carries the look. It is added to hop 1,
+  so the same line twice doubles the look and any place words in it. A graph reused from another
+  project keeps that project's `establish`: clear or rewrite it. Its one job is the medium on hop 1 when nothing else names it.
 - `prompt_prefix` is the look only (grade, medium, lens, era), one sentence. Weather and places in
   it reach every hop, interiors included; put them in the beats. `prompt` can hold one line about
   the video.
@@ -54,15 +54,20 @@ python scripts/build_graph.py TEMPLATE.json OUT.json \
    user it needs ComfyUI started with `--listen`, which opens all of ComfyUI to their home network,
    and that away from home the safe route is a private network such as Tailscale, never a
    forwarded port. Inside ComfyUI, the R2 Timeline's "wall" chip shows the same looping tiles.
-4. The full run. Give the time up front (a 15 s hop at 576p takes roughly 6-9 minutes on a 32 GB
-   card). Once the user has queued it, it is a pass or a fail; never plan a re-render of the whole
+4. The full run. Give the time up front (an 8-9 s hop at 576p takes about 4 minutes on a 32 GB
+   card; an 18-hop, 2.5-minute video about 75). Once the user has queued it, it is a pass or a fail; never plan a re-render of the whole
    piece to fix a few seconds.
 
 ## Retakes
 
-**Build a retake graph from what the user actually rendered, never from the template.** The hop
-cache keys every hop on the model and every LoRA's on/off and strength; users change these in the
-UI between the build and the render. Before handing over a retake graph, read the last run's
+**Build a retake graph from what the user actually rendered, never from the template or your own
+plan graph.** The render's `.mp4` embeds its workflow: extract it and edit that (a plan graph at
+another resolution re-rendered a whole film). A fix never removes what the lyric or story pays off
+(the fall the words sing about); fix the cause instead. A one- or two-hop fix stays small: paste
+text for the shot cards, not a rebuild. The hop
+cache keys every hop on the model and every LoRA's on/off and strength, and on the attention
+patch's settings (a sparse-attention engine switch re-renders everything); users change these in
+the UI between the build and the render. Before handing over a retake graph, read the last run's
 `LTX_lora_loader` lines and `hop cache: ... model <key>` line in the ComfyUI log and make the graph
 match them exactly; tell the user the key to expect. A mismatch re-renders the whole piece.
 
@@ -71,7 +76,7 @@ only that shot. A `motion_context` continuation after it re-renders too (it star
 frames), and so does the next continuation after that, up to the next restart: a restart starts
 fresh, so it and everything after it load from cache. Tell the user how far the re-render runs
 (changed hop to the hop before the next restart), and when you can choose where a fix goes, prefer
-a hop followed by a restart; under `hand_tie` a changed beat can re-render its section's previs and every hop tied to it. `locked: true` reuses a
+a hop followed by a restart; under `sand_tie` only the changed hop's window re-renders. `locked: true` reuses a
 shot's old render even when its inputs changed (needs a stable `id`); its join with a changed
 neighbour was never generated, so lock continuations with care.
 
@@ -87,7 +92,8 @@ changes as a short list. One change per retake, so the next render tells you som
 | A dashcam facing out | camera line without a direction | position + facing + whose faces fill the frame |
 | A hard cut at the start of a continuation | the first sentence states a new pose or place | open by moving from the last pose |
 | A different face after a continuation | the hop before ended wide or from behind | end it on a face, medium or closer |
-| A soft double image at a `hand_tie` join | a hand or the camera moving through the join window | hands at rest, camera still in the first and last 1.3 s (lint `join-calm`) |
+| A thing that should show once keeps showing (gum in her mouth, a prop in every hand) | a fixed phrase naming it pasted into every window | keep the phrase only in the shots that need its words |
+| A small jump inside a hop, no join there | an in-hop cut with a half-blend frame | fix in post: a whip across it that repeats the frame before the blend ([post](post.md)) |
 | Mouths moving over an instrumental | a singing beat over no vocals | action only; check the section table |
 | One person idle during a verse | only the singer has an action | a concrete action for the non-singer |
 | Two people from one character | "they" for one person | the tag, or he/she |

@@ -34,7 +34,7 @@ never retyped.
 ```text
 PROJECT STATE
 project: <name>   form: MV | film   pipeline: agent | local-agent | local-chat
-pin_mech: motion_context | hand_tie | sand_tie   aspect: 16:9 | 9:16 | ...
+pin_mech: motion_context | sand_tie   aspect: 16:9 | 9:16 | ...
 stage done: <n> <name>   next: <n> <name>   waiting for: <what the user owes>
 song: <file in h3_refs> start <s>   tempo <bpm>   (MV only)
 cast: @tag = <who, one line>  (sheet file, voice file)

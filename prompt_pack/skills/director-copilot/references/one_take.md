@@ -1,24 +1,10 @@
-# One take: hand_tie and sand_tie
+# One take: sand_tie
 
-Read this when the brief picks `pin_mech: hand_tie` or `sand_tie` ([join modes](../SKILL.md#one-take-or-many-places)).
-In both, the joins hold; a take breaks where the writing gives the model a reason to redraw the
-frame.
+Read this when the brief picks `pin_mech: sand_tie` ([join modes](../SKILL.md#one-take-or-many-places)).
+The joins hold; a take breaks where the writing gives the model a reason to redraw the frame.
+(`hand_tie`, the older previs-tied one take, is retired: the node renders it as `auto`.)
 
-## hand_tie: calm joins
-
-A low-res previs of each section is rendered first, and every hop is tied to it at both ends. The
-first and last 1.3 s of every hop are join windows that two hops share.
-
-- **The same framing sentence opens every hop:** size, person, place tag and nothing else ("A
-  medium shot of @a standing in @alley from her knees up; the camera holds"). The plate carries
-  the room.
-- **Calm join windows:** hands at rest on something (knees, a stand, a table), the camera still,
-  no gesture, body turn or move crossing them. A hand or camera moving through a join blurs there
-  (lint `join-calm`). A shoulder turn inside a hop came with a cut.
-- One framing, one place, no `[Shot N]` cuts and no restarts. `dialogue_lock` does nothing here;
-  set `last_frame_guide=off` and `dialogue_lock=off` on the graph.
-
-## sand_tie: one video, drawn in windows
+## One video, drawn in windows
 
 Each take is one video; its hops are overlapping windows drawn in order and finished together. A
 take ends only at `anchor: restart`, the one real cut. Every take:

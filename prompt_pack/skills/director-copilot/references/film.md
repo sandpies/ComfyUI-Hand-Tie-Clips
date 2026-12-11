@@ -27,7 +27,7 @@ The film's rules in brief (each is worked out below):
 - **Show it, don't explain it:** a repeated image tells a betrayal better than a line.
 - **A hop per place per moment:** restarts for a new place or time, continuations for the same
   moment carrying on. Most film hops are restarts with cuts inside them, on `motion_context`.
-  A film in one room and one take can run on `hand_tie` (SKILL.md, one take or many places).
+  A film in one take can run on `sand_tie` (SKILL.md, one take or many places).
 
 ### The viewer knows only what the screen shows
 
@@ -66,10 +66,9 @@ with hop numbers and running time, plus the viewer pass, before any beats.
 - **Each hop runs in speaking order** (the node does it): whoever speaks first in the hop is
   `<Picture 1>`, `<Audio 1>` and `(S1)`, the second speaker is 2, then the silent people, then
   places. That is the form of the one three-voice hop that held; hops whose first speaker sat at
-  Audio 2 / S2 mixed the voices (Sulphur EP03 v7). The log prints `refs in speaking order: ...`
+  Audio 2 / S2 mixed the voices. The log prints `refs in speaking order: ...`
   and `hop N: voices <Audio 1> = Subject 2 (S1), ...`; read them against the script.
-- `dialogue_lock` (`lines+hold`) on a `motion_context` hop that babbles; off by default, and it
-  does nothing under `hand_tie`.
+- `dialogue_lock` (`lines+hold`) on a `motion_context` hop that babbles; off by default.
 
 ## 3. Writing a line
 

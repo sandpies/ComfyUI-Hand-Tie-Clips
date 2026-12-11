@@ -6,10 +6,24 @@
 
 Text styles: telop (sticker, placed off people and faces), glitch (split slices, dark worlds only),
 orbit (a ring of letters round the singer's neck, the back half tucked behind her).
-Game-HUD set (Yoko): scroll words (style "scroll"), plan keys "stagemap", "chevrons", "volume", "nextcard".
+Game-HUD set: scroll words (style "scroll"), plan keys "stagemap", "chevrons", "volume", "nextcard".
 Pixel fx kinds: kaleidoscope, freeze card, rgb hits, bass shake, punch zoom, colour isolation,
-light trails, light leak, tape cut, crt off, push (sideways screen push on a cut), smear (horizontal
-whip smear). Each runs only inside its own window.
+light trails, light leak, tape cut, crt off, push (screen push on a cut; {"dir": "down"} = a vertical fall with motion blur, {"dir": "up"} = a rise; {"dir": -1} pushes the
+other way), smear (horizontal whip smear), crack (glass cracks where palms hit, then shards), lightning
+(right-to-left smear + forked violet/gold bolt over a jump cut), whipbloom (whip pan + light bloom over a cut,
+the half-blend frame dropped), redact (black marker stroke over the tracked face, a retcon, {"tilt": -4}), kick pulse (highlights flash a tint on each kick, {"kicks": [...]}), cut pop (incoming shot pops in 8% + one light frame, {"cut": t}), flare (halation bloom washing a weak stretch soft; {"dark": true} = black smoke streaks), bzzt (kick-locked video glitch, face-safe), hard stop (freeze, held past the
+end in silence, then black), shift (camera whip across a cut along the move, {"cut", "dir":
+right|left|up|down, "drop": t_blend_frame}), bubble pop (see-through bubble swells into a cut and bursts,
+{"cut", "center", "bgr"}), swell (slow zoom + saturation build snapping back at the window end; faint
+under a render's own push-in), halation (warm glow bleeding off bright lights, whole frame, no matte).
+skip ([a, b, "skip"]: a restart's far opening [a, b) plays in sync under a heavy blur + bloom that clears on
+frame b, so the flash reads as part of the whip; never moves the picture against the song). Each runs only inside its own window.
+Plan key "overlays" (needs Pillow): PIL-drawn graphics placed off people and faces -- "title" (stacked
+cover lines), "zig" (black Dela word with a yellow stroke, slammed into a corner with a glitch), "sign"
+(station-sign stop tag) and "word" (any font/fill/stroke), each with its own entrance; "anim":
+"stamp burst" + "burst": t shatters it into spinning shards that fly out and fall by "b". Text takes
+"glow": [colour, radius]. A title with "backdrop": "#RRGGBBAA" is a full-frame card; "anim": "split" + "split": t
+opens it like a door from its lit seam ("seam" colour) and the picture shows through the gap.
 
 Needs ffmpeg with libass on PATH, numpy and opencv. Optional: rembg (people mattes: placement off
 bodies, orbit tuck, colour isolation) and a YuNet face model (--yunet, or found under
@@ -38,6 +52,210 @@ FONTS = {"telop": "Mochiy Pop One", "glitch": "Rubik Glitch", "orbit": "Bungee",
          "osd": "Consolas", "sfx": "Dela Gothic One", "label": "Bebas Neue", "scroll": "Dela Gothic One",
          "hud": "Press Start 2P"}
 BLOCKING = ("freeze card", "kaleidoscope", "colour isolation", "bass shake", "tape cut", "crt off")
+
+# ---------------------------------------------------------------- PIL overlays + frame fx helpers
+try:
+    from PIL import Image, ImageDraw, ImageFont
+except ImportError:  # pragma: no cover
+    Image = None
+OV_YELLOW = (245, 197, 24, 255)
+OV_BLACK = (10, 10, 10, 255)
+
+
+def _rgba(c):
+    if isinstance(c, (list, tuple)):
+        return tuple(c) if len(c) == 4 else tuple(c) + (255,)
+    c = c.lstrip("#")
+    return int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), int(c[6:8], 16) if len(c) == 8 else 255
+
+
+def _font(fontsdir, name, size):
+    hits = sorted(Path(fontsdir).rglob(name + "*.[ot]tf"))
+    if not hits:
+        sys.exit(f"overlay font '{name}' not found under {fontsdir}")
+    return ImageFont.truetype(str(hits[0]), int(size))
+
+
+def _text_layer(txt, font, fill, stroke=0, sc=OV_BLACK, vertical=False, shadow=None):
+    """One word as RGBA. Vertical type stacks the characters; a long-vowel bar is turned upright."""
+    lines = list(txt) if vertical else [txt]
+    ref = font.getbbox("ジ")
+    boxes = [font.getbbox(ch, stroke_width=stroke) for ch in lines]
+    lw = max(b[2] - b[0] for b in boxes)
+    lh = int((ref[3] - ref[1] + 2 * stroke) * 0.92) if vertical else boxes[0][3] - boxes[0][1]
+    iw = max(lw, lh) + 40 if vertical else lw + 40
+    im = Image.new("RGBA", (iw, lh * len(lines) + 40), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for i, (ch, b) in enumerate(zip(lines, boxes)):
+        x = (iw - (b[2] - b[0])) // 2 - b[0]
+        y = 20 + i * lh - b[1]
+        if vertical and ch in ("ー", "－"):
+            t = Image.new("RGBA", (lh + 40, lh + 40), (0, 0, 0, 0))
+            ImageDraw.Draw(t).text((20 + (lh - (b[2] - b[0])) // 2 - b[0], 20 + (lh - (b[3] - b[1])) // 2 - b[1]),
+                                   ch, font=font, fill=fill, stroke_width=stroke, stroke_fill=sc)
+            t = t.rotate(-90, resample=Image.BICUBIC)
+            im.alpha_composite(t, (max(0, (iw - t.width) // 2), i * lh))
+            continue
+        if shadow:
+            d.text((x + shadow[0], y + shadow[1]), ch, font=font, fill=_rgba(shadow[2]), stroke_width=stroke,
+                   stroke_fill=_rgba(shadow[2]))
+        d.text((x, y), ch, font=font, fill=fill, stroke_width=stroke, stroke_fill=sc)
+    return im
+
+
+def _styled_layer(txt, font, fill, st=None):
+    """_styled_layer_core plus an optional soft light glow: st {"glow": [colour, radius px]}."""
+    im = _styled_layer_core(txt, font, fill, st)
+    g = (st or {}).get("glow")
+    if not g:
+        return im
+    col, r = _rgba(g[0]), int(g[1]) if len(g) > 1 else 18
+    pad = 3 * r
+    out = Image.new("RGBA", (im.width + 2 * pad, im.height + 2 * pad), (0, 0, 0, 0))
+    a = np.zeros((out.height, out.width), np.float32)
+    a[pad:pad + im.height, pad:pad + im.width] = np.asarray(im)[..., 3]
+    a = np.clip(cv2.GaussianBlur(a, (0, 0), r) * float(g[2] if len(g) > 2 else 2.0), 0, 255).astype(np.uint8)
+    halo = Image.new("RGBA", out.size, col[:3] + (0,))
+    halo.putalpha(Image.fromarray(a))
+    out.alpha_composite(halo)
+    out.alpha_composite(im, (pad, pad))
+    return out
+
+
+def _styled_layer_core(txt, font, fill, st=None):
+    """_text_layer plus an optional second, outer outline: st = {"stroke": px, "sc": colour,
+    "outline": [colour, px]} (e.g. white letters, yellow stroke, navy rim: the sticker look)."""
+    st = st or {}
+    stroke, sc = int(st.get("stroke", 0)), _rgba(st.get("sc", "#0A0A0A"))
+    top = _text_layer(txt, font, fill, stroke, sc, bool(st.get("vertical")), st.get("shadow"))
+    if not st.get("outline"):
+        return top
+    oc, ow = _rgba(st["outline"][0]), int(st["outline"][1])
+    rim = _text_layer(txt, font, oc, ow, oc, bool(st.get("vertical")))
+    out = Image.new("RGBA", (max(rim.width, top.width), max(rim.height, top.height)), (0, 0, 0, 0))
+    out.alpha_composite(rim, ((out.width - rim.width) // 2, (out.height - rim.height) // 2))
+    out.alpha_composite(top, ((out.width - top.width) // 2, (out.height - top.height) // 2))
+    return out
+
+
+def _stack(parts, gap=6, align="c"):
+    w = max(p.width for p in parts)
+    h = sum(p.height for p in parts) + gap * (len(parts) - 1)
+    im = Image.new("RGBA", (w, max(1, h)), (0, 0, 0, 0))
+    y = 0
+    for p in parts:
+        x = {"c": (w - p.width) // 2, "l": 0, "r": w - p.width}[align]
+        im.alpha_composite(p, (x, max(0, min(y, im.height - p.height))))
+        y += p.height + gap
+    return im
+
+
+def _glitch_rgba(a, amt, seed):
+    """RGB split + a few slipped rows on an RGBA array (any channel order; channels 0 and 2 split)."""
+    rnd = np.random.default_rng(seed)
+    a = a.astype(np.int32)
+    out = np.zeros_like(a)
+    out[..., 0] = np.roll(a[..., 0], -amt, 1)
+    out[..., 1] = a[..., 1]
+    out[..., 2] = np.roll(a[..., 2], amt, 1)
+    out[..., 3] = np.maximum.reduce([np.roll(a[..., 3], -amt, 1), a[..., 3], np.roll(a[..., 3], amt, 1)])
+    for _ in range(4):
+        y = int(rnd.integers(0, max(1, a.shape[0] - 8)))
+        h = int(rnd.integers(4, 10))
+        out[y:y + h] = np.roll(out[y:y + h], int(rnd.integers(-amt - 6, amt + 7)), 1)
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def _hsmear(f, k):
+    """One-sided horizontal smear: the picture drags right-to-left."""
+    k = max(3, int(k))
+    ker = np.zeros((1, 2 * k + 1), np.float32)
+    ker[0, k:] = np.linspace(1, 0.15, k + 1)
+    return cv2.filter2D(f, -1, ker / ker.sum(), borderType=cv2.BORDER_REFLECT)
+
+
+def _bolt_path(rnd, p0, p1, depth=7, rough=0.22):
+    def split(a, b, d, rg):
+        if d == 0:
+            return [a, b]
+        L = math.hypot(b[0] - a[0], b[1] - a[1])
+        nx, ny = -(b[1] - a[1]) / max(L, 1), (b[0] - a[0]) / max(L, 1)
+        o = rnd.uniform(-1, 1) * L * rg
+        m = ((a[0] + b[0]) / 2 + nx * o, (a[1] + b[1]) / 2 + ny * o)
+        return split(a, m, d - 1, rg)[:-1] + split(m, b, d - 1, rg)
+    main = split(p0, p1, depth, rough)
+    paths = [main]
+    for _ in range(5):
+        a = main[rnd.randrange(len(main) // 5, len(main) * 4 // 5)]
+        ang = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) + rnd.uniform(-0.9, 0.9)
+        L = rnd.uniform(80, 220)
+        paths.append(split(a, (a[0] + L * math.cos(ang), a[1] + L * math.sin(ang)), 5, 0.3))
+    return paths
+
+
+def _draw_bolt(f, paths, inten):
+    H, W = f.shape[:2]
+    lay = np.zeros((H, W, 3), np.float32)
+    core = np.zeros_like(lay)
+    for j, p in enumerate(paths):
+        pts = np.array(p, np.int32)
+        cv2.polylines(lay, [pts], False, (255, 110, 190), 24 if j == 0 else 4, cv2.LINE_AA)
+        cv2.polylines(core, [pts], False, (255, 255, 255), 6 if j == 0 else 1, cv2.LINE_AA)
+    gold = cv2.GaussianBlur(core, (0, 0), 3) * np.array([40, 200, 255], np.float32) / 255
+    out = f.astype(np.float32) + (cv2.GaussianBlur(lay, (0, 0), 10) + cv2.GaussianBlur(lay, (0, 0), 40) * 0.8
+                                  + gold * 0.6 + core) * inten
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def _make_crack(rnd, cx, cy, maxlen, avoid):
+    rays = []
+    for k in range(10):
+        ang = k * 2 * math.pi / 10 + rnd.uniform(-0.25, 0.25)
+        L = rnd.uniform(0.55, 1.0) * maxlen
+        x, y, d, pts = cx, cy, 0.0, [(cx, cy)]
+        while d < L:
+            ang += rnd.uniform(-0.35, 0.35)
+            st = rnd.uniform(14, 34)
+            nx, ny = x + st * math.cos(ang), y + st * math.sin(ang)
+            if avoid and math.hypot(nx - avoid[0], ny - avoid[1]) < avoid[2]:
+                break
+            x, y, d = nx, ny, d + st
+            pts.append((x, y))
+        rays.append(pts)
+    rings = []
+    for R in (28, 62, 105):
+        for i in range(len(rays)):
+            def at(p):
+                return next((q for q in p if math.hypot(q[0] - cx, q[1] - cy) >= R), None)
+            pa, pb = at(rays[i]), at(rays[(i + 1) % len(rays)])
+            if pa and pb and rnd.random() < 0.8:
+                rings.append([pa, ((pa[0] + pb[0]) / 2 + rnd.uniform(-6, 6), (pa[1] + pb[1]) / 2 + rnd.uniform(-6, 6)),
+                              pb])
+    return rays, rings
+
+
+def _bzzt(f, k, seed):
+    """Kick glitch frame k (0..3, decaying). Returns (full glitch, RGB split only) so faces can keep their rows."""
+    H, W = f.shape[:2]
+    amp = (1.0, 0.6, 0.3, 0.12)[k]
+    rnd = np.random.default_rng(seed * 10 + k)
+    s = int(18 * amp)
+    split = f.copy()
+    split[..., 2] = np.roll(f[..., 2], s, 1)
+    split[..., 0] = np.roll(f[..., 0], -s, 1)
+    o = split.copy()
+    for _ in range(int(10 * amp) + 1):
+        y = int(rnd.integers(0, H - 40))
+        h = int(rnd.integers(6, int(10 + 50 * amp) + 1))
+        o[y:y + h] = np.roll(o[y:y + h], int(rnd.integers(-int(120 * amp) - 1, int(120 * amp) + 2)), 1)
+    for _ in range(int(4 * amp)):
+        x, y = int(rnd.integers(0, W - 160)), int(rnd.integers(0, H - 60))
+        w, h = min(int(rnd.integers(60, 220)), W - x), int(rnd.integers(12, 50))
+        x2 = min(W - w, max(0, x + int(rnd.integers(-80, 81))))
+        o[y:y + h, x:x + w] = o[y:y + h, x2:x2 + w]
+    o[::3] = (o[::3] * (1 - 0.25 * amp)).astype(np.uint8)
+    split[::3] = (split[::3] * (1 - 0.25 * amp)).astype(np.uint8)
+    return o, split
 
 
 def visible(a, b, hide):
@@ -211,6 +429,7 @@ class Burn:
         self.STAMP = "\\fscx128\\fscy128\\t(0,80,\\fscx94\\fscy94)\\t(80,150,\\fscx100\\fscy100)"
         self._size = {}
         self._sessions = None
+        self.tail = 0.0
         self.yn = self._yunet(yunet)
 
     # ---------------------------------------------------------- optional models
@@ -482,10 +701,10 @@ class Burn:
             tag = f"\\an4\\pos({x0 + int(bw * 0.08)},{y0 + bh // 2})\\fn{self.fonts['counter']}\\fs{fs}\\bord1\\3c{amber}\\shad0\\1c{amber}"
             if fresh:   # two dim frames, then lit: the readout ticking over
                 f = 1 / self.FPS
-                out.append(ev(ra, min(rb, ra + 2 * f), tag.replace(amber, dim), "▲ " + lab, 5))
-                out.append(ev(min(rb, ra + 2 * f), rb, tag, "▲ " + lab, 5))
+                out.append(ev(ra, min(rb, ra + 2 * f), tag.replace(amber, dim), cfg.get("arrow", "▲") + " " + lab, 5))
+                out.append(ev(min(rb, ra + 2 * f), rb, tag, cfg.get("arrow", "▲") + " " + lab, 5))
             else:
-                out.append(ev(ra, rb, tag, "▲ " + lab, 5))
+                out.append(ev(ra, rb, tag, cfg.get("arrow", "▲") + " " + lab, 5))
         flash_txt = cfg.get("flash_text", "うえ!")
         fz = int(H * 0.085)
         for t in cfg.get("flash", []):
@@ -1111,10 +1330,333 @@ class Burn:
     def windows(self, kind):
         return [f for f in self.c["fx"] if f["kind"] == kind]
 
+    # ---------------------------------------------------------- frames by index (exact at cuts)
+    def grab_f(self, n):
+        cap = cv2.VideoCapture(self.V)
+        cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, int(n)))
+        ok, fr = cap.read()
+        cap.release()
+        return fr
+
+    # ---------------------------------------------------------- PIL overlays
+    def overlay_image(self, o):
+        fd = Path(self.fontsdir)
+        fd = fd if fd.is_absolute() else self.dir / fd
+        k = o["kind"]
+        if k == "title":
+            parts = [_styled_layer(ln[0], _font(fd, ln[1], ln[2]), _rgba(ln[3]), ln[4] if len(ln) > 4 else None)
+                     for ln in o["lines"]]
+            st_ = _stack(parts, int(o.get("gap", -14)), o.get("align", "c"))
+            if not o.get("backdrop"):
+                return st_
+            card = Image.new("RGBA", (self.W, self.H), _rgba(o["backdrop"]))     # full-frame card: "#06080EE0"
+            card.alpha_composite(st_, ((self.W - st_.width) // 2, int(o.get("y", (self.H - st_.height) // 2))))
+            o["pos"] = (0, 0)
+            return card
+        if k == "bubble":                                   # manga speech bubble, tail on the speaker's mouth
+            txt = _text_layer(o["text"], _font(fd, o.get("font", "MochiyPopOne"), o.get("size", 40)),
+                              _rgba(o.get("fill", "#14183C")))
+            bw, bh = txt.width + 50, txt.height + 36
+            bx, by = o["box"]
+            tx, ty = o["tip"]
+            x0, y0 = min(bx, tx) - 8, min(by, ty) - 8
+            im = Image.new("RGBA", (max(bx + bw, tx) - x0 + 16, max(by + bh, ty) - y0 + 16), (0, 0, 0, 0))
+            d = ImageDraw.Draw(im)
+            ex, ey = bx - x0, by - y0
+            cx, cy = ex + bw / 2, ey + bh / 2
+            tip = (tx - x0, ty - y0)
+            ang = math.atan2(tip[1] - cy, tip[0] - cx)
+            nx, ny = -math.sin(ang), math.cos(ang)
+            base = (cx + math.cos(ang) * bw * 0.36, cy + math.sin(ang) * bh * 0.36)
+            tri = [(base[0] + nx * 16, base[1] + ny * 16), (base[0] - nx * 16, base[1] - ny * 16), tip]
+            d.polygon(tri, fill=(255, 255, 255, 255), outline=(20, 24, 60, 255), width=4)
+            d.ellipse((ex, ey, ex + bw, ey + bh), fill=(255, 255, 255, 255), outline=(20, 24, 60, 255), width=5)
+            d.polygon([(base[0] + nx * 12, base[1] + ny * 12), (base[0] - nx * 12, base[1] - ny * 12),
+                       (base[0] * 0.8 + tip[0] * 0.2, base[1] * 0.8 + tip[1] * 0.2)], fill=(255, 255, 255, 255))
+            im.alpha_composite(txt, (int(ex + (bw - txt.width) / 2), int(ey + (bh - txt.height) / 2)))
+            o["pos"] = (x0, y0)
+            return im
+        if k == "zig":
+            im = _text_layer(o["text"], _font(fd, o.get("font", "DelaGothicOne"), o.get("size", 130)), OV_BLACK,
+                             stroke=8, sc=OV_YELLOW)
+            return im.rotate(5 if o.get("corner", "tl") == "tl" else -5, expand=True, resample=Image.BICUBIC)
+        if k == "sign":
+            nm = _text_layer(o["jp"], _font(fd, "DelaGothicOne", o.get("size", 46)), OV_BLACK, vertical=True)
+            en = _text_layer(o.get("en", ""), _font(fd, "BebasNeue", 20), OV_BLACK)
+            im = Image.new("RGBA", (max(nm.width, en.width) + 16, nm.height + en.height + 22), (0, 0, 0, 0))
+            d = ImageDraw.Draw(im)
+            d.rounded_rectangle((0, 0, im.width - 1, im.height - 1), 10, fill=(245, 245, 240, 235))
+            d.rectangle((0, im.height - 10, im.width, im.height), fill=OV_YELLOW)
+            im.alpha_composite(nm, ((im.width - nm.width) // 2, 0))
+            im.alpha_composite(en, ((im.width - en.width) // 2, max(0, nm.height - 14)))
+            return im
+        fnt = _font(fd, o.get("font", "DelaGothicOne"), o.get("size", 120))
+        if o.get("hops") and not o.get("vertical"):           # hop: one layer per letter, kept for the landing
+            chars = [_styled_layer(ch, fnt, _rgba(o.get("fill", "#FFFFFF")), o) for ch in o["text"]]
+            kern = int(o.get("kern", -0.3 * o.get("size", 120)))
+            w = sum(c.width for c in chars) + kern * (len(chars) - 1)
+            im = Image.new("RGBA", (w, max(c.height for c in chars)), (0, 0, 0, 0))
+            x, o["_pieces"] = 0, []
+            for c in chars:
+                y = im.height - c.height
+                im.alpha_composite(c, (x, y))
+                o["_pieces"].append((x, y, c))
+                x += c.width + kern
+            return im
+        im = _styled_layer(o["text"], fnt, _rgba(o.get("fill", "#FFFFFF")), o)
+        return im.rotate(float(o["rot"]), expand=True, resample=Image.BICUBIC) if o.get("rot") else im
+
+    def build_overlays(self, start, end):
+        """Place every PIL overlay that shows in [start, end + tail) off people and faces; returns draw list + log."""
+        specs = [o for o in self.c.get("overlays", []) if o["b"] > start and o["a"] < end + self.tail]
+        if specs and Image is None:
+            print("Pillow missing: overlays skipped")
+            return [], []
+        W, H = self.W, self.H
+        regions = {"tl": (0, 0, W // 2, H // 2), "tr": (W // 2, 0, W, H // 2), "bl": (0, H // 2, W // 2, H),
+                   "br": (W // 2, H // 2, W, H), "l": (0, H // 2, W // 3, H), "r": (2 * W // 3, H // 2, W, H)}
+        busy_cache, placed, log = {}, [], []
+        last_t = self.c["duration"] - 2.0 / self.FPS
+        for o in sorted(specs, key=lambda q: q["a"]):
+            img = self.overlay_image(o)
+            a, b = o["a"], o["b"]
+            samples = sorted({min(a + 0.05, last_t), min((a + b) / 2, last_t), min(b - 0.05, last_t)})
+            bm = []
+            for x in samples:
+                key = round(x, 2)
+                if key not in busy_cache:
+                    busy_cache[key] = self.busy_map(self.grab(x))[0]
+                bm.append(busy_cache[key])
+            busy = np.max(bm, axis=0).copy()
+            for q in placed:
+                if q["a"] < b and q["b"] > a:
+                    busy[q["y"]:q["y"] + q["h"], q["x"]:q["x"] + q["w"]] = 3.0
+            reg = o.get("region")
+            if isinstance(reg, str):
+                reg = regions[reg]
+            elif reg:
+                reg = (int(reg[0] * W), int(reg[1] * H), int(reg[2] * W), int(reg[3] * H))
+            else:
+                reg = regions.get(o.get("corner") or o.get("side") or "", (0, 0, W, H))
+            def search(reg):
+                best = None
+                for sc in (1.0, 0.85, 0.72):
+                    L = img if sc == 1.0 else img.resize((int(img.width * sc), int(img.height * sc)), Image.LANCZOS)
+                    al = (np.asarray(L)[..., 3] > 40).astype(np.float32)
+                    w, h = L.width, L.height
+                    tot = max(al.sum(), 1.0)
+                    for y in range(max(10, reg[1]), min(H - h - 10, reg[3] - h) + 1, 12):
+                        for x in range(max(10, reg[0]), min(W - w - 10, reg[2] - w) + 1, 12):
+                            m = float((busy[y:y + h, x:x + w] * al).sum() / tot)
+                            if best is None or m < best[0]:
+                                best = (m, x, y, L, sc)
+                    if best and best[0] < 0.02:
+                        break
+                return best
+            best = (0.0, int(o["pos"][0]), int(o["pos"][1]), img, 1.0) if o.get("pos") else search(reg)
+            other = {"l": "r", "r": "l"}.get(o.get("side", ""))
+            if o["kind"] == "sign" and other and best and best[0] > 0.12:    # her side: the sign swaps sides
+                alt = search(regions[other])
+                if alt and alt[0] < best[0]:
+                    best = alt
+            if best is None:
+                log.append(f"{a:7.2f} overlay {o['kind']:5s} {o.get('text') or o.get('jp') or ''} DROPPED: does not fit")
+                continue
+            m, x, y, L, sc = best
+            arr = np.asarray(L).copy()
+            arr = arr[..., [2, 1, 0, 3]]                       # PIL RGBA -> BGRA
+            placed.append(dict(a=a, b=b, x=x, y=y, w=L.width, h=L.height, img=arr,
+                               anim=o.get("anim", {"zig": "glitch stamp", "title": "lift", "sign": "pop"}
+                                          .get(o["kind"], "stamp")), seed=int(a * 100), burst=o.get("burst"), hops=o.get("hops"),
+                               split=o.get("split"), split_dur=float(o.get("split_dur", 0.55)), seam=o.get("seam"),
+                               pieces=[(int(px * sc), int(py * sc),
+                                        np.asarray(pc.resize((max(1, int(pc.width * sc)), max(1, int(pc.height * sc))),
+                                                             Image.BICUBIC))[..., [2, 1, 0, 3]].copy())
+                                       for px, py, pc in o.get("_pieces", [])]))
+            log.append(f"{a:7.2f} overlay {o['kind']:5s} {o.get('text') or o.get('jp') or o['kind']:12s} "
+                       f"({x},{y}) x{sc:.2f} overlap {m:.3f}" + ("  <-- ON PEOPLE" if m > 0.12 else ""))
+        return placed, log
+
+    def draw_overlays(self, outf, t, placed):
+        W, H, FPS = self.W, self.H, self.FPS
+        for o in placed:
+            if not (o["a"] <= t < o["b"]):
+                continue
+            k, anim, arr = t - o["a"], o["anim"], o["img"]
+            x, y = float(o["x"]), float(o["y"])
+            mul = 1.0
+            if "burst" in anim:
+                bt = o.get("burst") or (o["b"] - 0.5)
+                if t >= bt:
+                    self._draw_shards(outf, o, t - bt, o["b"] - bt)
+                    continue
+            if anim == "hop":
+                self._draw_hop(outf, o, t)
+                continue
+            if anim == "split":                                # the card is a door: fades in, splits open from its seam
+                self._draw_split(outf, o, t)
+                continue
+            fi = int(k * FPS + 1e-6)
+            if "glitch" in anim and fi < 3:
+                arr = _glitch_rgba(arr, (12, 7, 3)[fi], o["seed"] + fi)
+            if "stamp" in anim and k < 0.15:
+                s = 1.28 - (0.34 * k / 0.08) if k < 0.08 else 0.94 + 0.06 * (k - 0.08) / 0.07
+                h0, w0 = arr.shape[:2]
+                nw, nh = max(1, int(w0 * s)), max(1, int(h0 * s))
+                arr = cv2.resize(arr, (nw, nh), interpolation=cv2.INTER_LINEAR)
+                x, y = x + (w0 - nw) / 2, y + (h0 - nh) / 2
+            if anim == "lift":
+                mul = min(1.0, k / 0.2)
+                q = (t - (o["b"] - 0.3)) / 0.3
+                if q > 0:
+                    y -= 80 * q
+                    mul *= max(0.0, 1 - q)
+            if anim == "pop":
+                q = min(1.0, k / 0.12)
+                y += 18 * (1 - q)
+                mul = q * min(1.0, (o["b"] - t) / 0.15)
+            x, y = int(round(x)), int(round(y))
+            h, w = arr.shape[:2]
+            x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            src = arr[y0 - y:y1 - y, x0 - x:x1 - x].astype(np.float32)
+            al = src[..., 3:4] / 255.0 * mul
+            outf[y0:y1, x0:x1] = outf[y0:y1, x0:x1] * (1 - al) + src[..., :3] * al
+        return outf
+
+    def _draw_split(self, outf, o, t):
+        """"anim": "split" on a full-frame card ("backdrop"): fades in over 0.2 s with a lit vertical seam, then at
+        "split" the two halves slide apart (eased, "split_dur" s) and the picture behind shows through the gap."""
+        W, H = self.W, self.H
+        arr, k = o["img"], t - o["a"]
+        mul = min(1.0, k / 0.2)
+        sp = o.get("split") or (o["b"] - o["split_dur"])
+        q = 0.0 if t < sp else min(1.0, (t - sp) / o["split_dur"])
+        q = q * q * (3 - 2 * q)
+        g = int(q * W * 0.55)
+        seam = np.array(_rgba(o.get("seam") or "#8CD2FF")[:3][::-1], np.float32)
+        def blit(src, x):
+            x0, x1 = max(0, x), min(W, x + src.shape[1])
+            if x1 <= x0:
+                return
+            s_ = src[:, x0 - x:x1 - x].astype(np.float32)
+            al = s_[..., 3:4] / 255.0 * mul
+            outf[:, x0:x1] = outf[:, x0:x1] * (1 - al) + s_[..., :3] * al
+        h2 = W // 2
+        blit(arr[:, :h2], -g)
+        blit(arr[:, h2:], h2 + g)
+        for xe in ((h2 - 1,) if g == 0 else (h2 - g - 3, h2 + g)):
+            if 0 <= xe < W - 3 and q < 1.0:
+                outf[:, xe:xe + 3] = outf[:, xe:xe + 3] * (1 - mul) + seam * mul
+        return outf
+
+    @staticmethod
+    def _hop_shape(k):
+        """Landing curve for one hopping piece, k = s since its hop time: (dy px, x scale, y scale, alpha).
+        Falls 0.12 s from above (accelerating), squashes flat on landing, springs a little tall, settles."""
+        if k < 0:
+            return None
+        if k < 0.12:
+            q = k / 0.12
+            return -150 * (1 - q * q), 0.9, 1.12, min(1.0, q * 3)
+        k -= 0.12
+        if k < 0.07:
+            q = k / 0.07
+            return 0.0, 1.22 - 0.1 * q, 0.68 + 0.17 * q, 1.0
+        if k < 0.16:
+            q = (k - 0.07) / 0.09
+            return 0.0, 1.12 - 0.17 * q, 0.85 + 0.23 * q, 1.0
+        if k < 0.28:
+            q = (k - 0.16) / 0.12
+            return 0.0, 0.95 + 0.05 * q, 1.08 - 0.08 * q, 1.0
+        return 0.0, 1.0, 1.0, 1.0
+
+    def _draw_hop(self, outf, o, t):
+        """"anim": "hop": the word drops in and lands like her sneakers on the canvas. With "hops": [t, ...]
+        (one time per character; full-width Japanese, cut in equal slices) each letter lands on its own beat;
+        without, the whole overlay lands at "a". Fades out over the last 0.15 s."""
+        arr = o["img"]
+        h0, w0 = arr.shape[:2]
+        hops = o.get("hops")
+        n = len(hops) if hops else 1
+        hops = hops or [o["a"]]
+        out_mul = min(1.0, max(0.0, (o["b"] - t) / 0.15))
+        pieces = o.get("pieces") or [(i * w0 // n, 0, arr[:, i * w0 // n:(i + 1) * w0 // n]) for i in range(n)]
+        for (px, py, piece), ht in zip(pieces, hops):
+            sh = self._hop_shape(t - ht)
+            if sh is None:
+                continue
+            dy, sx, sy, mul = sh
+            pw0, ph0 = piece.shape[1], piece.shape[0]
+            pw, ph = max(1, int(pw0 * sx)), max(1, int(ph0 * sy))
+            if (pw, ph) != (pw0, ph0):
+                piece = cv2.resize(piece, (pw, ph), interpolation=cv2.INTER_LINEAR)
+            x = int(round(o["x"] + px + pw0 / 2 - pw / 2))
+            y = int(round(o["y"] + py + ph0 - ph + dy))       # anchored on its baseline: squash sits on the ground
+            self._blit(outf, piece, x, y, mul * out_mul)
+
+    def _blit(self, outf, arr, x, y, mul):
+        h, w = arr.shape[:2]
+        x0, y0, x1, y1 = max(0, x), max(0, y), min(self.W, x + w), min(self.H, y + h)
+        if x1 <= x0 or y1 <= y0:
+            return
+        src = arr[y0 - y:y1 - y, x0 - x:x1 - x].astype(np.float32)
+        al = src[..., 3:4] / 255.0 * mul
+        outf[y0:y1, x0:x1] = outf[y0:y1, x0:x1] * (1 - al) + src[..., :3] * al
+
+    def _draw_shards(self, outf, o, k, dur):
+        """Burst: the overlay breaks into jittered-grid shards that fly out from its centre, spin, fall and fade
+        over `dur` s (the word bursts like her gum). Shards are cut once per overlay and cached on it."""
+        W, H = self.W, self.H
+        arr = o["img"]
+        h, w = arr.shape[:2]
+        if "_shards" not in o:
+            rng = np.random.default_rng(o["seed"] + 7)
+            nx, ny = max(5, w // 55), max(2, h // 45)
+            xs = np.linspace(0, w, nx + 1)
+            ys = np.linspace(0, h, ny + 1)
+            xs[1:-1] += rng.uniform(-0.3, 0.3, nx - 1) * (w / nx)
+            ys[1:-1] += rng.uniform(-0.3, 0.3, ny - 1) * (h / ny)
+            xs, ys = xs.astype(int), ys.astype(int)
+            sh = []
+            for j in range(ny):
+                for i in range(nx):
+                    piece = arr[ys[j]:ys[j + 1], xs[i]:xs[i + 1]]
+                    if piece.size == 0 or piece[..., 3].max() < 40:
+                        continue
+                    cx, cy = (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2
+                    d = np.array([cx - w / 2, cy - h / 2], np.float32)
+                    d = d / (np.linalg.norm(d) + 1e-3)
+                    sp = rng.uniform(420, 1000)
+                    v = d * sp + rng.normal(0, 140, 2) + np.array([0, -260], np.float32)
+                    sh.append((piece, o["x"] + cx, o["y"] + cy, v, rng.uniform(-620, 620)))
+            o["_shards"] = sh
+        q = min(1.0, k / max(dur, 1e-3))
+        mul = max(0.0, 1.0 - q ** 1.4)
+        for piece, cx, cy, v, spin in o["_shards"]:
+            ph, pw = piece.shape[:2]
+            s = 1.0 - 0.35 * q
+            pad = int(max(ph, pw) * 0.75) + 2
+            M = cv2.getRotationMatrix2D((pad, pad), spin * k, s)     # piece sits centred on (pad, pad)
+            canvas = np.zeros((2 * pad, 2 * pad, 4), np.uint8)
+            canvas[pad - ph // 2:pad - ph // 2 + ph, pad - pw // 2:pad - pw // 2 + pw] = piece
+            rot = cv2.warpAffine(canvas, M, (2 * pad, 2 * pad), flags=cv2.INTER_LINEAR)
+            px = int(round(cx + v[0] * k - pad))
+            py = int(round(cy + v[1] * k + 0.5 * 1400 * k * k - pad))
+            x0, y0, x1, y1 = max(0, px), max(0, py), min(W, px + 2 * pad), min(H, py + 2 * pad)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            src = rot[y0 - py:y1 - py, x0 - px:x1 - px].astype(np.float32)
+            al = src[..., 3:4] / 255.0 * mul
+            outf[y0:y1, x0:x1] = outf[y0:y1, x0:x1] * (1 - al) + src[..., :3] * al
+
     def run(self, start, end):
         W, H, FPS, ev = self.W, self.H, self.FPS, self.ev
         dur = end - start
         print("placing text ...", flush=True)
+        hard = [f for f in self.windows("hard stop") if f["a"] < end]
+        self.tail = float(hard[0].get("tail", 0)) if hard and end >= self.c["duration"] - 0.05 else 0.0
         front, log = self.build_text(start, end)
         of, back, orbit_ranges = self.build_orbits(start, end)
         front += of
@@ -1148,6 +1690,8 @@ class Burn:
             log.append(f"{a:7.2f} freeze   {card} at ({x},{y})")
         for name, evs in (("_front.ass", front), ("_back.ass", back or [ev(0, 0.01, "", " ")])):
             (self.work / name).write_text(self.head() + "\n".join(evs) + "\n", encoding="utf-8")
+        placed, ovlog = self.build_overlays(start, end)
+        log += ovlog
         print("\n".join(log), flush=True)
 
         def wins(kind):
@@ -1160,6 +1704,7 @@ class Burn:
         ks = [k for k in kicks(self.V, 0, self.c["duration"]) if start - 1 <= k < end]
         rgbw, zoomw, isow = wins("rgb hits"), wins("punch zoom"), wins("colour isolation")
         shakes = [a for a, b in wins("bass shake")]
+        squashes = [a for a, b in wins("squash pop")]
         kal = self.windows("kaleidoscope")
         leakw, trailw = wins("light leak"), wins("light trails")
         tapew, crtw = wins("tape cut"), wins("crt off")
@@ -1181,12 +1726,52 @@ class Burn:
         enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s",
                                 f"{W}x{H}", "-r", str(FPS), "-i", "-", "-ss", str(start), "-t", str(dur), "-i", self.V,
                                 "-map", "0:v", "-map", "1:a?", "-c:v", "libx264", "-preset", "slow", *rate,
-                                "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart",
-                                "-shortest", str(out)], stdin=subprocess.PIPE)
+                                "-pix_fmt", "yuv420p",
+                                *(["-af", "apad", "-c:a", "aac", "-b:a", "320k", "-t", f"{dur + self.tail:.3f}"]
+                                  if self.tail else ["-c:a", "copy", "-shortest"]),
+                                "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
         held = trail = None
         cache = (-1, None, None)
         pushw = [(f["a"], f["b"]) for f in self.windows("push")]
+        pushdir = {(f["a"], f["b"]): (f.get("dir", 1) if f.get("dir") in ("down", "up") else int(f.get("dir", 1))) for f in self.windows("push")}
+        crackw = self.windows("crack")
+        cracks = {}
+        for n_, f in enumerate(crackw):
+            rnd = __import__("random").Random(3 + n_)
+            cracks[id(f)] = [_make_crack(rnd, cx, cy, f.get("len", 230), f.get("avoid")) for cx, cy in f["centers"]]
+            sh = []
+            for cx, cy in f["centers"]:
+                for _ in range(22):
+                    ang = rnd.uniform(0, 2 * math.pi)
+                    if (cx > W / 2) == (math.cos(ang) < -0.6):
+                        ang += math.pi
+                    sp = rnd.uniform(6, 22)
+                    sh.append([cx + rnd.uniform(-40, 40), cy + rnd.uniform(-40, 40), math.cos(ang) * sp,
+                               math.sin(ang) * sp + rnd.uniform(-3, 3), rnd.uniform(0, 6.28), rnd.uniform(-0.4, 0.4),
+                               rnd.uniform(10, 26)])
+            f["_shards"] = sh
+        boltw = self.windows("lightning")
+        bolts = {}
+        for n_, f in enumerate(boltw):
+            rnd = __import__("random").Random(4 + n_)
+            y0 = f.get("y", 560)
+            bolts[id(f)] = (_bolt_path(rnd, (W + 40, y0), (-40, y0 - 90)), _bolt_path(rnd, (W + 40, y0 + 40), (-40, y0 - 50)))
+        wbw = self.windows("whipbloom")
+        bzw = self.windows("bzzt")
+        hold_hs = None
+        xs_, ys_ = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
         smearw = [(f["a"], f["b"]) for f in self.windows("smear")]
+        flarew = [f for f in self.windows("flare")]
+        popw = [f for f in self.windows("cut pop")]
+        bpopw = [f for f in self.windows("bubble pop")]
+        shiftw = [f for f in self.windows("shift")]
+        swellw = [f for f in self.windows("swell")]
+        halw = [f for f in self.windows("halation")]
+        pulsew = [f for f in self.windows("kick pulse")]
+        redw = [f for f in self.windows("redact")]
+        skipw = [(f["a"], f["b"]) for f in self.windows("skip")]
+
+        red_box = {}
         push_state, last_raw = None, None
         for i in range(int(round(dur * FPS))):
             t = start + i / FPS
@@ -1195,6 +1780,13 @@ class Burn:
             if fr is None or lf is None:
                 break
             fr = fr.copy()
+            # skip: frames in [a, b) show the frame at b (a restart's far opening held off by its first clean frame)
+            sk = next(((a, b) for a, b in skipw if a <= t < b), None)
+            if sk:                                 # veil: the flash plays in sync under a blur + bloom gone on frame b
+                e = min(1.0, (sk[1] - t) * FPS / 3.0)             # full veil, clearing over its last 3 frames
+                x_ = cv2.GaussianBlur(fr, (0, 0), 2 + 40 * e).astype(np.float32)
+                x_ = x_ * (1 + 0.45 * e) + 40 * e
+                fr = np.clip(x_, 0, 255).astype(np.uint8)
             raw = fr
             # push: the outgoing frame slides off left as the incoming slides in from the right (world scrolls past)
             pw = next(((a, b) for a, b in pushw if a <= t < b), None)
@@ -1206,19 +1798,324 @@ class Burn:
                 q = q * q * (3 - 2 * q)
                 off = int(q * W)
                 g = np.zeros_like(fr)
-                g[:, :W - off] = out_f[:, off:]
-                g[:, W - off:] = in_f[:, :off]
-                if 0 < off < W:
-                    g[:, max(0, W - off - 1):W - off + 1] = 20
+                if pushdir.get(pw, 1) == "down":             # a fall: out rises off the top, in rises from below
+                    offv = int(q * H)
+                    g[:H - offv] = out_f[offv:]
+                    g[H - offv:] = in_f[:offv]
+                    if 0 < offv < H:
+                        g[max(0, H - offv - 2):H - offv + 2] = 12
+                    k = int(1 + 60 * math.sin(math.pi * q)) | 1  # vertical motion blur, peak mid-fall
+                    if k > 1:
+                        g = cv2.blur(g, (1, k))
+                elif pushdir.get(pw, 1) == "up":             # a rise: out sinks off the bottom, in drops from above
+                    offv = int(q * H)
+                    g[offv:] = out_f[:H - offv]
+                    g[:offv] = in_f[H - offv:]
+                    if 0 < offv < H:
+                        g[max(0, offv - 2):offv + 2] = 12
+                    k = int(1 + 60 * math.sin(math.pi * q)) | 1
+                    if k > 1:
+                        g = cv2.blur(g, (1, k))
+                elif pushdir.get(pw, 1) >= 0:
+                    g[:, :W - off] = out_f[:, off:]
+                    g[:, W - off:] = in_f[:, :off]
+                    if 0 < off < W:
+                        g[:, max(0, W - off - 1):W - off + 1] = 20
+                else:                                        # the other way: out slides right, in from the left
+                    g[:, off:] = out_f[:, :W - off]
+                    g[:, :off] = in_f[:, W - off:]
+                    if 0 < off < W:
+                        g[:, max(0, off - 1):off + 1] = 20
                 fr = g
             else:
                 last_raw = raw
+            # flare: red halation bloom over a weak stretch -- lights bloom, the picture washes soft, then clears
+            for f in flarew:
+                if f["a"] <= t < f["b"]:
+                    q = (t - f["a"]) / max(1e-3, f["b"] - f["a"])
+                    if f.get("hold"):                                  # bloom in over 3 frames, hold to the cut
+                        e = min(1.0, ((t - f["a"]) * FPS + 1) / 3.0) * float(f.get("strength", 1.0))
+                    else:
+                        e = math.sin(math.pi * min(1.0, q * 1.15)) ** 0.6 * float(f.get("strength", 1.0))
+                    x = fr.astype(np.float32) / 255.0
+                    lum = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
+                    hi = x * np.clip((lum - 0.45) * 2.5, 0, 1)[..., None]
+                    glow = cv2.GaussianBlur(hi, (0, 0), 28) * 2.2 + cv2.GaussianBlur(hi, (0, 0), 6) * 0.8
+                    streak = cv2.blur(hi, (301, 3)) * 3.0                     # anamorphic streaks off the beacons
+                    tint = np.array(f.get("tint", [0.55, 0.6, 1.0]), np.float32)  # BGR, red-warm
+                    soft = cv2.GaussianBlur(x, (0, 0), 3.5)
+                    x = x * (1 - 0.6 * e) + soft * (0.6 * e)
+                    add = (glow + streak) * tint * e + 0.10 * e * tint
+                    if f.get("dark"):                                  # black glow: the same streaks, as smoke
+                        x = x * (1 - np.clip(add.max(axis=2, keepdims=True) * 1.15, 0, 0.97))
+                    else:
+                        x = 1 - (1 - x) * (1 - np.clip(add, 0, 1))
+                    fr = np.clip(x * 255, 0, 255).astype(np.uint8)
+            # redact: a rough black marker stroke swipes over the face (retcon), tracks it, peels off at the end
+            for f in redw:
+                if f["a"] <= t < f["b"]:
+                    key = id(f)
+                    fc = self.faces(raw)
+                    if fc:
+                        x0, y0, w0, h0 = max(fc, key=lambda r: r[2] * r[3])
+                        nb = (x0 + w0 / 2, y0 + h0 * 0.40, w0 * 1.9, h0 * 0.62)
+                        ob = red_box.get(key)
+                        red_box[key] = nb if ob is None else tuple(o * 0.6 + n * 0.4 for o, n in zip(ob, nb))
+                    if key not in red_box:
+                        continue
+                    cx, cy, bw, bh = red_box[key]
+                    nin = int((t - f["a"]) * FPS); nout = int((f["b"] - t) * FPS)
+                    reveal = min(1.0, (nin + 1) / 3.0)            # swipe in left -> right over 3 frames
+                    peel = min(1.0, nout / 3.0)                   # peel off right -> left at the end
+                    rnd = np.random.default_rng(int(f.get("seed", 7)))
+                    ang = math.radians(float(f.get("tilt", -4)))
+                    mask = np.zeros((H, W), np.uint8)
+                    L = int(bw * min(reveal, peel))
+                    xs = np.linspace(-bw / 2, -bw / 2 + L, 24)
+                    top = [(-bh / 2 + rnd.uniform(-0.12, 0.12) * bh) for _ in xs]
+                    bot = [(bh / 2 + rnd.uniform(-0.12, 0.12) * bh) for _ in xs]
+                    pts = [(x, y) for x, y in zip(xs, top)] + [(x, y) for x, y in zip(xs[::-1], bot[::-1])]
+                    pts = np.array([(cx + x * math.cos(ang) - y * math.sin(ang), cy + x * math.sin(ang) + y * math.cos(ang))
+                                    for x, y in pts], np.int32)
+                    if f.get("style") == "glow":                  # black glow: opaque core, soft halo, blooms in/out
+                        k = min(1.0, (nin + 1) / 4.0, (nout + 1) / 4.0)
+                        k = k * k * (3 - 2 * k)
+                        g = np.zeros((H, W), np.float32)
+                        ax = (int(bw * 0.42 * k) + 1, int(bh * 1.25 * k) + 1)
+                        cv2.ellipse(g, (int(cx), int(cy + bh * 0.25)), ax, 0, 0, 360, 1.0, -1)
+                        sig = max(2.0, bw * 0.16 * k)
+                        halo = cv2.GaussianBlur(g, (0, 0), sig)
+                        m = np.clip(np.maximum(g, halo * 1.35), 0, 1)[..., None]
+                        fr = (fr * (1 - m)).astype(np.uint8)
+                        continue
+                    if L > 2:
+                        # dry-brush stroke in stroke space: bristle streaks along the length, a tapered head and tail
+                        sw_, sh_ = int(bw) + 2, int(bh) + 2
+                        if "tex" not in f:
+                            rb = np.random.default_rng(int(f.get("seed", 7)))
+                            TW, TH = 600, 160
+                            yy = np.linspace(-1, 1, TH)[:, None]
+                            xx = np.linspace(0, 1, TW)[None, :]
+                            # outline: fat loaded head, slow taper, ragged edges from smoothed noise
+                            prof = 0.92 * np.clip(1.0 - (np.clip(xx - 0.55, 0, 1) / 0.45) ** 1.6 * 0.75, 0.2, 1)
+                            prof = prof * np.clip(xx / 0.04, 0, 1) ** 0.5
+                            et = cv2.GaussianBlur(rb.normal(0, 1, (1, TW)).astype(np.float32), (0, 0), 6)[0] * 0.06
+                            eb = cv2.GaussianBlur(rb.normal(0, 1, (1, TW)).astype(np.float32), (0, 0), 6)[0] * 0.06
+                            bend = np.sin(xx * np.pi) * 0.08
+                            body = ((yy - bend < prof + et) & (yy - bend > -prof + eb)).astype(np.float32)
+                            # dry brush: bristle lines that break up only toward the tail and the edges
+                            line = cv2.GaussianBlur(rb.random((TH, 1)).astype(np.float32), (0, 0), 1.2)
+                            line = np.repeat(line, TW, 1)
+                            edge = np.abs(yy - bend) / np.maximum(prof, 1e-3)
+                            dry = np.clip((xx - 0.55) / 0.45, 0, 1) * 0.9 + np.clip(edge - 0.6, 0, 1) * 1.6
+                            streak = cv2.GaussianBlur(rb.random((TH, TW)).astype(np.float32), (0, 0), sigmaX=18, sigmaY=0.6)
+                            keep = (line * 0.6 + streak * 0.8) > (0.35 + dry * 0.55)
+                            tex = cv2.GaussianBlur(body * np.where(dry > 0.05, keep, 1).astype(np.float32), (0, 0), 0.7)
+                            f["tex"] = tex
+                            f["drops"] = [(rb.uniform(0.1, 1.0), rb.uniform(-1.6, 1.6), rb.uniform(2, 6)) for _ in range(9)]
+                        tex = cv2.resize(f["tex"], (sw_, sh_), interpolation=cv2.INTER_LINEAR)
+                        tex[:, max(1, L):] = 0
+                        canvas = np.zeros((H, W), np.float32)
+                        x0_, y0_ = int(cx - sw_ / 2), int(cy - sh_ / 2)
+                        xa, ya = max(0, x0_), max(0, y0_)
+                        xb, yb = min(W, x0_ + sw_), min(H, y0_ + sh_)
+                        if xb > xa and yb > ya:
+                            canvas[ya:yb, xa:xb] = tex[ya - y0_:yb - y0_, xa - x0_:xb - x0_]
+                        for u, v, r in f["drops"]:                       # ink flecks once the brush has passed them
+                            if u * sw_ <= L:
+                                cv2.circle(canvas, (int(x0_ + u * sw_), int(cy + v * sh_ / 2)), int(r * bw / 300 + 1), 1.0, -1)
+                        M = cv2.getRotationMatrix2D((cx, cy), -math.degrees(ang), 1.0)
+                        canvas = cv2.warpAffine(canvas, M, (W, H))
+                        m = np.clip(canvas, 0, 1)[..., None]
+                        ink = np.zeros_like(fr, dtype=np.float32); ink[:] = f.get("ink", [38, 24, 200])   # BGR rose red
+                        shade = (0.75 + 0.25 * cv2.GaussianBlur(canvas, (0, 0), 3))[..., None]
+                        fr = (fr * (1 - m) + ink * shade * m).astype(np.uint8)
+            # kick pulse: highlights flash a tint on every kick and fall off over 5 frames
+            for f in pulsew:
+                if f["a"] <= t < f["b"]:
+                    ks = [k for k in f["kicks"] if 0 <= t - k < 5.5 / FPS]
+                    if ks:
+                        j = (t - max(ks)) * FPS
+                        e = float(f.get("strength", 0.6)) * (1 - j / 5.5) ** 2
+                        x = fr.astype(np.float32) / 255.0
+                        lum = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY).astype(np.float32) / 255.0
+                        hi = x * np.clip((lum - 0.5) * 3, 0, 1)[..., None]
+                        g = cv2.GaussianBlur(hi, (0, 0), 14)
+                        tint = np.array(f.get("tint", [0.35, 0.35, 1.0]), np.float32)
+                        x = 1 - (1 - x) * (1 - np.clip(g * tint * 2.2 * e, 0, 1))
+                        fr = np.clip(x * 255, 0, 255).astype(np.uint8)
+            # cut pop: the incoming shot lands 8% big and settles over 4 frames, one light frame on the cut
+            for f in popw:
+                j = int(round((t - f["cut"]) * FPS))
+                if 0 <= j <= 4:
+                    sc = 1.0 + float(f.get("amount", 0.08)) * (1 - j / 5.0) ** 2
+                    M = cv2.getRotationMatrix2D((W / 2, H / 2), 0, sc)
+                    fr = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+                    if j == 0:
+                        fr = cv2.addWeighted(fr, 0.55, np.full_like(fr, 255), 0.45, 0)
+            # bubble pop over a place change: a see-through gum bubble swells over the outgoing shot for 5 frames,
+            # bursts on the cut, and a ring of pink droplets flies off the incoming shot (kept faint: one wipe idea)
+            for f in bpopw:
+                j = int(round((t - f["cut"]) * FPS))
+                if -5 <= j <= 5:
+                    cx, cy = f.get("center", (W / 2, H * 0.42))
+                    d2 = np.sqrt((xs_ - cx) ** 2 + (ys_ - cy) ** 2)
+                    x_ = fr.astype(np.float32)
+                    pink = np.array(f.get("bgr", (163, 79, 255)), np.float32)
+                    if j < 0:
+                        q = (j + 6) / 5.0
+                        R = 0.12 * H + q * q * 1.15 * math.hypot(W, H) / 2
+                        inside_ = (d2 < R).astype(np.float32)[..., None]
+                        rim = np.exp(-((d2 - R) / (2.5 + 0.012 * R)) ** 2)[..., None]
+                        ang = np.arctan2(ys_ - cy, xs_ - cx)[..., None]
+                        sheen = np.concatenate([np.sin(ang * 2 + c_) * 0.5 + 0.5 for c_ in (0, 2.1, 4.2)], 2)
+                        x_ = x_ * (1 - 0.16 * inside_) + pink * 0.16 * inside_
+                        x_ = x_ + rim * (200 + 55 * sheen) * 0.55
+                        hx, hy = cx - R * 0.45, cy - R * 0.45            # one specular highlight, top left
+                        spec = np.exp(-((xs_ - hx) ** 2 + (ys_ - hy) ** 2) / (2 * (0.06 * R + 4) ** 2))[..., None]
+                        x_ = x_ + spec * 140
+                    else:
+                        if j == 0:
+                            x_ = x_ * 0.8 + pink * 0.2
+                        rng_ = np.random.default_rng(int(f["cut"] * 100))
+                        n_ = 28
+                        angs = rng_.uniform(0, 2 * np.pi, n_)
+                        sp_ = rng_.uniform(0.7, 1.3, n_)
+                        rr = (0.35 + 0.22 * j) * math.hypot(W, H) / 2
+                        fade = 1 - j / 6.0
+                        for a_, s_ in zip(angs, sp_):
+                            px_, py_ = int(cx + np.cos(a_) * rr * s_), int(cy + np.sin(a_) * rr * s_)
+                            cv2.circle(x_, (px_, py_), int(4 + 5 * s_ * fade), tuple(float(v) for v in pink), -1,
+                                       cv2.LINE_AA)
+                        x_ = fr.astype(np.float32) * (1 - 0.85 * fade) + x_ * 0.85 * fade if j > 0 else x_
+                    fr = np.clip(x_, 0, 255).astype(np.uint8)
+            # swell: over a pre-hook the picture creeps in and the colour builds like the gum filling, snapping
+            # back on the window's end (the hook's first beat)
+            for f in swellw:
+                if f["a"] <= t < f["b"]:
+                    q = (t - f["a"]) / (f["b"] - f["a"])
+                    e = q ** 2.2
+                    M = cv2.getRotationMatrix2D((W / 2, H * 0.45), 0, 1.0 + float(f.get("amount", 0.07)) * e)
+                    fr = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+                    hsv = cv2.cvtColor(fr, cv2.COLOR_BGR2HSV).astype(np.float32)
+                    hsv[..., 1] = np.clip(hsv[..., 1] * (1 + float(f.get("sat", 0.35)) * e), 0, 255)
+                    hsv[..., 2] = np.clip(hsv[..., 2] * (1 + 0.06 * e), 0, 255)
+                    fr = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
+            # shift: the camera whips across the cut the way she travels (or the camera already moves): the outgoing
+            # shot accelerates off with a little roll and blur along the move, the incoming lands from the far side
+            for f in shiftw:
+                j = int(round((t - f["cut"]) * FPS))
+                n_ = int(f.get("frames", 5))
+                if -n_ + 1 <= j <= n_ - 1:
+                    if f.get("drop") is not None and abs(t - float(f["drop"])) < 0.5 / FPS:
+                        fr = self.grab_f(int(round(t * FPS)) - 1).copy()   # half-blend frame: repeat the one before
+                    cam = {"right": (1, 0), "left": (-1, 0), "down": (0, 1), "up": (0, -1)}[f.get("dir", "right")]
+                    v = (-cam[0], -cam[1])                       # picture content moves against the camera
+                    A = float(f.get("amount", 0.32)) * (W if cam[0] else H)
+                    if j < 0:
+                        q = (j + n_) / n_
+                        s_, sp = A * q * q, 2 * A * q / n_
+                        rot = float(f.get("roll", 3.0)) * q * q
+                    else:
+                        q = (j + 1) / n_
+                        s_, sp = -A * (1 - q) ** 2, 2 * A * (1 - q) / n_
+                        rot = -float(f.get("roll", 3.0)) * (1 - q) ** 2
+                    rot *= (cam[0] or cam[1])
+                    M = cv2.getRotationMatrix2D((W / 2, H / 2), rot, 1.0 + 0.04 * abs(rot) / max(f.get("roll", 3.0), 1e-3))
+                    M[0, 2] += v[0] * s_
+                    M[1, 2] += v[1] * s_
+                    fr = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+                    k_ = int(min(150, sp * 1.1))
+                    if k_ >= 3:
+                        fr = cv2.blur(fr, (k_, 1) if cam[0] else (1, k_))
             # smear: a horizontal-only blur over ~6 frames on a whip
             sw = next(((a, b) for a, b in smearw if a <= t < b), None)
             if sw:
                 j = int(round((t - sw[0]) * FPS))
                 st = (25, 61, 81, 61, 35, 15)[min(j, 5)]
                 fr = cv2.filter2D(fr, -1, np.ones((1, st), np.float32) / st)
+            nabs = int(round(t * FPS))
+            # whip + bloom over a cut: the lights flare as the shot whips out, the next lands out of the glow
+            for f in wbw:
+                j = int(round((t - f["cut"]) * FPS))
+                if -3 <= j <= 3:
+                    src_ = self.grab_f(nabs + 1) if j == 0 else fr     # drop the half-blend frame
+                    off, bl, gg = {-3: (-30, 40, 0.2), -2: (-140, 120, 0.45), -1: (-420, 260, 0.8),
+                                   0: (420, 260, 0.9), 1: (150, 130, 0.55), 2: (40, 50, 0.25), 3: (8, 12, 0.08)}[j]
+                    x_ = src_.astype(np.float32)
+                    hl = np.clip(x_ - 150, 0, None)
+                    x_ = x_ * (1 + 0.6 * gg) + cv2.GaussianBlur(hl, (0, 0), 25) * gg * 3 + \
+                        cv2.GaussianBlur(hl, (0, 0), 80) * gg * 4
+                    x_ = x_ * (1 - 0.35 * gg) + np.array([255, 235, 215], np.float32) * 0.35 * gg
+                    sh_ = cv2.warpAffine(np.clip(x_, 0, 255).astype(np.uint8), np.float32([[1, 0, off], [0, 1, 0]]),
+                                         (W, H), borderMode=cv2.BORDER_REFLECT)
+                    if bl >= 3:
+                        hl2 = cv2.blur(np.clip(sh_.astype(np.float32) - 170, 0, None) * 2.2, (int(bl * 2.2), 1))
+                        sh_ = np.clip(cv2.blur(sh_, (int(bl), 1)).astype(np.float32) + hl2, 0, 255).astype(np.uint8)
+                    fr = sh_
+            # lightning over a jump: right-to-left smear and a forked violet/gold bolt
+            for f in boltw:
+                j = int(round((t - f["cut"]) * FPS))
+                if -2 <= j <= 2:
+                    fr = _hsmear(fr, {-2: 40, -1: 110, 0: 130, 1: 70, 2: 25}[j])
+                    if j >= -1:
+                        p1, p2 = bolts[id(f)]
+                        fr = _draw_bolt(fr, p1 if j <= 0 else [p2[0]] + (p2[1:] if j == 1 else []),
+                                        {-1: 0.7, 0: 1.25, 1: 0.8, 2: 0.3}[j])
+                    if j == 0:
+                        fr = cv2.addWeighted(fr, 0.85, np.full_like(fr, (255, 220, 235)), 0.15, 0)
+            # glass crack: grows from the palm hits, holds, then breaks into shards
+            for f in crackw:
+                if f["a"] <= t < f["b"]:
+                    t1 = f.get("shatter", f["b"] - 0.35)
+                    shat = t >= t1
+                    grow = 1.0 if shat else min(1.0, (t - f["a"]) / 0.0625 + 0.34)
+                    alpha = max(0.0, 1 - (t - t1) / (f["b"] - t1)) * 0.7 if shat else 1.0
+                    m = np.zeros((H, W), np.float32)
+                    for rays, rings in cracks[id(f)]:
+                        for pts in rays:
+                            cv2.polylines(m, [np.array(pts[:max(2, int(len(pts) * grow))], np.int32)], False, 1.0, 2,
+                                          cv2.LINE_AA)
+                        if grow >= 0.99:
+                            for seg in rings:
+                                cv2.polylines(m, [np.array(seg, np.int32)], False, 0.8, 1, cv2.LINE_AA)
+                    g_ = cv2.GaussianBlur(m, (0, 0), 3)
+                    gx, gy = cv2.Sobel(g_, cv2.CV_32F, 1, 0), cv2.Sobel(g_, cv2.CV_32F, 0, 1)
+                    ref = cv2.remap(fr, xs_ + gx * 40 * alpha, ys_ + gy * 40 * alpha, cv2.INTER_LINEAR)
+                    glow = cv2.GaussianBlur(m, (0, 0), 5)
+                    o_ = ref.astype(np.float32) + (m * 235 * alpha)[..., None] + \
+                        glow[..., None] * np.array([255, 240, 200], np.float32) * 0.9 * alpha
+                    fr = np.clip(o_, 0, 255).astype(np.uint8)
+                    if t - f["a"] < 1.5 / FPS:
+                        fr = cv2.addWeighted(fr, 0.75, np.full_like(fr, 255), 0.25, 0)
+                    if shat:
+                        kk, al_ = (t - t1) * FPS, alpha / 0.7
+                        o2 = fr.copy()
+                        for x0, y0, vx, vy, rot, vr, sz in f["_shards"]:
+                            px, py, an = x0 + vx * kk, y0 + vy * kk + 0.6 * kk * kk, rot + vr * kk
+                            tri = np.array([[px + sz * math.cos(an + q * 2.1), py + sz * 0.7 * math.sin(an + q * 2.1)]
+                                            for q in range(3)], np.int32)
+                            cv2.fillPoly(o2, [tri], (255, 250, 235), cv2.LINE_AA)
+                        fr = cv2.addWeighted(o2, al_, fr, 1 - al_, 0)
+            # bzzt: kick-locked glitch; the slice tears skip faces, the colour split does not
+            for f in bzw:
+                k_ = next((k for k in f["kicks"] if k <= t < k + 4 / FPS), None)
+                if f["a"] <= t < f["b"] and k_ is not None:
+                    full, split = _bzzt(fr, min(3, int((t - k_) * FPS + 1e-6)), int(k_ * 100))
+                    if f.get("face_safe", True):
+                        for bx, by, bw, bh in self.faces(fr):
+                            x0, y0 = max(0, bx - bw // 3), max(0, by - bh // 3)
+                            x1, y1 = min(W, bx + bw + bw // 3), min(H, by + bh + bh // 3)
+                            full[y0:y1, x0:x1] = split[y0:y1, x0:x1]
+                    fr = full
+            # hard stop: the picture freezes on the last word and stays (one white frame on the hit)
+            for f in hard:
+                if t >= f["a"]:
+                    if hold_hs is None:
+                        hold_hs = fr.copy()
+                        fr = cv2.addWeighted(fr, 0.4, np.full_like(fr, 255), 0.6, 0)
+                    else:
+                        fr = hold_hs.copy()
             # freeze card: the picture holds, the song runs on
             fz = next(((f["a"], f["b"]) for f in freeze if f["a"] <= t < f["b"]), None)
             if fz:
@@ -1240,6 +2137,12 @@ class Burn:
                 z = sum(0.06 * math.exp(-12 * (t - k)) for k in ks if k <= t and inside(k, zoomw))
                 if z > 0.002:
                     fr = self.warp(fr, 1 + z)
+            for T in squashes:                               # squash pop: the frame lands with her
+                if T <= t < T + 0.12:
+                    e = math.exp(-28 * (t - T))
+                    sy_, sx_ = 1 - 0.07 * e, 1 + 0.035 * e
+                    M = np.float32([[sx_, 0, W / 2 * (1 - sx_)], [0, sy_, H * (1 - sy_)]])
+                    fr = cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
             for T in shakes:
                 if T <= t < T + 0.6:
                     amp = 14 * math.exp(-7 * (t - T))
@@ -1247,6 +2150,13 @@ class Burn:
             if inside(t, rgbw) and any(k <= t < k + 0.09 for k in ks if inside(k, rgbw)):
                 b_, g_, r_ = cv2.split(fr)
                 fr = cv2.merge([np.roll(b_, 12, axis=1), np.roll(g_, 3, axis=0), np.roll(r_, -12, axis=1)])
+            for f in halw:                                   # halation: warm red glow bleeding off bright lights
+                if f["a"] <= t < f["b"]:
+                    env = min(1.0, (t - f["a"]) / 0.6, (f["b"] - t) / 0.6) * float(f.get("amount", 0.5))
+                    f32 = fr.astype(np.float32)
+                    hl = np.clip(f32.max(axis=2, keepdims=True) - 190, 0, None) / 65.0
+                    glow = cv2.GaussianBlur(hl[..., 0], (0, 0), 18)[..., None] * np.array([60, 110, 255], np.float32)
+                    fr = np.clip(f32 + glow * env, 0, 255).astype(np.uint8)
             tw = next(((a, b) for a, b in trailw if a <= t < b), None)
             if tw:                                           # bright pixels linger, eased in and out
                 env = min(1.0, (t - tw[0]) / 1.0, (tw[1] - t) / 1.5)
@@ -1279,6 +2189,8 @@ class Burn:
                 outf = outf * (1 - m) + base * m
             af, cf = self.layer(lf, lw)
             outf = outf * (1 - af) + cf
+            if placed:
+                outf = self.draw_overlays(outf, t, placed)
             for a, b in leakw:                               # warm flare drifting across, then fade to black
                 if a <= t < b:
                     p = (t - a) / (b - a)
@@ -1294,6 +2206,16 @@ class Burn:
             enc.stdin.write(np.clip(outf, 0, 255).astype(np.uint8).tobytes())
             if i % 240 == 0:
                 print(f"  {t:6.1f}s", flush=True)
+        if self.tail and hold_hs is not None:               # held past the end in silence, then black
+            blk = float(hard[0].get("black", 0.5))
+            n0 = int(round(dur * FPS))
+            for i in range(int(round(self.tail * FPS))):
+                t = start + (n0 + i) / FPS
+                if i >= int(round((self.tail - blk) * FPS)):
+                    enc.stdin.write(np.zeros((H, W, 3), np.uint8).tobytes())
+                    continue
+                outf = self.draw_overlays(hold_hs.astype(np.float32), t, placed)
+                enc.stdin.write(np.clip(outf, 0, 255).astype(np.uint8).tobytes())
         enc.stdin.close()
         enc.wait()
         for p in (src, fb_, fw_, bb_, bw_):

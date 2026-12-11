@@ -29,7 +29,7 @@ is behind her head, or that "towards the ship" means "away from the camera" when
 the far end of the plate. *So:* you hold the map; every shot translates it into screen words.
 
 **5. Each hop forgets.** A restart knows only its own words and pictures; a `motion_context`
-continuation also knows the last frames before it; a `hand_tie` hop knows its previs windows.
+continuation also knows the last frames before it; a `sand_tie` window knows the take's overlap.
 A seat, prop, pair of glasses or scar not in this hop's words or pictures is lost or reinvented.
 *So:* restate positions, props and looks in every hop.
 

@@ -22,8 +22,8 @@ front of each one. Before the place-per-section table, write a treatment of half
   intercut inside a section; they do not have to be toured in order.
 - **A reason to change place.** With more than a few places, string them on one throughline the viewer
   can follow (a route across the city, a chase, a night running on) and order them along it; never return to
-  a place without a reason. Five places revisited across fifteen hops with no route read as "alternating
-  recycled scenes" (Jiguzagu). Cut on her move toward the next stop, and let the light move on with the time.
+  a place without a reason. Five places revisited across fifteen hops with no route read as alternating
+  recycled scenes. Cut on her move toward the next stop, and let the light move on with the time.
 - **The action runs at the song's speed.** On a fast song every shot has a fast verb (sprint, leap, vault,
   skid, slam) landing on the beat; walking verbs and one move per bar read as "a grandma walk while the
   song speeds by". The title's device, if it is physical (a zigzag, a spin), is in nearly every shot.
@@ -56,8 +56,8 @@ H3 will not cut every 0.8 s, so take the shape, not the numbers:
   torso, arms and head do together on the count, even a simple step-touch ("steps right and
   touches her left foot in, hips swaying with it, shoulders rolling, arms loose at her sides,
   head tilting on the touch"). Hands and face alone (leaning in, slicing the air, nodding at the
-  lens) read as rapping with gestures, not dancing (user, Tomare v3: "mostly her bopping and
-  facing the camera").
+  lens) read as bopping at the camera, not dancing. Named moves from `poses.json` that hit and
+  hold a bar read as cool; body-part lists and mime read as kooky.
 - **Few timed windows inside one continuous take,** at most two, each around 1.7 s or longer, on
   the key moment. Many or short windows render as stutter cuts. Everything else flows with
   "then ... on the beat". Cuts between shots are free.

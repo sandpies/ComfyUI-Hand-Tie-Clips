@@ -336,3 +336,48 @@ them went well"; the post: "i like it")
 ## 2026-12-04 Jiguzagu (Kyo 6) hops 1-3, 176 BPM, motion_context, handtie hybrid turbo 8 steps
 - User: "like watching a grandma walk while the song speeds by". Beats were written to the treatment's half-time rule (one body move per bar): walk verbs ("comes down the steel steps", "coming down step by step"), one action per 3-5 s window, 2-3 shots per hop, the camera backing away at walking pace, `pace: brisk` on every hop. Brisk did not lift it.
 - Hop 3 also: an on-screen swing round a rail post onto a flight the plate does not show: she walked back up, the stairs morphed.
+
+## 2026-12-07 Ochiro B (Kyo 7, 18 hops, 136 BPM, motion_context, 576p, 75 min)
+- Hop 1 at 0:01: shot 1 opened "camera dives high above the white H down toward her ... levels out low", her spot sitting on the lip, plate shot from deck level. Frame 0 drew the plate's deck view with her on the lip, then within a second snapped to a top-down view with her kneeling on the deck: "scene warps into her on the floor".
+- Hop 3 end: the fall ("tips straight backward off the lip ... camera rushes up to a close shot of her face") in a 1.9 s last window: only her face and spread arms against the sky, no fall seen, then the hard cut into hop 4's elevator crouch landing. User: "trust fall had like no impact ... it just cuts off ... the fall has to be seen".
+- Hop 9: slide down the escalator's steel divider toward a low camera, "already sitting side-saddle ... a dozen steps above": user "the escalator sliding worked", but "a little far and the mush is annoying".
+- Whole piece: B's treatment swapped the 12 tested idol moves for leans, perches, struts, sits and points (B plan: lean x12, sit x9, strut/walk x20; dance words 21 vs A's 31 with 63 shots). User: "a lot of static walking and actions... barely any dance at all ... rest is kinda slideshow".
+
+- 12-07 Ochiro B2 + A overnight (self-review from frames, not the user's verdict yet). B2: fall seen when its own shot is side-on from the air at the end of the hop + next hop opens "drops into the frame from above" (proven); escalator divider slide close + STEADY light held; dance-every-hop held. Failed again: a dive written as hop 12's last shot off the top step did not render (ends standing, arms spread) - a short last-shot fall from a plate showing no drop is not drawn. ~1/3 of B2 closes end on one open-mouth shout face. A: helipad fall unseen (hop 3 ends on a shout close); standing escalator ride instead of slide.
+
+- 12-07 Ochiro user verdict (A vs B2): A's spine wins. Failures: (1) a vehicle with no per-hop state drifts: train left, reversed in, vanished, returned with doors open across hops 14-17; the continuity sheet must carry the train's state (docked/doors open/leaving) every platform hop and every shot must agree or frame away from the track. (2) A "catwalk high view" over a floor plate rendered a second Kyo on the floor below + far mush face: a high wide over a lower walkable level invites a duplicate. (3) A fall staged at the stairs then a landing on the platform reads as no place logic: the fall must happen where a drop exists. (4) Half kicks (hops 7, 14): a kick needs its full real time or a different move. Self-review missed (1) by judging hops one at a time.
+
+- 12-07 Ochiro choreo test (6 hops, C 6-11, one move per shot, `ochiro_choreo_00003_.mp4`): user "the waacking shot is really bad" (hop 6 shot 3, full shot from the floor, 1.8 s, motion/s 1.0 = held pose). Rest of the verdict pending.
+
+## 2026-12-09 MV 8 (18 hops, 145 BPM, motion_context, 1 restart + 17 hard-cut continuations, 768p, 77 min)
+- r1: about ten head-to-toe far shots with mushy faces. Cause: those shots carried the full outfit phrase (down to the sneakers) and no size. r2 cropped the phrase and wrote "a medium shot ... the camera close" on 9 shots: 4 hops came out close, 3 stayed far (cause not isolated). r2 accepted.
+- r2: a stock mouth phrase naming the gum, pasted into the instrumental windows of two close-up hops, drew a purple gum blob in her mouth; accepted as is.
+- r2: no drift across 17 continuations on the user's stack; cuts inside hops held.
+- r2: one in-hop cut (close -> wide, same axis) carried a half-blend frame; the user saw it as a small hop. Pixel-difference and blend-fit scans did not single it out from fast motion and fireworks; stepping through the cut found it. Post fix: a whip across the cut that repeats the frame before the blend (whip + bloom washed the day sky white).
+- Post picks: bursting hook words, a whip across cuts along her travel, faint bubble-pop wipes on place changes, a glitch hit on each shout's first word, punch zooms in the vocal gaps, end card. Dropped after samples: colour isolation on the bridge close-up (blotchy grey ear and neck), a pre-hook swell (invisible under the render's push-in), a pop flash on a burst the render draws (nothing seen), a pieces counter (meaningless).
+
+## 2026-12-09, bounce test (2 hops, 576p, 7 s + 6 s, user's stack)
+- A hard surface turned springy under a landing (striped canvas awning; bare rooftop concrete "sinks in a wide ring like a trampoline and snaps back flat"): both gave and recovered on screen, one performer at a stable size, no smeared legs on contact, plates held. User verdict: held.
+- Fault: the whole action ran in slow motion. One launch plus a hang was given a 3-4 s window ("hangs", "flies up into the night sky"); a real bounce cycle is about 1-1.5 s.
+- Retest, same seed, wording only: fast launch verbs ("catapults her up in a split second"), the give as a shape ("sinks into a deep V that snaps flat"), two or three bounces per window, "quick and high". User verdict: plays correct, high tucked jumps at real speed, the low camera tracking and tilting up.
+
+## 2026-12-09, costume short test (2 x 7 s restarts, 576p, one performer, two outfit sheets per hop)
+- Two outfits in one hop, each sheet on its own `[Shot N]`, split by a cut into black (or to white) at ~3.7 s: the costume changed cleanly at the cut. User verdict: smooth.
+- Fault: a stage mic never named in the shot vanished when she jumped (trampoline floor) right beside its stand.
+- Fault: an on-screen lift of the mic off its stand in one take: the stand came with the mic and clipped through her.
+
+## 2026-12-09, Nukero test 3 (3 x 7 s restarts, 576p, nukero_t3_00002_)
+- Fault (user): a performer opened "already risen to her waist above the stage floor on the lift, still rising", medium shot: the first second played as her stepping backward up onto the stage.
+- Frame read (not a verdict): a restart opening on one spotlight kept her face lit on the first line; snap-in on a freeze landed; a light slam and a mic lift-off ran ~1.8 s behind their written times, the lift-off into the hop's last second.
+- Fault (user): a spot written "standing just behind the silver microphone stand ... facing the catwalk" put her in front of or beside the stand in most shots (the moving shots at the spot written in front of it were as written). Retry: the stand named "between her and the camera", the mic "just in front of her mouth".
+
+## 2026-12-10, Nukero test 4 (2 x 7 s restarts, 576p, nukero_t4_00002_)
+- User verdict: worked. Changes from test 3, together: plates cropped 2x round the stand (the place close, not the whole arena); sizes written as what fills the frame plus "the camera close"; the spot "standing behind the silver microphone stand, the stand between her and the camera, the microphone in its clip just in front of her mouth"; the mic pulled "up out of the clip toward her", the stand "staying upright and fixed", then a small hip-sway step round the stand's right side to two steps in front of it, the camera drawing back.
+- Frame read: behind-the-stand held in every shot written so; the lift-off was clean (mic in hand by ~3.7 s into the hop, stand stayed upright behind her); the light slam, screen and flames landed ~2 s after their written window, on the song's hit, as planned.
+- Frame read (not a verdict): a restart opened on a far wide for ~0.6 s, then jumped to the written close; the full-length zigzag "camera close and low, tilting up" first framed only her legs, then drifted out to a far wide.
+
+## 2026-12-10, Nukero v6.3 full (15 hops, 768p, nukero_00008_) + post -> album final
+- User verdict: PASS ("final, job well done"). v6.3 reworked the stage hops after the user's notes on v6.2 (crowd seen on and off; same-axis zoom-in/zoom-out stage cuts read stale): one hall sheet whole for every stage hop, one crowd phrase wherever the camera faces the balconies, stage cuts replaced by one-takes with bold placement (low pedestal rise, quarter-circle rise, lying-on-the-catwalk, Dutch roll back to level, slow-mo confetti hang with an arc); hops 9-11 loaded from cache (32 min).
+- Held: the stage one-takes; the slow-mo confetti hang; the Dutch roll easing back to level; verse worlds on real track plates + outfits.
+- Still in the render: four restarts open on a far wide for 0.25-0.42 s. Post hid them in sync under a glow veil; a hold read as a freeze and a slow-in ramp put the lips 0.4 s ahead of the vocal (user caught both).
+- Post: 30 transitions (each world enters with its own track's fx), door-split opening card, world words in each track's style, glow hook words, a bridge roll-call of the 8 track words, reactive fx on kicks. User: final.

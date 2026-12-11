@@ -7,11 +7,10 @@
   section change and every new place.
 - **C** = **continuation**: carries straight on from the previous hop's last frames; its first 22
   frames are the previous hop's and are dropped. For a section over 15 s, or to show travel.
-- Hops 5-15 s, a continuation at least 6 s. Avoid two continuations in a row; restart every 4-5.
-
-**`hand_tie`:** hop 1 is R, every other hop is C, all in one place and one framing. 15 s hops
-keep the render count low; the node pairs them two per previs by itself. Each later hop's first
-0.92 s is the join and is dropped.
+- Hops 5-15 s, a continuation at least 6 s. How many continuations run in a row depends on the
+  model stack (SKILL.md, *one take or many places*): ask what the user renders on. A stack that
+  does not drift held a whole song of continuations with cuts inside the hops; on plain turbo,
+  restart every 4-5.
 
 ## 2. Fit (MV)
 
@@ -28,8 +27,6 @@ python scripts/fit_cuts.py songmap.json --kinds R,R,C,R,... --cuts <t2> <t3:1> .
 - Take the best result: its `master_audio_start_s` and hop lengths go into the plan and graph.
   A worst cut under ~8 frames reads as on the beat. Nothing fits: add flex, change a kind, widen
   `--tol`, or split a section.
-- Under `hand_tie` with equal hops, the film is `n x hop - (n - 1) x 0.92 s`: pick the start so
-  the film ends on the song's last sound, and say what of the intro is cut.
 
 ## 3. Shot plan
 
@@ -69,8 +66,8 @@ Order inside a beat:
 3. **Everyone else's action** at the same time.
 4. **The change** (the beat hits harder, a door opens, the lights go out).
 5. **How it is delivered,** never section names: fast, low, full voice, long notes, one line each.
-6. **The end,** on what the next hop needs: a face before a `motion_context` continuation; hands
-   at rest and the camera still before a `hand_tie` join.
+6. **The end,** on what the next hop needs: a face before a `motion_context` continuation; an
+   action with no line in it before the next window of a `sand_tie` take.
 
 Templates:
 
@@ -83,11 +80,10 @@ Templates:
   > word. While @a raps, @b <action>; while @b raps, @a <action>. <end move>.`
 - Continuation: the first sentence moves from the previous end pose:
   > `@a turns from <where the last hop left him> and <new move>, still rapping, his eyes on the lens ...`
-- `hand_tie` one-take hop: the same framing sentence every hop, then timed windows clear of the
-  first and last 1.3 s:
-  > `A medium shot of @a seated in @studio from her waist up; the camera holds. At
-  > 00:01.300-00:07.000, @a <sings / acts>. At 00:07.000-00:13.700, @a <sings / acts>, <hands
-  > back at rest>.`
+- `sand_tie` take hop: the take's camera sentence word for word, then a few timed sentences
+  ([one_take](one_take.md)):
+  > `A medium shot of @a seated in @studio from her waist up; the camera drifts slowly left. At
+  > 00:00.000-00:06.000, @a <sings / acts>. At 00:06.000-00:08.000, @a <an action with no line>.`
 - Instrumental hop: only action and sound, no singing words, faces reacting, mouths closed.
 
 **Barriers** (bars, gate, glass, railing): name the barrier's place in the frame as the plate has
@@ -112,7 +108,8 @@ chain where it lies on the floor, far from @b"), keep everyone else busy clear o
 ```
 
 - Characters ride every hop they appear in. Under `motion_context`, plates ride the hops that open
-  in their place (hop 1 and restarts); under `hand_tie`, the plate rides every hop.
+  in their place (hop 1 and restarts), plus any hop that cuts to it; under `sand_tie`, a long walk
+  through one place carries that place's plate on every hop.
 - At most 9 pictures per hop. Plate descs are a few words. Every restart lists its characters and
   its plate.
 
@@ -120,9 +117,8 @@ chain where it lies on the floor, far from @b"), keep everyone else busy clear o
 
 ```
 <comfy-python> scripts/check_plan.py shot_plan.json ref_plan.json --map scene_map.json
-#   add --no-mv for a film, --pin-mech hand_tie for a one-take piece
+#   add --no-mv for a film, --pin-mech sand_tie for a one-take piece
 ```
 
 Fix every **error**. For every **lint**, fix it or tell the user why it is safe. Known noise: the
-node's "@x is a new place" warning on hard-cut restarts, and `pin-face` under `hand_tie` (the
-previs, not the last face, carries identity there). Then do the "review by reading" items.
+node's "@x is a new place" warning on hard-cut restarts. Then do the "review by reading" items.

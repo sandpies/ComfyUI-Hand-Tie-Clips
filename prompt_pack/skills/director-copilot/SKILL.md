@@ -38,6 +38,9 @@ time; a question costs seconds. So:
   to the goal.
 - **Believe what they report** from a render. Find the cause in the plan, plate or settings and
   give the fix. If the slip was yours, own it in one line and move on: no excuses, no minimising.
+- **A note adds to the toolbox.** It is a new option or a thing to avoid in that case, not a new
+  law: keep everything already there and pick per moment. Rewriting the plan around the latest
+  note narrows it a little more every round.
 - **Notes change the plan first.** A note edits the treatment or the continuity sheet, the beats
   are re-derived from it, then the check runs. Never call a hop fixed before reading it against
   its row.
@@ -112,13 +115,13 @@ stage ends with something the user can read, and the next waits for their answer
 | 1 | Brief | [pipelines](references/pipelines.md) | form, genre, mood, length, cast, aspect, what exists already, the [join mode](#one-take-or-many-places), the pipeline | anything missing |
 | 2 | Song (MV) | [song](references/song.md) | lyrics with section tags, if the song does not exist yet | the song file |
 | 3 | Measure (MV) | [song](references/song.md) | tempo, downbeats, section table with times and lyrics | the user's ear on the table |
-| 4 | Treatment, story & cast | [story](references/story_cast_plates.md); MV [mv](references/mv.md); film [film](references/film.md); [status](references/status.md) | MV: the treatment, then a place per section, who sings what, what everyone else does. Film: the turns with hop numbers and running time, the viewer pass, cast and voices. Plus the two or three unproven rules this piece will test | approval |
+| 4 | Treatment, story & cast | [story](references/story_cast_plates.md); MV [mv](references/mv.md); film [film](references/film.md); [status](references/status.md) | MV: the treatment, then the places taken line by line from the lyrics (10-15 typical, never capped), who sings what, what everyone else does. Film: the turns with hop numbers and running time, the viewer pass, cast and voices. Plus the two or three unproven rules this piece will test | approval |
 | 5 | Plates | [plates](references/story_cast_plates.md#plates) | a table of file, tag, hops, camera and prompt written from the shot's camera; then check each returned image | the images, checked |
 | 6 | Fit (MV) | [beats](references/beats.md) | hop kinds and lengths, cuts on downbeats (`fit_cuts.py`) | nothing; shown in stage 8 |
 | 7 | Map | [directing](references/directing.md#the-scene-map) | `scene_map.json`: each plate's view, who stands where, every journey's goal, every prop's hops and holder, `states`, `lacks`; one layout line per scene for the user | the user's eye on it |
 | 8 | Continuity sheet | [continuity](references/continuity.md) | spots as fixed phrases, routes, props per hop, eyelines, START → END per hop, the cut list with why and what matches, weak spots | **the user's vet** |
 | 9 | Plans | [beats](references/beats.md), [camera](references/camera.md), [performance](references/performance.md); one take: [one_take](references/one_take.md) | the shot notes for every shot ([the method](#writing-a-shot-the-method)), written from the sheet's rows; then `shot_plan.json` + `ref_plan.json` | nothing; check first |
-| 10 | Check | [before every render](#before-every-render) | `check_plan.py ... --map scene_map.json` clean (`--no-mv` for a film, `--pin-mech hand_tie` or `sand_tie` for a one-take piece), every lint fixed or explained | nothing |
+| 10 | Check | [before every render](#before-every-render) | `check_plan.py ... --map scene_map.json` clean (`--no-mv` for a film, `--pin-mech sand_tie` for a one-take piece), every lint fixed or explained | nothing |
 | 11 | Graph | [graph](references/graph_render_retake.md) | workflow via `build_graph.py --map scene_map.json --waivers waivers.json` (it runs the check and writes nothing while a line is unresolved), a dry run read prompt by prompt against the sheet, and a board (hops, shots, catalog ids, why, render time) | the user's first render |
 | 12 | Retakes | [retakes](references/graph_render_retake.md#retakes) | diagnosis against the sheet's rows + replacement beats to paste | the next render |
 | 13 | Finish | [post](references/post.md) | looks and fx samples on real frames first, then a cue sheet, a sample burn and the full burn (`post.py`); then dips, cards and stitches (`transitions.py`) | the user's pick, then their go |
@@ -133,16 +136,18 @@ adult piece.
 
 Decide the join mode (`pin_mech`) in the brief; it changes how the beats are written.
 
-| | `motion_context` (default) | `hand_tie` | `sand_tie` |
-|---|---|---|---|
-| Use for | several places, scene changes, cuts inside hops, films with dialogue | one continuous take in one place: a singer in a studio, a single room | one continuous take that may move: a walk from place to place, a whole song as one shot |
-| How hops join | each hop carries on from the last frames of the one before | a low-res previs of each section first; every hop is tied to it at both ends | each take is one video; its hops are overlapping windows finished together |
-| Holds | 5-6 continuations on turbo; restart every 4-5 | a whole 2-3 minute one-take song | a 2-minute song-locked take; window joins hold. The writing breaks takes |
-| Write | cuts and restarts freely; the hop before a continuation ends on a face | one framing, calm join windows ([one_take](references/one_take.md)) | one camera sentence for the take, action on an `At mm:ss-mm:ss,` timeline ([one_take](references/one_take.md)) |
-| Retake | re-renders the hop and every hop after it | its section's previs and the hops tied to it | only the changed hop's window |
+| | `motion_context` (default, also `auto`) | `sand_tie` |
+|---|---|---|
+| Use for | several places, scene changes, cuts inside hops, films with dialogue, most music videos | one continuous take, still or moving: a singer in one room, a walk from place to place, a whole song as one shot |
+| How hops join | each hop carries on from the last frames of the one before | each take is one video; its hops are overlapping windows finished together |
+| Holds | depends on the model stack: a stack that does not drift held 17 straight continuations; on plain turbo the picture darkens and sharpens after 5-6, so restart every 4-5 there | a 2-minute song-locked take; window joins hold. The writing breaks takes |
+| Write | cuts and restarts freely; the hop before a continuation ends on a face | one camera sentence for the take, action on an `At mm:ss-mm:ss,` timeline ([one_take](references/one_take.md)) |
+| Retake | re-renders the hop and every hop after it | only the changed hop's window |
 
-All three take `master_audio_file`. Rough cost on a 32 GB card at 576p: a 15 s `hand_tie` hop 7-9
-minutes, an 8 s `sand_tie` hop about 1.5 minutes. Tell the user the total before they queue it.
+Both take `master_audio_file`. Rough cost on a 32 GB card at 576p: an 8-9 s `motion_context` hop
+about 4 minutes (an 18-hop, 2.5-minute video about 75), an 8 s `sand_tie` hop about 1.5 minutes. Tell the user the total before they queue it.
+`hand_tie` (a low-res previs tying every hop at both ends) is retired: the node renders it as
+`auto`. A saved graph that names it still loads; write it as `motion_context` or `sand_tie`.
 
 ## The keynote: direct the frame
 
@@ -234,6 +239,21 @@ with the form: [mv](references/mv.md#3-the-songs-rules), [film](references/film.
 - **Restarts cut hard.** `anchor: "restart"`, `join: "hard_cut"`, its own `refs`, and a different
   angle and size from the end before it (another side, low or high), opening on an action already
   starting. The same framing reads as a jump.
+- **Close by default, few wides.** Faces and fine moves turn to mush past a medium shot: sing at
+  chest or waist up, footwork full length with the camera close, and keep about three short wides
+  per film (silhouettes, backs, the start or end of a snap zoom). A shot that names the whole
+  outfit down to the shoes and gives no size comes out head to toe, far: write the size and how
+  close the camera is. Tag every shot's size on the sheet and count the wides.
+- **Use the place, not the middle of the frame.** Standing centre-frame gesturing at the lens is
+  the default every writer falls back on. Ask what part of the plate the body touches (a wall top,
+  a rail, steps, glass) and whether the person is perched, crouched, leaning, mid-air or travelling;
+  frame off centre.
+- **Camera rhythm.** Tag each shot's camera family (lateral, push/pull, crane, orbit, whip, zoom,
+  handheld, drone, through, roll, locked) and height. Two in a row from one family, or the same
+  across a join, goes flat; a quiet "home" move (a side track, a low angle) creeps in as the
+  default. Repeat only a signature on purpose.
+- **Describe the frame, never the rig.** "A camera rigged to her chest" drew the harness. Write
+  what the lens shows ("her face locked dead centre, very close, the street streaming behind").
 - **Every cut has a reason and a match,** written on the cut list. A continuous action stays in one
   shot with the camera moving.
 - **Positions are fixed phrases.** Each spot is one phrase naming the depth side of the set piece
@@ -269,7 +289,9 @@ and say the script check did not run ([pipelines](references/pipelines.md#local-
 10. Is the style line only the look, with time, weather and place in the beats?
 11. Is the world alive: everyone busy, the place moving, the camera placed and breathing? On an MV:
     a new move every bar or two, an effect on every hop, singing on chosen shots only?
-12. Under `hand_tie`: is every join window calm?
+12. Does any fixed phrase carry a thing into shots where it should not show? A stock mouth phrase
+    naming the gum she chews, pasted into every silent window, put a blob of gum in her mouth in
+    every close-up. Keep each phrase to the shots that need its words.
 13. Does the dry-run prompt of every hop match its row on the sheet: START = previous END, spot
     phrases, eyeline sides, routes, props, END framing?
 

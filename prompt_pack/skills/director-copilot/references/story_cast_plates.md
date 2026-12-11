@@ -4,9 +4,11 @@
 
 - **A storyline beats a dance video.** Mostly choreography reads as "not quite a music video";
   every sung hop leads with the singing.
-- One line of story, then **one place per section** (hotel exit, limo, night market, club,
-  rooftop at dawn). A one-take piece (`hand_tie`) is one place for the whole song: the story is in
-  the performance, the small actions and the light.
+- One line of story, then **places taken from the lyrics, line by line**: every place or action
+  the words name that wants its own setting gets one, several per section is normal, typically
+  10-15 for a 2-3 minute song. Never cap a piece at a handful of plates to save work; a few places
+  recycled across a song read as backdrops and as a limit the director invented. A one-take piece
+  in one place (`sand_tie`) carries its story in the performance, the small actions and the light.
 - Use the lyrics: an action in a verse ("late night market, grab chips") becomes that hop's action.
 - Spectacle wides open a restart or close the film.
 - **Pitch prop-free first.** A held or recurring prop is the most common single cause of a broken

@@ -41,11 +41,12 @@ rendered film: it is exact, it can be redone one range at a time, and it never c
     It hides during blocking fx and baked windows. Plan key `counter`:
     `{"floors": [[0, "1F"], [12.96, "2F"]], "flash": [49.2], "flash_text": "うえ!", "corner": "tl"}`,
     in film time (the plan `offset` is not applied). Tick it over on the measured cuts, not the plan's
-    hop times, or it changes a shot early. Used on Ue e in place of Orbit (user's pick).
+    hop times, or it changes a shot early. Only when the number is part of the story: a counter
+    with nothing to count read as clutter.
 - **OSD** (VCR on-screen display) is for a video whose idea is a remote: PAUSE / PLAY in the top
   left on given times, a date and a tape counter that runs only while playing along the bottom.
   Plan key `osd`: `{"states": [[0, "play"], [21.0, "pause"]], "date": "AM 7:00  NOV.28"}`, film time.
-  The bottom line hides in `baked` windows. Used on Tomare.
+  The bottom line hides in `baked` windows.
 - **Labels** pin a small museum tag ("MID-YAWN / No.1 / FROZEN") a stub above each tracked head,
   riding with the person; a tag drops when its face is lost or it would cover a face. Plan key
   `labels`: `[{"a": 22.1, "b": 24.6, "items": [["MID-YAWN", "No.1 / FROZEN", <face x at a>]]}]`.
@@ -53,7 +54,7 @@ rendered film: it is exact, it can be redone one range at a time, and it never c
   matte read the whole road as a person at that height.
 - **SFX** words (manga sound effects, シーン / ピタッ!) are placed like stickers, off people and faces
   and off the OSD. Plan key `sfx`: `[[t, "シーン", {"vertical": true, "color": "&HFFFFFF&"}]]`.
-- **Game HUD set** (Yoko, a video whose idea is a game level; film time):
+- **Game HUD set** (a video whose idea is a game level; film time):
   - **Scroll** (`"default_style": "scroll"` or `"scroll": [words]`): the word slides in from the left
     at her speed with a ghost trail and speed lines, drifts right, exits right. Never stamps. Keep
     phrases short (three words or fewer): long English phrases plus the trail found no clear slot.
@@ -67,8 +68,14 @@ rendered film: it is exact, it can be redone one range at a time, and it never c
     slams to MAX in the red on "Go!". Each half is placed for its own shot.
   - **Next card** (`"nextcard": {"t": 161.2, "b": 163.1}`): "つぎ → NEXT STAGE" slides in after
     she leaves; the arrow nudges right on every beat.
+- **Overlays** (plan key `overlays`, Pillow) are graphics drawn in Python, placed off people and faces
+  like words, with their own entrance: `title` (stacked cover lines, fades in, lifts off on its end),
+  `zig` (black Dela Gothic word with a yellow stroke slammed into a `corner` with a 3-frame glitch),
+  `sign` (station-sign stop tag: white board, vertical name, small English, yellow bar; a red hanko
+  stamp was not visible on busy sets) and `word` (any font, fill, stroke, shadow, rotation, region).
+  Vertical type turns the long-vowel bar ー upright (stacked as-is it reads as a dash).
 - **Place samples by detection too.** A look sheet placed by eye put a word on a face and a label
-  dot on empty road (user, Tomare). Mock-ups use the same faces + matte scoring as the burn.
+  dot on empty road. Mock-ups use the same faces + matte scoring as the burn.
 - **Never over the star.** Each word is placed by scoring every slot over its whole hold (three
   frames: in, middle, out). People count after a generous dilation and faces count three times;
   busy detail only breaks ties. If no slot is clear, the word shrinks in two steps, and if it is
@@ -99,7 +106,35 @@ rendered film: it is exact, it can be redone one range at a time, and it never c
 | CRT off | the very end, after the last sound (about 0.85 s) | the picture squashes to a bright line, the line to a dot, the dot fades to black |
 | Push | a place change in a sideways piece, 0.33 s centred on the cut | the outgoing frame slides off left as the incoming slides in from the right, a dark 1 px seam between (the world scrolls past her) |
 | Smear | a camera whip, 6 frames from 2 before the whip's peak | horizontal-only blur 25 → 81 → 15 px; find the whips as frame-difference peaks away from cuts (phase correlation misses blurred whips) |
+| Crack | a render where glass fades as a hand meets it | cracks grow from the hit points in 3 frames, stay fixed on the glass (not on the hands), then break into shards and fade; `{"shatter": t, "centers": [[x, y]], "avoid": [face_x, face_y, r]}`. Turns a vanishing pane into a story beat |
+| Lightning | a 1-frame jump cut in an action (a leap missing its take-off) | right-to-left smear over 5 frames plus a forked violet/gold bolt, `{"cut": t}`. A straight graphic zigzag bolt read as cheap; the forked bolt matching the render's own baked bolts was kept |
+| Whip + bloom | a same-axis jump cut (close to wide) | the lights flare as the shot whips out, the next lands out of the glow; the half-blend frame on the cut is dropped, `{"cut": t_blend_frame}`. Bloom alone only washed the frame and the cut still showed; a spiral spin worked but was a bigger flourish than a mid-scene cut wants |
+| Bzzt | dark/neon verses and a vocal-free drop, never inside a hook | kick-locked video glitch (RGB split, slice tears, block shifts, scanlines, 4 frames decaying), `{"kicks": [...]}`; the tears skip faces (`face_safe`, default on), the split still hits them |
+| Shift | hard cuts where the lead travels or the camera already moves (about one cut in four) | the camera whips across the cut along the move (`dir` = camera direction, read from the last frames' flow + face track): out with a 3° roll and axis blur, the next shot lands from the far side, ~10 frames. `drop: t` repeats the frame before a half-blend frame. A camera move across the cut reads as directed where an fx on it reads as editing |
+| Bubble pop | place changes with no travel, on a piece whose hook is a bubble or a pop | a see-through rim swells 5 frames from the frame centre, a faint flash on the cut, a small droplet ring. Kept faint and to place changes only, so the film does not look over-edited |
+| Halation | lantern or neon stretches | warm red glow bleeding off bright lights, whole frame, no matte |
+| Squash pop | the big trampoline landings of a bouncing piece, on the landing frame (find landings as the face's lowest screen point) | the frame squashes about 7% vertically and widens 3.5%, anchored on the ground, recovering in 0.12 s |
+| Skip | a restart that opens on a far wide for ~0.25-0.4 s before its written framing | `[a, b, "skip"]`: the flash frames play in sync under a heavy blur + bloom that clears on frame b, under the cut's transition. Holding frame b read as a freeze at 0.4 s; a slow-in ramp from b put the picture 0.4 s ahead of the song (lips led the vocal): never retime a singing shot Find the flash as a second big frame change 0.2-0.45 s after the join |
+| Push up | a place change where she rises (a lift) | `"push"` with `{"dir": "up"}`: the outgoing shot sinks off the bottom as the next drops in from above, vertical blur |
+| Hard stop | a song that ends dead on a word | the picture freezes on the word (one white frame), is held `tail` s past the end in silence, then `black` s of black; put the last stamp on it |
 
+- Tried and dropped: colour isolation on a close-up (the matte greys her ear and neck in
+  blotches: keep it to wides or skip it); a pre-hook swell (zoom + saturation) vanished under the
+  render's own push-in; a white pop flash on a burst the render already draws (nothing seen); whip +
+  bloom on a bright daytime sky (white for 5 frames: bloom is for night sets); a corner counter with
+  no number in the story.
+- **Hop words** (overlay `"anim": "hop"`, optional `"hops": [t, ...]` one per letter): each letter drops in,
+  squashes flat on landing, springs a little tall and settles, on its own beat; without `hops` the whole
+  overlay lands at `a`. For a piece whose idea is bouncing. Letters are drawn one by one (Japanese reads
+  best); a long word across a centred subject lands its last letters on her, so keep it short or put it
+  where the frame is empty. Any overlay can take a second outer rim: `"stroke"`/`"sc"` plus
+  `"outline": [colour, px]` (title lines take the same dict as a 5th item).
+- **Burst words** (overlay `"anim": "stamp burst"`, `"burst": t`): the word stamps in, holds, then
+  shatters into spinning shards that fly out and fall by `b`. For a piece whose idea is things
+  breaking apart (its hook words and title).
+- Step through every in-hop cut frame by frame (±3 frames) before the burn, including the `[Shot N]`
+  cuts scene detect did not list: a half-blend frame on a same-axis cut reads as a small hop, and
+  pixel-difference scans confuse it with fast motion and fireworks.
 - Run one fx at a time. Text and fx share a frame only by design (RGB split with glitch words).
 - Kicks for zooms, splits and shakes come from the rises of the sound under 120 Hz, measured over
   the whole song so a sample burn hits the same kicks as the full burn.
@@ -139,8 +174,15 @@ python post.py burn cues.json START END [--yunet face_model.onnx]
   colour isolation is skipped, and the tool says which. Use the ComfyUI venv python when rembg
   lives there.
 - The burn encodes at the source's own video bitrate and copies the soundtrack. It used CRF 18,
-  which took a 16 Mbps render down to 5 Mbps (Tomare, user caught it by file size). Check the
+  which took a 16 Mbps render down to 5 Mbps. Check the
   final's bitrate against the source before calling a burn done.
 - Cost: CPU only. Frames that need a matte (orbit and isolation) run at about ten times real time
   at 48 fps, and everything else is fast; a 3 min film with eight such moments took about half an
-  hour. Burn the sample range first.
+  hour. Burn the sample range first. While a render is queued, keep every ffmpeg job on the CPU
+  (libx264, no NVENC or hardware decode): GPU work beside a render can crash it.
+- A re-render of a finished film (new sheet, same plan) keeps its cue sheet. `measure new.mp4
+  --ref old.mp4` (offset should read 0), then pair the old and new cut lists: cuts drift a few
+  frames each way, and a hop can gain or lose one. Move every cut-locked fx (shift, drop, cut pop,
+  bubble pop) with its cut, give new cuts their own cover, and keep `words` (song clock). Step
+  the new cuts for half-blends again, check the baked windows still hold their effect, then
+  sample burn before the full one.

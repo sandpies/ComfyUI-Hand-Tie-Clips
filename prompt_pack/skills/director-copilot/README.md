@@ -37,8 +37,10 @@ or pass `--htc <path>` to each script. The scripts import the pack's own modules
 ## Requirements
 
 - The Hand-Tie-Clips pack installed in ComfyUI.
-- ComfyUI's own Python for `song_map.py` and `check_plan.py` part 1 (numpy, PyAV, torch).
-  Lyrics need the `openai/whisper-small` weights already downloaded, or `--allow-download`.
+- ComfyUI's own Python for `song_map.py` and `check_plan.py` part 1 (numpy, PyAV, torch,
+  torchaudio). Known lyrics (`--lyrics`) are timed by forced alignment on a vocal stem, which needs
+  torchaudio's HDemucs and MMS_FA bundles; unknown lyrics (`--listen`) need the
+  `openai/whisper-small` weights. Nothing downloads unless you pass `--allow-download`.
 - Any Python 3.9+ for `fit_cuts.py` and `build_graph.py`.
 - Everything runs on the CPU by default.
 
@@ -51,7 +53,7 @@ or pass `--htc <path>` to each script. The scripts import the pack's own modules
 | `check_plan.py` | the node's own validator, then the lints learned from renders (`--no-mv` for a film) |
 | `build_graph.py` | writes the plans and settings into a saved workflow by widget name |
 | `transitions.py` | dips to black or white and flashes on a rendered film |
-| `post.py` | finish pass: measure cuts, kicks and soundtrack offset; cue sheet; kinetic text and fx burned onto the film (needs ffmpeg with libass and opencv; rembg and a YuNet face model optional) |
+| `post.py` | finish pass: measure cuts, kicks and soundtrack offset; cue sheet; kinetic text (stickers, glitch, bursting words, title cards) and fx (camera whips across cuts, glitch hits, punch zooms, slip fixes) burned onto the film at the source bitrate (needs ffmpeg with libass and opencv; rembg and a YuNet face model optional); CPU only |
 
 ## Local models
 
@@ -64,7 +66,7 @@ temperature (0.3-0.5) so the JSON stays strict.
 - **`local-agent`:** install the folder as for any agent. The model reads `SKILL.md`, then only
   the page or section each stage names, and writes `STATE.md` in the project folder at every
   stop. When its context fills, start a new session; it picks up from `STATE.md`.
-- **`local-chat`:** put `SKILL.md` and `references/pipelines.md` in the system prompt (about 8k
+- **`local-chat`:** put `SKILL.md` and `references/pipelines.md` in the system prompt (about 9k
   tokens). The model asks for each further page when a stage needs it; paste it in. Keep the
   `PROJECT STATE` block it prints at every stop, and start a new chat with it at stages 4, 8
   and 11. If you can open a terminal, run the `check_plan.py` command it gives you and paste
