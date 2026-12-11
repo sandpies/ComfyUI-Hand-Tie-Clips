@@ -1658,6 +1658,36 @@ MASTER_DTYPE = torch.float16
 MASTER_NP_DTYPE = np.float16
 
 
+def _size_sparse_nt(fh, nbytes):
+    """Windows only: make `fh` sparse and set its length to `nbytes` without
+    writing anything. True on success; False (caller truncates) anywhere else
+    or on any failure, so the worst case is the old 18 s, never a broken run."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.DeviceIoControl.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                                        ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
+                                        ctypes.c_void_p]
+        k32.SetFilePointerEx.argtypes = [wintypes.HANDLE, ctypes.c_longlong, ctypes.c_void_p, wintypes.DWORD]
+        k32.SetEndOfFile.argtypes = [wintypes.HANDLE]
+        fh.flush()
+        h = wintypes.HANDLE(msvcrt.get_osfhandle(fh.fileno()))
+        done = wintypes.DWORD()
+        FSCTL_SET_SPARSE = 0x900C4
+        # Not sparse (FAT32/exFAT temp dir) still beats _chsize: holes are
+        # zero-filled lazily by the filesystem instead of written up front.
+        k32.DeviceIoControl(h, FSCTL_SET_SPARSE, None, 0, None, 0, ctypes.byref(done), None)
+        if not (k32.SetFilePointerEx(h, int(nbytes), None, 0) and k32.SetEndOfFile(h)):
+            return False
+        return os.fstat(fh.fileno()).st_size == int(nbytes)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _open_self_deleting(path, nbytes):
     """A file sized to `nbytes` that removes itself when its last handle closes.
 
@@ -1674,12 +1704,19 @@ def _open_self_deleting(path, nbytes):
     bytes live exactly as long as something is using them, the file never
     appears in a listing after that, and a crashed process cleans up on exit
     because the kernel closes its handles.
+
+    Sizing: on Windows, Python's truncate (the CRT's _chsize) WRITES zeros up
+    to the new length -- 18 s for a 20.7 GB master on the user's NVMe
+    (2026-12-08), every long run, before the first step. `_size_sparse_nt`
+    marks the file sparse and sets its end directly: 0.000 s, holes read as
+    zeros, and nothing zero-fills 20 GB behind the render either.
     """
     flags = os.O_RDWR | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
     flags |= getattr(os, "O_TEMPORARY", 0)
     fh = os.fdopen(os.open(path, flags), "r+b")
     try:
-        fh.truncate(int(nbytes))
+        if not _size_sparse_nt(fh, int(nbytes)):
+            fh.truncate(int(nbytes))
         if not hasattr(os, "O_TEMPORARY"):
             os.unlink(path)          # POSIX: the inode outlives the name
     except Exception:
@@ -10390,6 +10427,18 @@ class _HandTieClipsImpl:
                 return _run_dlg_encode(block, render_length, hop_images, hop_videos,
                                        hop_video_audios, hop_ref_audios)
 
+            def _cache_may_serve(_j, _sp_j, _sh_j):
+                # Pre-encoding with the hop cache on (2026-12-08). Keys chain on the
+                # previous hop's key, so once this hop misses every later hop misses
+                # too, up to a hop that does not chain: a restart (keyed on its own),
+                # a locked shot or a keep_after hop (served by pointer). That hop and
+                # everything after it may come from the cache, so the batch stops
+                # there and they encode at their turn, as before.
+                if hop_store is None or ht:
+                    return False
+                return bool(_sp_j.get("hop_restart") or _sh_j.get("locked")
+                            or (_keep_after_from is not None and _j > _keep_after_from))
+
             def _batch_preencode_rest(start_j):
                 # Batch-encode upcoming independent hops while Qwen3-VL is hot
                 # in VRAM so we avoid repeated 32B <-> 24GB DiT model swaps.
@@ -10397,7 +10446,7 @@ class _HandTieClipsImpl:
                 # next section's previs depends on this section's closing hop.
                 if dry or previs_only or swap or windowed:
                     return
-                if not (ht or (str(pin_to_qwen) == "off" and hop_store is None)):
+                if not (ht or str(pin_to_qwen) == "off"):
                     return
                 if start_j >= n:
                     return
@@ -10414,6 +10463,8 @@ class _HandTieClipsImpl:
                         _compiled_specs[_j] = _sp_j
                     _cur_ps = _sp_j["prev_subjects"]
                     _sh_j = shots[_j] or {}
+                    if _cache_may_serve(_j, _sp_j, _sh_j):
+                        break
                     if _sh_j.get("locked") or _j < replay_before or _j in _ht_pre_ref2va:
                         continue
                     if ht and _jsi in ht_windows and _build_hop_payload is not None and hop_store is not None:
@@ -10469,7 +10520,7 @@ class _HandTieClipsImpl:
                 if include_hop is not None:
                     _add_hop_specs(include_hop)
                 if (not dry and not previs_only and not swap and not windowed
-                        and (ht or (str(pin_to_qwen) == "off" and hop_store is None))
+                        and (ht or str(pin_to_qwen) == "off")
                         and start_j < n):
                     _cur_ps = set(init_subjects)
                     for _j in range(start_j, n):
@@ -10483,6 +10534,8 @@ class _HandTieClipsImpl:
                             _compiled_specs[_j] = _sp_j
                         _cur_ps = _sp_j["prev_subjects"]
                         _sh_j = shots[_j] or {}
+                        if _cache_may_serve(_j, _sp_j, _sh_j):
+                            break
                         if _sh_j.get("locked") or _j < replay_before or _j in _ht_pre_ref2va:
                             continue
                         if ht and _jsi in ht_windows and _build_hop_payload is not None and hop_store is not None:
@@ -11619,7 +11672,7 @@ class _HandTieClipsImpl:
                                    **({"ht_windows": [hop_payload["head"], hop_payload["tail"]],
                                        "ht_previs_key": ht_previs_keys.get(ht_pos[i][0])}
                                       if ht else {})},
-                                  latent=this_sampled)
+                                  latent=this_sampled, background=True)
                     hop_store.set_pointer(
                         str(shot.get("id") or f"shot{i + 1}"), hop_key)
                     # Go on with what a hit returns: a chained hand-tie section

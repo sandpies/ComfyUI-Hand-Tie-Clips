@@ -25,6 +25,7 @@ import hashlib
 import json
 import os
 import sys
+import threading
 import time
 
 import av
@@ -342,24 +343,69 @@ class HopStore:
         self.root = str(root)
         self.budget = float(budget_gb) * (1024 ** 3)
         self.fps = int(fps)
+        self._writes = []   # background put() threads, joined by _drain()
         os.makedirs(self.root, exist_ok=True)
+
+    def _drain(self):
+        """Wait for every background put() of this store. Every read calls it
+        first, so a hop written in the background is never read half-made."""
+        while self._writes:
+            self._writes.pop(0).join()
 
     # -- paths ------------------------------------------------------------
     def _p(self, key, ext):
         return os.path.join(self.root, key + ext)
 
     def has(self, key):
+        self._drain()
         return all(os.path.exists(self._p(key, e))
                    for e in (VIDEO_EXT, AUDIO_EXT, META_EXT))
 
     # -- write ------------------------------------------------------------
-    def put(self, key, imgs, wav, sr, meta=None, latent=None):
+    def put(self, key, imgs, wav, sr, meta=None, latent=None, background=False):
         """imgs: float [N,H,W,3] in 0..1 on cpu. wav: float [.., C, S].
 
         `latent` is this hop's sampler output and is optional; see the comment
         at the write below for why storing it is what makes the cache useful
         past hop 1.
+
+        background=True: snapshot everything now (16-bit frames, sound, latent
+        copy) and run the FFV1 encode on a thread, so the ~10 s lossless write
+        of a 15 s hop runs under the next hop's sampling instead of before it.
+        The caller may change or free `imgs` the moment this returns. A failed
+        background write is reported and the hop simply is not cached.
         """
+        self._drain()   # one write in flight at most: bounded RAM, ordered files
+        if background:
+            n = int(imgs.shape[0])
+            u16 = np.empty(tuple(imgs.shape), dtype=np.uint16)
+            src = imgs.detach()
+            for s0 in range(0, n, 16):
+                u16[s0:s0 + 16] = _q16(src[s0:s0 + 16].cpu())
+            wav_np = wav.detach().cpu().contiguous().numpy().astype(np.float32)
+            packed = _latent_to_flat(latent) if latent is not None else None
+            lat_note = (None if latent is None or packed is not None else
+                        "latent is not representable without pickling")
+
+            def _job():
+                try:
+                    self._write(key, u16, wav_np, sr, meta, packed, lat_note)
+                except Exception as e:  # noqa: BLE001
+                    print(f"[{TAG}] background cache write of hop {key[:8]} failed "
+                          f"({e}); that hop is not cached", flush=True)
+            th = threading.Thread(target=_job, name=f"htc-hop-cache-{key[:8]}", daemon=False)
+            th.start()
+            self._writes.append(th)
+            return None
+        packed = _latent_to_flat(latent) if latent is not None else None
+        lat_note = (None if latent is None or packed is not None else
+                    "latent is not representable without pickling (unrecognised "
+                    "samples container, or a non-scalar non-tensor member)")
+        return self._write(key, imgs, wav.detach().cpu().contiguous().numpy().astype(np.float32),
+                           sr, meta, packed, lat_note)
+
+    def _write(self, key, imgs, wav_np, sr, meta, packed, lat_note):
+        """The disk half of put(). `imgs` is float frames or a uint16 array."""
         n, hgt, wid = int(imgs.shape[0]), int(imgs.shape[1]), int(imgs.shape[2])
         # The .part suffix defeats extension-based format detection, so the
         # muxer is named explicitly. Writing to .part and renaming on success
@@ -377,7 +423,8 @@ class HopStore:
                 chunk = 16
                 for s0 in range(0, n, chunk):
                     s1 = min(n, s0 + chunk)
-                    u16 = _q16(imgs[s0:s1].detach().cpu())
+                    u16 = (imgs[s0:s1] if isinstance(imgs, np.ndarray)
+                           else _q16(imgs[s0:s1].detach().cpu()))
                     for k in range(s1 - s0):
                         frame = av.VideoFrame.from_ndarray(u16[k], format=PIX_FMT)
                         for packet in stream.encode(frame):
@@ -395,8 +442,7 @@ class HopStore:
             raise RuntimeError(f"{TAG}: FFV1 encode failed for hop {key}: {e}") from e
         os.replace(vid_tmp, self._p(key, VIDEO_EXT))
 
-        np.save(self._p(key, AUDIO_EXT),
-                wav.detach().cpu().contiguous().numpy().astype(np.float32))
+        np.save(self._p(key, AUDIO_EXT), wav_np)
 
         # The sampler latent, not just the decoded frames. Without it a cache
         # hit leaves the caller's `prev_sampled` empty, so the *next* hop
@@ -407,15 +453,11 @@ class HopStore:
         # actively worse than off. Optional and best-effort: a hop whose latent
         # will not serialise is still worth caching for its frames, it just
         # cannot seed a latent join.
-        if latent is not None:
+        if packed is not None or lat_note:
             tmp = self._p(key, LATENT_EXT + ".part")
             try:
-                packed = _latent_to_flat(latent)
                 if packed is None:
-                    raise ValueError(
-                        "latent is not representable without pickling "
-                        "(unrecognised samples container, or a non-scalar "
-                        "non-tensor member)")
+                    raise ValueError(lat_note)
                 flat, st_meta = packed
                 _st_save(flat, tmp, metadata=st_meta)
                 os.replace(tmp, self._p(key, LATENT_EXT))
@@ -444,6 +486,7 @@ class HopStore:
     PENDING_EXT = ".pending" + LATENT_EXT
 
     def put_pending(self, key, latent):
+        self._drain()
         try:
             for fn in os.listdir(self.root):
                 if fn.endswith(self.PENDING_EXT) and fn != key + self.PENDING_EXT:
@@ -465,6 +508,7 @@ class HopStore:
             return False
 
     def get_pending(self, key):
+        self._drain()
         path = self._p(key, self.PENDING_EXT)
         if not os.path.exists(path):
             return None
@@ -478,6 +522,7 @@ class HopStore:
             return None
 
     def drop_pending(self, key):
+        self._drain()
         try:
             os.remove(self._p(key, self.PENDING_EXT))
         except OSError:
@@ -575,6 +620,7 @@ class HopStore:
         768p hop holds 24 small frames instead of the ~3 GB float copy `get()`
         builds.
         """
+        self._drain()
         info = self.meta(key)
         if info is None or not self.has(key):
             return None
@@ -606,6 +652,7 @@ class HopStore:
 
     def audio(self, key):
         """`(waveform numpy, sample_rate)` of a cached hop, or None."""
+        self._drain()
         info = self.meta(key)
         if info is None or not self.has(key):
             return None
@@ -613,6 +660,7 @@ class HopStore:
 
     def meta(self, key):
         """The entry's meta JSON, or None. Reads no frames."""
+        self._drain()
         try:
             with open(self._p(key, META_EXT), encoding="utf-8") as fh:
                 data = json.load(fh)
@@ -630,6 +678,7 @@ class HopStore:
         return os.path.join(self.root, "ptr_" + safe + ".json")
 
     def set_pointer(self, name, key):
+        self._drain()
         with open(self._ptr(name), "w", encoding="utf-8") as fh:
             json.dump({"key": key, "written": time.time()}, fh)
 
@@ -643,6 +692,7 @@ class HopStore:
 
     # -- housekeeping -----------------------------------------------------
     def entries(self):
+        self._drain()
         out = []
         for fn in os.listdir(self.root):
             if not fn.endswith(VIDEO_EXT):

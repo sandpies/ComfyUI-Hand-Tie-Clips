@@ -323,7 +323,11 @@ def _start_basalt(model_file=None, ctx_size=None):
     exe = os.path.join(root, "bin", "basalt.exe")
     argv = [py, "-m", "serve.server", "--engine-bin", exe, "--model", model,
             "--host", "127.0.0.1", "--port", _server_port("basalt"),
-            "--max-context", str(ctx), "--kv", "nvfp4",
+            "--max-context", str(ctx), "--kv", "nvfp4", "--drafter", "mtp",
+            # Fast reload for HTC unload/reload cycles: skip the redundant 17.5 GiB
+            # page-locked RAM expert mirror (all experts already fit in 5090 VRAM)
+            # and avoid 64-slot / 4 GiB checkpoint-pool allocation overhead.
+            "--mmap-experts", "--max-running", "4", "--checkpoint-pool-mib", "256",
             # 0.5.7 refuses a bare --vision; dynamic = the encoder waits in RAM and
             # visits the card per picture (docs/models/qwen38-27b.md), no standing VRAM.
             "--vision", "dynamic",
