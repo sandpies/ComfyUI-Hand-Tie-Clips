@@ -6408,6 +6408,37 @@ def _calibrate_overlap_latent(sampled, pin_latent, overlap_n, hop_no=0, stats=Tr
 # overlap that is trimmed anyway. Kept behind this switch, never deleted.
 SEAM_BRIDGE = False
 
+# Restart lead-in (12-12). A restart hop with no start image is a bare Ref2VA
+# generate, and H3 often opens it on the place plate's own composition (the
+# figure centred, full length) for ~0.3 s before cutting or moving to the framing
+# the beat asks for: Nukero v6.3 restart hops 3 and 13, reproduced on their seeds
+# in 1-hop A/Bs, and not removed by any wording tried (sheet labels, the cut line,
+# framing first and timed from 00:00.000). So a restart renders this many extra
+# frames at its head, its beat times and its song window move later by the same
+# amount, and the head is dropped right after decode, before anything caches,
+# measures or writes it. 17 = one H3 block (1 + 4 x 4 frames), so the drop sits on
+# the latent grid the upsampler's stitch needs; the openings ran 6-8 frames at
+# 24 fps. Costs ~10% more sampling on restart hops only. Not applied with a start
+# image (that pin IS frame 0), under sand_tie takes, SWAP, hand_tie, a dialogue
+# lock, or the chain's own upsample (its stitch restarts the latent run at every
+# restart, so a head drop there would need decoded-frame trimming). 0 = off.
+RESTART_LEAD_IN = 17
+
+_TIMESTAMP_RE = re.compile(r"(?<![\d:.])(\d{2}):(\d{2})\.(\d{3})(?![\d])")
+
+
+def _shift_timestamps(text, seconds):
+    """Move every `MM:SS.mmm` time in a beat later by `seconds` (restart lead-in)."""
+    shift_ms = int(round(float(seconds) * 1000.0))
+    if not text or shift_ms <= 0:
+        return text
+
+    def _one(m):
+        ms = (int(m.group(1)) * 60 + int(m.group(2))) * 1000 + int(m.group(3)) + shift_ms
+        return "%02d:%02d.%03d" % (ms // 60000, (ms // 1000) % 60, ms % 1000)
+
+    return _TIMESTAMP_RE.sub(_one, text)
+
 
 def _bridge_motion_seam(master_imgs, seam_idx, keep_n, pre_n=16, post_n=28):
     """Smooth any residual end-of-clip tail dip and opening rebound across `seam_idx`.
@@ -9318,6 +9349,17 @@ class _HandTieClipsImpl:
                 _wt_window = False
             if ht or _wt_window:
                 hop_is_start = True
+            # Restart lead-in: see RESTART_LEAD_IN.
+            _lead = (int(RESTART_LEAD_IN)
+                     if (hop_restart and int(RESTART_LEAD_IN) > 0 and not ht and not _wt_window
+                         and not swap and start_image is None and dlg is None
+                         and not upsample_on)
+                     else 0)
+            if _lead:
+                render_length += _lead
+                print(f"[{TAG}] hop {i + 1}: restart lead-in: renders {render_length}f, "
+                      f"drops the first {_lead} (beat times +{_lead / float(FPS):.3f}s)",
+                      flush=True)
             if hop_restart:
                 print(f"[{TAG}] hop {i + 1}: ANCHOR RESTART -- start image is "
                       f"frame 0, the previous hop is not relayed", flush=True)
@@ -9893,6 +9935,9 @@ class _HandTieClipsImpl:
             # bury both. Applied here, before the key and the encode, so the
             # cache, info and the upsampler all see the same text. Empty
             # strings leave the block byte-identical, so old keys still hit.
+            if _lead:
+                # The delivered hop starts _lead frames into the render.
+                block = _shift_timestamps(block, _lead / float(FPS))
             _pre = str(prompt_prefix or "").strip()
             _suf = str(prompt_suffix or "").strip()
             if _pre:
@@ -9905,7 +9950,7 @@ class _HandTieClipsImpl:
 
             return {
                 "block": block, "shot": shot, "hop_length": hop_length,
-                "_xtra": _xtra, "render_length": render_length,
+                "_xtra": _xtra, "_lead": _lead, "render_length": render_length,
                 "hop_restart": hop_restart, "hop_is_start": hop_is_start,
                 "hop_start": hop_start,
                 "hop_trims": hop_trims, "_wt_window": _wt_window,
@@ -10227,6 +10272,7 @@ class _HandTieClipsImpl:
             shot = _sp["shot"]
             hop_length = _sp["hop_length"]
             _xtra = _sp["_xtra"]
+            _lead = int(_sp.get("_lead") or 0)
             render_length = _sp["render_length"]
             hop_restart = _sp["hop_restart"]
             hop_start = _sp["hop_start"]
@@ -11148,6 +11194,11 @@ class _HandTieClipsImpl:
                     _t0, _t1 = _alock.hop_audio_window_s(
                         i, hop_length, overlap_n, FPS,
                         lengths=lengths, start_at=hop_starts)
+                    if _lead:
+                        # The lead-in renders before the hop's place in the song,
+                        # so its window opens that much earlier; the trim after
+                        # decode puts the hop back on the master clock.
+                        _t0 = max(0.0, _t0 - _lead / float(FPS))
                     _parts = _latents.from_dict(latent)
                     if _parts is None or len(_parts) < 2:
                         raise RuntimeError(
@@ -11538,6 +11589,15 @@ class _HandTieClipsImpl:
                 imgs = imgs.contiguous().cpu()
                 wav = audio["waveform"].contiguous().cpu()
                 sr = int(audio["sample_rate"])
+                if _lead:
+                    # Restart lead-in: the head is never delivered, cached or
+                    # measured. `sampled` keeps it (the next hop pins on the tail;
+                    # the upsampler drops it via "drop").
+                    _ls = _audio_samples(_lead, sr)
+                    imgs = imgs[_lead:].contiguous()
+                    wav = wav[..., _ls:].contiguous()
+                    print(f"[{TAG}] hop {i + 1}: dropped the {_lead}-frame restart lead-in "
+                          f"({_ls} audio samples); delivers {int(imgs.shape[0])}f", flush=True)
                 audio = {"waveform": wav, "sample_rate": sr}
                 if (swap and _remake_cond_ready[0] and _swap_src_audio[0] is not None
                         and _swap_amode[0] in ("keep_clip_audio", "master_audio_lock")):
@@ -11914,7 +11974,8 @@ class _HandTieClipsImpl:
                     "audio": (_up[1] if _up and len(_up) == 2 else None),
                     "cond": up_cond,
                     "start": not hop_trims,
-                    "drop": int(overlap_n) if (hop_trims and not ht) else 0,
+                    "drop": (int(overlap_n) if (hop_trims and not ht)
+                             else 0),   # the lead-in is off under upsample (see RESTART_LEAD_IN)
                     "frames": int(keep_n),
                     # pin_only caches the REFINED latent, not the delivered one
                     "stand_in": bool(cached is not None

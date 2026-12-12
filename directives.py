@@ -98,6 +98,16 @@ AXES = ("join", "camera", "framing", "pace", "tail")
 # keeps this constant as the explicit new-place line.
 HARD_CUT_NEW_PLACE = "A clean cut opens a new scene."
 
+# 2026-12-12: a RESTART hop (anchor=restart) gets no join sentence at all. A restart
+# is a fresh generate with nothing before frame 0, so a sentence asking for a cut
+# makes H3 invent a shot to cut out of: Nukero v6.3 restart hops 3 and 13 opened on
+# ~0.3 s of a centred full-body wide in the place plate's own composition, then cut
+# to the directed framing. Same-seed 1-hop A/B (flashab_h3*/h13*): with the line,
+# hop 3 cut at frame 16; without it, no cut (it pushed in to the close framing in
+# one move); hop 13 was unchanged either way. Hop 1 never had the line and never
+# did this. The cut itself is the master's join. True restores the old wording.
+RESTART_CUT_LINE = False
+
 # Applied when a shot names no value for the axis. Only `tail` carries one:
 # every other axis is legitimately "unspecified", but an unspecified tail is
 # what lets the clip settle onto the reference image.
@@ -334,7 +344,10 @@ def compile_shot(shot, hop_index, establish=None):
             return body
         beat = flatten_official_continue(body)
         prose = ""
-    lead = directive_prose(dirs, hop_index, axes=("join", "camera", "framing", "pace"))
+    restart = str((shot or {}).get("anchor") or "") == "restart"
+    lead_axes = (("camera", "framing", "pace") if (restart and not RESTART_CUT_LINE)
+                 else ("join", "camera", "framing", "pace"))
+    lead = directive_prose(dirs, hop_index, axes=lead_axes)
     tail = directive_prose(dirs, hop_index, axes=("tail",))
 
     parts = []
