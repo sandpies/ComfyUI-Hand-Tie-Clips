@@ -212,6 +212,9 @@ class HTCSaveVideo(io.ComfyNode, _HTCSaveVideoImpl):
             node_id='HTCSaveVideo',
             display_name='HTC Save Video (long-form)',
             category="Hand Tie Clips",
+            description="Saves long clips as mp4 without the RAM blow-up of the stock CreateVideo -> SaveVideo tail: "
+                "frames are converted and encoded on the GPU a few at a time (NVENC when available), with "
+                "optional frame generation, the soundtrack, and a keyframe on every hard cut.",
             is_output_node=True,
             inputs=[
                 io.Image.Input(

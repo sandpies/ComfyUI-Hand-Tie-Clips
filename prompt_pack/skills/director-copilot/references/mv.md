@@ -64,10 +64,12 @@ H3 will not cut every 0.8 s, so take the shape, not the numbers:
 - **Singing on chosen shots only.** The same to-lens rap clause on every shot reads as "cut, sing,
   cut, sing". Effect and interaction shots carry no mouth line.
 - **An effect on every hop from hop 1.** Pick one `fx.json` effect per hop that lands on a named
-  move or beat. Effects that start only mid-song leave the opening plain.
+  move or beat. Effects that start only mid-song leave the opening plain. Pick from the render-proven `fx_kinetic_*`
+  set first: [kinetic_fx](kinetic_fx.md) gives each one's cadence and prompt wording, and the laws they
+  need (music-only soundscape, cuts that jump angle + pose + backdrop, every panel directed on every
+  grid return).
 
 ## 3. The song's rules
-
 - **No `<d>` lines.** The song drives the mouths. Write who sings and how ("raps fast, his eyes on
   the lens, his lips shaping every word"). A performer may look at the lens; "into the camera"
   reads as travel toward it and pulls the shot in.

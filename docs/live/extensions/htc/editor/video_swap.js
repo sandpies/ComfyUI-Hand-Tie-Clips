@@ -135,13 +135,99 @@ export function createVideoSwap(node, { onWritten } = {}) {
         kind: "video",
         get: () => String(wVideo?.value || ""),
         set: (v) => {
-            commit(node, wVideo, v);
+            const cleanV = String(v || "").trim();
+            commit(node, wVideo, cleanV);
             if (wStart) commit(node, wStart, 0);
+            if (wEnd) commit(node, wEnd, 0);
+            if (!cleanV && wDesc) commit(node, wDesc, "");
+            renderClipAnalysisBar();
         },
         title: "Reference clip. Same file as MEDIA slot 1.",
     });
     cell.appendChild(pick.root);
     body.appendChild(cell);
+
+    /* Shared Clip -> Beats OpenCV analysis bar (synced with Write tab) */
+    const CLIP_ANALYSIS_PROP = "h3_clip_analysis_v1";
+    const CLIP_ANALYSIS_LS = "htc_clip_analysis_v1";
+    function readSharedClipAnalysis() {
+        const curVid = String(wVideo?.value || "").trim();
+        if (!curVid) return null;
+        const np = node?.properties?.[CLIP_ANALYSIS_PROP];
+        if (np && typeof np === "object" && String(np._video_file || "").trim() === curVid) return np;
+        try {
+            const raw = typeof localStorage !== "undefined" ? localStorage.getItem(CLIP_ANALYSIS_LS) : null;
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === "object" && String(parsed._video_file || "").trim() === curVid) return parsed;
+            }
+        } catch (_) {}
+        return null;
+    }
+    function writeSharedClipAnalysis(data) {
+        if (node) {
+            node.properties = node.properties || {};
+            if (data) node.properties[CLIP_ANALYSIS_PROP] = data;
+            else delete node.properties[CLIP_ANALYSIS_PROP];
+        }
+        try {
+            if (typeof localStorage !== "undefined") {
+                if (data) localStorage.setItem(CLIP_ANALYSIS_LS, JSON.stringify(data));
+                else localStorage.removeItem(CLIP_ANALYSIS_LS);
+            }
+        } catch (_) {}
+    }
+
+    const clipSyncRow = el("div", "h3e-writer-row");
+    clipSyncRow.style.cssText = "align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border:1px solid rgba(255,255,255,0.1);border-radius:6px;background:rgba(0,0,0,0.18);";
+    const clipSyncLbl = el("span", "h3e-draft-meta", "Clip analysis: none yet (optional — feeds OpenCV cuts & motion telemetry into Swap)");
+    const analyzeClipBtn = button("▶ Analyze / Refresh Beats",
+        "Run 30-FPS OpenCV cut/fade/dissolve + camera telemetry extraction (shared with Scribe Clip -> Beats)",
+        async () => {
+            const vf = String(wVideo?.value || "").trim();
+            if (!vf) { say("Pick clip 1 first.", "error"); return; }
+            analyzeClipBtn.disabled = true;
+            say(`Analyzing ${vf} via OpenCV + VLM…`, "hint");
+            try {
+                const inS = Number(wStart?.value) || 0;
+                const outS = Number(wEnd?.value) || 0;
+                const r = await fetch("/h3_ref_chain/sandtie/extract_video", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ video_file: vf, in_sec: inS, out_sec: outS, auto_wake: true }),
+                });
+                const j = await r.json();
+                if (!r.ok || !j?.ok) throw new Error(j?.error || "Clip analysis failed.");
+                j._video_file = vf;
+                j._in_s = inS;
+                j._out_s = outS;
+                writeSharedClipAnalysis(j);
+                renderClipAnalysisBar();
+                say(`Clip analyzed: ${(j.beats || []).length} beats, ${(j.cuts || []).length} cut(s) (${j.made_of || "live_action"}). Ready for Swap!`, "hint");
+            } catch (err) {
+                say(String(err?.message || err), "error");
+            } finally {
+                analyzeClipBtn.disabled = false;
+            }
+        });
+    clipSyncRow.append(clipSyncLbl, analyzeClipBtn);
+    body.appendChild(clipSyncRow);
+
+    function renderClipAnalysisBar() {
+        const ev = readSharedClipAnalysis();
+        if (ev) {
+            const nBeats = Array.isArray(ev.beats) ? ev.beats.length : 0;
+            const nCuts = Array.isArray(ev.cuts) ? ev.cuts.length : 0;
+            const made = ev.made_of ? ` · ${ev.made_of}` : "";
+            clipSyncLbl.textContent = `✓ Shared Clip Analysis: ${Number(ev.duration_s || 0).toFixed(1)}s · ${nBeats} beats · ${nCuts} cut(s)${made}`;
+        } else {
+            const vf = String(wVideo?.value || "").trim();
+            clipSyncLbl.textContent = vf
+                ? `Clip ready (${vf}) · click Analyze Beats to feed OpenCV cuts & telemetry into Swap`
+                : "Pick clip 1 above (or hand off from Write → Clip → Beats)";
+        }
+    }
+    renderClipAnalysisBar();
 
     // Ordered left-to-right identity list. 1 tag = single swap (<Subject 1>);
     // 2+ tags = multi-person swap (<Subject 1..N> assigned left to right).
@@ -1120,7 +1206,26 @@ export function createVideoSwap(node, { onWritten } = {}) {
     });
     const whoRow = el("div", "h3e-writer-row");
     whoRow.append(whoInput);
-    paintBox.append(samRow, castWrap, paintRow, whoRow, paintPrevWrap, pinnedRow);
+    /* Unified Pin Workflow Switcher: Full-Frame Paint (Solo) vs SAM3 Crop->Paint->Stitch (Multi-Person) */
+    let pinMode = (selectedTags.length >= 2 || trackState) ? "sam3" : "full";
+    const pinModeRow = el("div", "h3e-writer-row");
+    pinModeRow.style.cssText = "gap:6px;align-items:center;margin-bottom:4px;";
+    const pinModeLbl = el("span", "h3e-chips-label", "PIN WORKFLOW");
+    const pinFullBtn = button("Full-Frame Paint (Solo / Viggle)", "Viggle keyframe auto-pick & full-frame paint", () => { pinMode = "full"; syncPinModeUI(); });
+    const pinSamBtn = button("SAM3 Crop → Paint → Stitch (Multi-Person)", "Track numbered cast boxes with SAM3, crop-paint each, and stitch cleanly", () => { pinMode = "sam3"; syncPinModeUI(); });
+    pinModeRow.append(pinModeLbl, pinFullBtn, pinSamBtn);
+    function syncPinModeUI() {
+        const isSam = pinMode === "sam3";
+        samRow.style.display = isSam ? "" : "none";
+        castWrap.style.display = isSam ? "" : "none";
+        paintRow.style.display = isSam ? "none" : "";
+        whoRow.style.display = isSam ? "none" : "";
+        pinFullBtn.className = isSam ? "h3e-btn" : "h3e-btn h3e-btn-accent";
+        pinSamBtn.className = isSam ? "h3e-btn h3e-btn-accent" : "h3e-btn";
+    }
+    syncPinModeUI();
+
+    paintBox.append(pinModeRow, samRow, castWrap, paintRow, whoRow, paintPrevWrap, pinnedRow);
     body.appendChild(paintBox);
 
     const status = el("div", "h3e-note h3e-writer-status");
@@ -1371,7 +1476,10 @@ export function createVideoSwap(node, { onWritten } = {}) {
                     pins: [String(pinsInput.value || "").trim(), paintedPinsText(paintedPins)]
                         .filter(Boolean).join(", "),
                     painted_pins: paintedPins.map((p) => ({ frame_idx: p.frame_idx, tag: p.tag })),
-                    cuts: Array.isArray(trackState?.cuts) ? trackState.cuts : [],
+                    cuts: (Array.isArray(trackState?.cuts) && trackState.cuts.length)
+                        ? trackState.cuts
+                        : (Array.isArray(readSharedClipAnalysis()?.cut_frames) ? readSharedClipAnalysis().cut_frames : []),
+                    extracted_video: readSharedClipAnalysis() || null,
                     include_raw_sheets: Boolean(includeRawChk.checked),
                 }),
             });
@@ -1399,6 +1507,7 @@ export function createVideoSwap(node, { onWritten } = {}) {
     function render() {
         fillIdentity();
         pick.render?.();
+        renderClipAnalysisBar();
         syncActiveBox();
     }
 

@@ -3,10 +3,41 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## 4.0.0 hotfixes — 2026-11-17 to 2026-12-12
+## 4.0.0 hotfixes — 2026-11-17 to 2026-12-13
 
-Twelve hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
+Thirteen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
 The newest is first.
+
+### Hotfix 13 — 2026-12-13
+- **Downloads tab.** A new last tab in the panel lists every file each feature needs and marks
+  what you already have (a HandTie or CleanTie checkpoint counts for the base model). One click
+  downloads a missing file into the right model folder; downloads resume after a restart and
+  are checked against their sha256 before they are moved into place. On the RUN and SWAP tabs
+  a small drawer opens when a setting needs a file you don't have; nothing downloads until you
+  click. Same list from a terminal: `python htc_fetch.py` (status, `--dry-run`, `--links`,
+  `--from-workflow your_graph.json`). Files hosted on Civitai (the uncensored RedQW2.1 Image
+  Forge model) need your free Civitai API key once. [docs/MODELS.md](docs/MODELS.md) has the
+  details.
+- **Restart hops open on their own shot.** A restart without a start image sometimes showed
+  about 0.3 s of the place picture's framing and then cut to the directed shot. Restarts now
+  open on the framing you wrote.
+- **Storyboard Forge tab.** Plan panels from a cast picture (and a room picture), paint them one
+  at a time with an image model, reroll any panel, and stitch a storyboard sheet that the
+  writer turns into a moving shot.
+- **SandTie: Kinetic & Editorial FX.** About 30 new `fx_kinetic_*` effects (triptychs, contact
+  sheets, mirror slices, xerox and thermal flashes, film burns, VHS and CRT looks, glass and
+  mercury wipes, type slams and more), each tested on real renders, plus kinetic style presets
+  and ready-made combos. With music on, a kinetic effect leaves `overall_soundscape` empty so
+  the track isn't buried, unless you ask for foley.
+- **SandTie: footsteps sound right.** Bare "footsteps" made H3 add hard heel clicks even on bare
+  feet. The writer and the presets now name the sole and the floor.
+- **SandTie: True-POV and less reference bleed**, a shared Clip Inspector (scrub, cut marks,
+  editable beats) in Scribe, Standard and SWAP, and a tidier Standard tab (brief on top,
+  one-line Reference Bible bar, wired references alone can start a plan).
+- **Tooltips.** H3 Token LoRA's panel rows had no hover help: the LoRA A/B/C file rows, the
+  foot controls, Add LoRA, and every setting of added slots D, E, ... Each now has one, naming
+  its own slot letter. The SAM3 people tracker,
+  Tone Compensate and Save Video got the descriptions they were missing.
 
 ### Hotfix 12 — 2026-12-12
 - **Token LoRA on current ComfyUI.** ComfyUI now runs each H3 block's feed-forward in two

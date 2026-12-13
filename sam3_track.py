@@ -86,16 +86,24 @@ class HTCSam3Track(io.ComfyNode):
             node_id="HTCSam3Track",
             display_name="HTC SAM3 People Track (SWAP)",
             category="Hand Tie Clips",
+            description="Finds and follows every person through one shot of a clip with SAM 3.1, so the SWAP "
+                "tab can show who is who and which person each shot pin swaps. The SWAP tab builds and "
+                "queues this node for you; you rarely need to wire it by hand.",
             is_output_node=True,
             inputs=[
                 io.Model.Input("model", tooltip="SAM3 (sam3.1_multiplex_fp16) from Load Checkpoint."),
                 io.Conditioning.Input("conditioning", tooltip='CLIPTextEncode of "person" with the SAM3 clip.'),
                 io.String.Input("video", default="", tooltip="A clip in input/h3_refs."),
-                io.Float.Input("start_s", default=0.0, min=0.0, max=36000.0, step=0.01),
-                io.Float.Input("end_s", default=0.0, min=0.0, max=36000.0, step=0.01),
+                io.Float.Input("start_s", default=0.0, min=0.0, max=36000.0, step=0.01,
+                               tooltip="Where the shot starts in the clip, in seconds."),
+                io.Float.Input("end_s", default=0.0, min=0.0, max=36000.0, step=0.01,
+                               tooltip="Where the shot ends, in seconds. 0 = to the end of the clip."),
                 io.String.Input("aspect", default="", tooltip="The SWAP render's aspect: frames are cropped like the pins."),
-                io.Int.Input("max_objects", default=6, min=1, max=16),
-                io.Float.Input("threshold", default=0.5, min=0.05, max=0.95, step=0.01),
+                io.Int.Input("max_objects", default=6, min=1, max=16,
+                             tooltip="Most people to follow at once. Raise it for crowd shots; extra slots cost time."),
+                io.Float.Input("threshold", default=0.5, min=0.05, max=0.95, step=0.01,
+                               tooltip="How sure SAM3 must be that something is a person. Lower finds small or "
+                                       "half-hidden people but may pick up statues or posters; higher misses them."),
             ],
             outputs=[io.String.Output(display_name="track_json")],
         )

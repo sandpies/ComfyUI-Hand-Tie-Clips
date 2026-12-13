@@ -898,6 +898,9 @@ class HTCToneCompensate(io.ComfyNode, _HTCToneCompensateImpl):
             node_id='HTCToneCompensate',
             display_name='H3 Tone Compensate',
             category="Hand Tie Clips",
+            description="Matches the colour and brightness of one clip to an earlier one, for chains you build "
+                "by hand. The H3 Ref2VA Chain node does this itself (tone_compensate), so you only need this "
+                "node outside it.",
             inputs=[
                 io.Image.Input('source', tooltip="The earlier clip."),
                 io.Image.Input('target', tooltip="The clip to correct."),

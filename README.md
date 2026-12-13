@@ -142,7 +142,7 @@ git clone https://github.com/sandpies/ComfyUI-Hand-Tie-Clips.git
 
 ### What each feature needs
 
-The Starter note lists the files a plain chain run loads. Everything else is optional; **[`docs/MODELS.md`](docs/MODELS.md)** gives every file, link and folder.
+The Starter note lists the files a plain chain run loads. Everything else is optional; **[`docs/MODELS.md`](docs/MODELS.md)** gives every file, link and folder. The panel's **Downloads** tab (or `python htc_fetch.py`) shows what you have and fetches what is missing, checked and into the right folder.
 
 | Feature | Needs |
 |---|---|
@@ -153,7 +153,7 @@ The Starter note lists the files a plain chain run loads. Everything else is opt
 | **RefMod cut-outs** | SAM in `models/sams` (+ `segment_anything`), or `pip install rembg` |
 | **RefMod Shots → Sheet, beat editor, steering dials** | Nothing to download (dials are built on first use with `clip` wired) |
 | **Studio song generation** | YuE2 nodes + `yue2_3b_int8_convrot` (`checkpoints`); SheetSage2 for song → sheet |
-| **Lip-sync `auto:vocals`, song Listen, `dialogue_lock` drafts** | HDemucs and/or Whisper, fetched once by hand (the pack never downloads them) |
+| **Lip-sync `auto:vocals`, song Listen, `dialogue_lock` drafts** | HDemucs and/or Whisper, fetched once from the Downloads tab or `python htc_fetch.py audio` |
 | **`face_pass`** | YuNet (232 KB, downloads itself) + `opencv-python` |
 
 <details>

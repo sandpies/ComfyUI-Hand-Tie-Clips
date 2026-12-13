@@ -130,7 +130,8 @@ The user may enter at any stage. Start there, but get what the skipped stages wo
 before writing beats. Look things up as you need them: [techniques](references/techniques.md) (what
 each camera move, shot, angle, lens, light and edit is for and what the model draws instead),
 [comedy](references/comedy.md) for a sitcom or comic scene, [adult](references/adult.md) for an
-adult piece.
+adult piece, [kinetic_fx](references/kinetic_fx.md) for MV and editorial effects proven on real renders
+(which `fx_kinetic_*` ids land, how to prompt each, the audio and hard-cut laws they need).
 
 ## One take or many places
 

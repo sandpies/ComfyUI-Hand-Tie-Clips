@@ -77,11 +77,13 @@ export class Panel {
                 if (this.linked(real)) { this.refresh(); return; }
                 real.value = v;
                 real.callback?.(v);
-            }, { ...real.options });
+            }, { ...real.options, tooltip: this.specTip(name) });
             view.label = name === "other_keys" ? "Other keys" : (name === "adaln_fix" ? "AdaLN fix" : "Add mode");
             return { real, view };
         }).filter(Boolean);
-        this.addBtn = this.ui("button", "Add LoRA", null, () => this.add());
+        this.addBtn = this.ui("button", "Add LoRA", null, () => this.add(), {
+            tooltip: "Adds another slot (D, E, ...) with its own video / audio / reference / text strengths. " +
+                "Slots are applied in order on this node; chain a second node to stack even more." });
         for (const w of [this.extrasW, this.disabledW]) {
             const cb = w.callback;
             w.callback = (...a) => { cb?.apply(w, a); this.load(); };
@@ -101,7 +103,17 @@ export class Panel {
     ui(type, name, value, callback, options = {}) {
         const w = this.node.addWidget(type, name, value, callback, { ...options, serialize: false });
         w.serialize = false;
+        // UI-only widgets have no entry in the node definition, so the frontend's
+        // hover tooltip would be empty: it reads widget.tooltip first.
+        if (options.tooltip) w.tooltip = options.tooltip;
         return w;
+    }
+
+    /** Tooltip of a real input from the node definition (V1 or frontend shape). */
+    specTip(name) {
+        const d = this.node.constructor?.nodeData;
+        const spec = d?.inputs?.[name] ?? d?.input?.required?.[name] ?? d?.input?.optional?.[name];
+        return (Array.isArray(spec) ? spec[1]?.tooltip : spec?.tooltip) || "";
     }
 
     linked(w) {
@@ -119,7 +131,7 @@ export class Panel {
         slot.row = extra ? file : this.ui("combo", `${L} row`, file.value, (v) => {
             file.value = v;
             file.callback?.(v);
-        }, { ...file.options });
+        }, { ...file.options, tooltip: this.specTip(`lora_${L.toLowerCase()}`) });
         slot.row.label = `LoRA ${L}`;
         this.decorate(slot);
         return slot;
@@ -244,15 +256,22 @@ export class Panel {
             made.push(w);
             return w;
         };
-        const file = add("combo", "lora_name", { ...this.byName.get("lora_c").options });
+        const p = L.toLowerCase();
+        // Slot C's wording, retargeted at this letter (C's tooltips name "LoRA C" and "c_video").
+        const tip = (name) => this.specTip(name).replace(/\bLoRA C\b/g, `LoRA ${L}`)
+            .replace(/\bc_(video|audio|reference|text|refiner)\b/g, `${p}_$1`)
+            .replace("(adds to A/B's text", "(adds to the earlier slots' text");
+        const file = add("combo", "lora_name", { ...this.byName.get("lora_c").options,
+            tooltip: `LoRA ${L}, one more LoRA with its own per-token strengths. None = off.` });
         const settings = FIELDS.map((f, i) => {
             const tpl = this.byName.get(`c_${f}`);
-            const w = add(tpl.type, f, { ...tpl.options });
+            const w = add(tpl.type, f, { ...tpl.options, tooltip: tip(`c_${f}`) });
             w.label = `${L} ${LABELS[i]}`;
             return w;
         });
         const all = add("toggle", "all_tokens", { on: "all tokens", off: "skip",
-            tooltip: "This slot's parts that cannot be split by token: apply everywhere at 1.0, or skip." });
+            tooltip: `LoRA ${L}'s parts that cannot be split by token (timestep / AdaLN, norms, final layer): ` +
+                "all tokens applies them everywhere at 1.0, skip leaves them out." });
         all.label = `${L} Other keys`;
         settings.push(all);
         this.slots.push(this.makeSlot(L, file, settings, true));

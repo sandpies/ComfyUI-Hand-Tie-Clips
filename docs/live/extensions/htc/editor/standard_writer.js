@@ -29,7 +29,7 @@ function commit(node, w, value) {
     }
 }
 
-export function createStandardWriter(node, { onWritten } = {}) {
+export function createStandardWriter(node, { onWritten, onOpenSwap } = {}) {
     const root = el("details", "h3e-section h3e-writer h3e-standard");
     const sum = el("summary", null);
     sum.appendChild(el("span", "h3e-title", "STANDARD"));
@@ -198,7 +198,8 @@ export function createStandardWriter(node, { onWritten } = {}) {
     function syncButtons() {
         const hasBlock = Boolean(blockBox.value.trim());
         const hasPlan = Boolean(planBox.value.trim());
-        const hasBriefOrDials = Boolean(brief.value.trim() || personal?.hasActiveDials?.());
+        const hasRefs = Boolean(hop1Rows().length || startImage());
+        const hasBriefOrDials = Boolean(brief.value.trim() || personal?.hasActiveDials?.() || hasRefs);
         planBtn.disabled = busy || !hasBriefOrDials;
         writeBtn.disabled = busy || !hasPlan;
         acceptBtn.disabled = busy || !hasBlock;
@@ -238,10 +239,11 @@ export function createStandardWriter(node, { onWritten } = {}) {
                 isBusy: () => busy,
                 onRefsChanged: () => renderMode(),
                 onDialsChanged: () => syncButtons(),
+                onOpenSwap,
             });
             syncButtons();
         }
-    }).catch(() => {});
+    }).catch((err) => { console.error("[HTC] sandtie_ui mount failed:", err); });
 
     function previousHopContext() {
         if (node.properties?.[MODE_PROP] !== "shots") return "";

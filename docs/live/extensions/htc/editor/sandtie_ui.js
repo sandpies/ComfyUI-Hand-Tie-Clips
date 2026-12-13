@@ -220,6 +220,48 @@ const MSEL_CSS = `
 }
 .h3st-vdrop video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .h3st-vdrop-hint { font-size: 9.5px; line-height: 1.15; padding: 2px 4px; white-space: pre-line; }
+.h3st-qsearch-wrap { position: relative; flex: 1 1 260px; min-width: 180px; }
+.h3st-qsearch-inp { width: 100%; font-size: var(--h3-fs-sm); padding: 4px 8px; }
+.h3st-qsearch-drop {
+    position: absolute; left: 0; right: 0; top: calc(100% + 3px); z-index: 90;
+    background: var(--h3-panel); border: 1px solid var(--h3-accent); border-radius: 7px;
+    max-height: 260px; overflow-y: auto; box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+}
+.h3st-qsearch-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 9px; border-bottom: 1px solid var(--h3-border-soft); cursor: pointer;
+    font-size: var(--h3-fs-sm); color: var(--h3-text);
+}
+.h3st-qsearch-item:hover { background: color-mix(in srgb, var(--h3-accent) 14%, var(--h3-panel)); }
+.h3st-qbadge {
+    flex: 0 0 auto; font-size: 9.5px; font-weight: 700; text-transform: uppercase;
+    padding: 1px 5px; border-radius: 4px; background: var(--h3-sunken); color: var(--h3-muted);
+    border: 1px solid var(--h3-border-soft);
+}
+.h3st-qbadge.is-combo { color: var(--h3-accent); border-color: color-mix(in srgb, var(--h3-accent) 45%, transparent); }
+.h3st-qbadge.is-fx { color: #f472b6; border-color: rgba(244,114,182,0.4); }
+.h3st-qbadge.is-style { color: #38bdf8; border-color: rgba(56,189,248,0.4); }
+.h3st-combo-drawer {
+    background: var(--h3-sunken); border: 1px solid var(--h3-border-soft); border-radius: 7px;
+    padding: 8px; display: flex; flex-direction: column; gap: 6px;
+}
+.h3st-combo-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 5px; max-height: 210px; overflow-y: auto; scrollbar-width: thin; padding-right: 2px;
+}
+.h3st-combo-card {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 6px;
+    background: var(--h3-panel); border: 1px solid var(--h3-border-soft); border-radius: 6px;
+    padding: 6px 8px; cursor: pointer; text-align: left; color: var(--h3-text);
+    font-size: 11px; line-height: 1.28; transition: border-color 0.12s;
+}
+.h3st-combo-card:hover { border-color: var(--h3-accent); background: color-mix(in srgb, var(--h3-accent) 10%, var(--h3-panel)); }
+.h3st-combo-card.is-active { border-color: var(--h3-accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h3-accent) 40%, transparent); }
+.h3st-guard-pill {
+    font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
+    color: #34d399; background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.35);
+    margin-left: auto;
+}
 `;
 
 function ensureMselStyle() {
@@ -233,6 +275,58 @@ function ensureMselStyle() {
 }
 
 export const BUILTIN_DIAL_COMBOS = [
+    { id: "__builtin_editorial_minimax_vogue_flash", label: "📰 Editorial: High-Fashion Magazine Cover, Strobe Cutouts & 3-Row Triptych (15-20s, 16:9)", values: { style: "style_kinetic_editorial_typography_reel", fx: "fx_kinetic_magazine_poster_inset, fx_kinetic_pure_black_cutout_flash", music: "french_touch_filter_house_120", sound_mode: "pure_bgm", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_punk_zine_xerox", label: "🖨️ Editorial: Punk Zine Xerox Halftone, Ripped-Paper Wipe & Type Slam (15-20s, 16:9)", values: { style: "style_kinetic_editorial_typography_reel", fx: "fx_kinetic_xerox_halftone_flash, fx_kinetic_ripped_paper_wipe", music: "drift_phonk_cowbell_135", sound_mode: "pure_bgm", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_editorial_contact_sheet_runway", label: "🎞️ Editorial: 2×2 Live Contact-Sheet Runway & Mirror-Slice Split (15-20s, 16:9)", values: { fx: "fx_kinetic_contact_sheet_2x2, fx_kinetic_mirror_slice_panels", music: "club_house_124", sound_mode: "pure_bgm", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "sly", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_polaroid_y2k_scrapbook", label: "📸 Editorial: Polaroid Instant-Photo Stack & Die-Cut Sticker Scrapbook (15-20s, 16:9)", values: { fx: "fx_kinetic_polaroid_frame_stack, fx_kinetic_diecut_sticker_pop", music: "city_pop_80s_112", sound_mode: "pure_bgm", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "warm", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_35mm_kodak_burn_reel", label: "🎞️ Editorial: Full-Bleed 35mm Film-Burn & Red Scanline Ghost Lookbook (15-20s, 16:9)", values: { fx: "fx_kinetic_35mm_sprocket_burn, fx_kinetic_scanline_ghost_trail", music: "kpop_sensual_velvet_rnb_98", sound_mode: "pure_bgm", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sly", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_cyber_xray_thermal", label: "🌡️ Editorial: Dark Avant-Garde Thermal FLIR & Blueprint Wireframe Scan (15-20s, 16:9)", values: { fx: "fx_kinetic_thermal_flir_flash, fx_kinetic_blueprint_wireframe_scan", music: "cyberpunk_industrial_128", sound_mode: "pure_bgm", motion: "brisk", energy: "peak", expression: "stoic", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_90s_crt_vhs_cctv", label: "📺 Editorial: 90s Curved CRT Channel-Flip & VHS Tracking Tear (15-20s, 16:9)", values: { fx: "fx_kinetic_crt_channel_flip, fx_kinetic_vhs_rec_tracking_tear", music: "dark_synth_bass_90", sound_mode: "pure_bgm", motion: "natural", energy: "steady", expression: "natural", expr_read: "sly", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_manga_comic_fisheye", label: "💥 Editorial: Diagonal Comic-Book Panels & Rotoscope Neon Trace (15-20s, 16:9)", values: { fx: "fx_kinetic_comic_diagonal_panels, fx_kinetic_rotoscope_neon_trace", music: "sakuga_anime_rock_165", sound_mode: "pure_bgm", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_mv_crimson_strobe_kpop", label: "⚡ MV FX: CRIMSON STROBE — 3-Row Triptych, Black Cutout & Red Ghost (20s, 16:9)", values: { style: "style_kinetic_editorial_typography_reel", fx: "fx_kinetic_3row_triptych", music: "kpop_sensual_velvet_rnb_98", sound_mode: "pure_bgm", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "sly", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_mv_pop_sticker_y2k_kpop", label: "🏷️ MV FX: POP STICKER — Rotoscope Neon, Die-Cut Stickers & Lens Poke (20s, 16:9)", values: { fx: "fx_kinetic_diecut_sticker_pop", music: "kpop_siren_hyperpop_jersey_136", sound_mode: "pure_bgm", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_mv_chrome_cyber_kpop", label: "💧 MV FX: CHROME CYBER — Whip-Zoom, Kaleidoscope & Liquid Mercury (20s, 16:9)", values: { fx: "fx_kinetic_liquid_mercury_wipe", music: "kpop_whiplash_runway_electro_128", sound_mode: "pure_bgm", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_mv_superstar_type_slam_kpop", label: "🔤 MV FX: SUPERSTAR — Foreground Type Slams & Diagonal Comic Split (20s, 16:9)", values: { fx: "fx_kinetic_foreground_type_slam", music: "club_house_124", sound_mode: "pure_bgm", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_kinetic_editorial_typography_reel", label: "⚡ Kinetic Strobe Reel: Editorial Typography, Cutouts & Forced-Perspective", values: { style: "style_kinetic_editorial_typography_reel", music: "drift_phonk_cowbell_135", sound_mode: "pure_bgm", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_optical_mask_whip_pan_reel", label: "🔭 Optical Mask Reel: Binocular Eyepiece HUD & Whip-Pan Field Cuts", values: { style: "style_optical_mask_whip_pan", camera: "whip_pan_transition", music: "tech_product_100", motion: "brisk", energy: "charged", expression: "natural", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_print_to_3d_popup_card", label: "📦 Print-to-3D Card: Rolled Poster → Die-Cut Hang-Tag Pop-Out", values: { style: "style_print_to_3d_popup_card", camera: "push_in", music: "french_touch_filter_house_120", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "sly", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_interactive_ui_to_world", label: "🎮 Interactive UI → World: Arcade Menu Cursor, Loading Bar & 3D HUD", values: { style: "style_interactive_ui_to_world", camera: "orbit_push", music: "cyberpunk_edgerunner_hyper_synth_136", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_arcade_fighter_vs", label: "🥊 Game UI: Arcade Fighter Select → 3D Arena Brawl & K.O. (15-20s, 16:9)", values: { style: "style_game_arcade_fighter_vs", music: "sakuga_anime_rock_165", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_spyro_collectathon_3d", label: "💎 Game UI: Spyro-Style 3D Collectathon Portal & Gem HUD (15-20s, 16:9)", values: { style: "style_game_spyro_collectathon_3d", music: "city_pop_80s_112", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_gta_openworld_heist", label: "🚗 Game UI: GTA Heist Lobby → Satellite Drop-In & Wanted HUD (15-20s, 16:9)", values: { style: "style_game_gta_openworld_heist", music: "dark_synth_bass_90", motion: "brisk", energy: "charged", expression: "natural", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_game_split_fiction_coop", label: "⚡ Game UI: Split-Screen Co-Op Dual-World → Unified Merge 3DCG (15-20s, 16:9)", values: { style: "style_game_split_fiction_coop", music: "cyberpunk_edgerunner_hyper_synth_136", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_elden_ring_boss", label: "⚔️ Game UI: Soulsborne Fog-Gate Boss Arena & GREAT ENEMY FELLED (15-20s, 16:9)", values: { style: "style_game_elden_ring_boss", music: "ufotable_orchestral_taiko_choir_140", motion: "brisk", energy: "peak", expression: "stoic", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_game_persona5_stylish_rpg", label: "🃏 Game UI: Persona-Style Turn-Based Menu & All-Out Attack (15-20s, 16:9)", values: { style: "style_game_persona5_stylish_rpg", music: "french_touch_filter_house_120", motion: "max", energy: "peak", expression: "vivid", expr_read: "sly", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_cyberpunk2077_netrunner", label: "🦾 Game UI: Cyberpunk Netrunner Scanner & Quickhack Visor (15-20s, 16:9)", values: { style: "style_game_cyberpunk2077_netrunner", music: "cyberpunk_industrial_128", motion: "brisk", energy: "charged", expression: "stoic", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_game_zelda_botw_openworld", label: "🌿 Game UI: Cel-Shaded Open-World Paraglider & Stamina Wheel (15-20s, 16:9)", values: { style: "style_game_zelda_botw_openworld", music: "ethereal_shoegaze_dream_95", motion: "natural", energy: "steady", expression: "vivid", expr_read: "warm", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_game_mario_kart_arcade_racer", label: "🏎️ Game UI: Arcade Kart Garage, Item Roulette & Drift Boost (15-20s, 16:9)", values: { style: "style_game_mario_kart_arcade_racer", music: "hyperpop_glitch_dance_145", motion: "max", energy: "peak", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_jet_set_radio_skate", label: "🛹 Game UI: Cel-Shaded Street-Skate Trick Combo & Graffiti HUD (15-20s, 16:9)", values: { style: "style_game_jet_set_radio_skate", music: "cyberpunk_edgerunner_hyper_synth_136", motion: "max", energy: "peak", expression: "vivid", expr_read: "sly", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_fortnite_battle_royale", label: "🪂 Game UI: Battle Royale Sky-Drop Glider & Victory Royale (15-20s, 16:9)", values: { style: "style_game_fortnite_battle_royale", music: "club_house_124", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_valorant_tactical_fps", label: "🎯 Game UI: Tactical Hero FPS Agent Select & ACE Banner (15-20s, 16:9)", values: { style: "style_game_valorant_tactical_fps", music: "john_wick_club_techno_132", motion: "max", energy: "peak", expression: "stoic", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_game_cod_warzone_tactical", label: "🪖 Game UI: Military FPS Loadout Drop, Tac-Visor & Exfil (15-20s, 16:9)", values: { style: "style_game_cod_warzone_tactical", music: "dark_cello_thriller_pulse_90", motion: "brisk", energy: "charged", expression: "stoic", expr_read: "tense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_game_minecraft_voxel_craft", label: "⛏️ Game UI: Voxel Block-World 3x3 Craft Grid & Hotbar (15-20s, 16:9)", values: { style: "style_game_minecraft_voxel_craft", music: "music_acoustic_indie_folk_86", motion: "natural", energy: "steady", expression: "natural", expr_read: "warm", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_game_genshin_gacha_rpg", label: "✨ Game UI: Anime Action RPG Wish-Pull & Elemental Burst (15-20s, 16:9)", values: { style: "style_game_genshin_gacha_rpg", music: "anime_orchestral_choir_148", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_tekken_3d_fighter", label: "🥋 Game UI: 3D Martial Arts Fighter Stage-Break & Rage Art (15-20s, 16:9)", values: { style: "style_game_tekken_3d_fighter", music: "industrial_dark_metal_130", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_need_for_speed_drift", label: "🔥 Game UI: Midnight Street Racer Garage & Nitrous Drift (15-20s, 16:9)", values: { style: "style_game_need_for_speed_drift", music: "drift_phonk_cowbell_135", motion: "max", energy: "peak", expression: "stoic", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_resident_evil_horror", label: "🔦 Game UI: Survival Horror Attache-Case & Laser-Sight HUD (15-20s, 16:9)", values: { style: "style_game_resident_evil_horror", music: "dark_cello_thriller_pulse_90", motion: "slow", energy: "calm", expression: "subtle", expr_read: "tense", life: "natural", talk_mode: "silent" } },
+    { id: "__builtin_game_metal_gear_stealth", label: "📦 Game UI: Tactical Espionage Codec Call & Radar Cone HUD (15-20s, 16:9)", values: { style: "style_game_metal_gear_stealth", music: "cyberpunk_industrial_midtempo_105", motion: "natural", energy: "steady", expression: "stoic", expr_read: "tense", life: "natural", talk_mode: "silent" } },
+    { id: "__builtin_game_red_dead_western", label: "🤠 Game UI: Wild West Dead-Eye Target-Tagging & Bounty HUD (15-20s, 16:9)", values: { style: "style_game_red_dead_western", music: "music_cinematic_cello_tension_92", motion: "natural", energy: "charged", expression: "stoic", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_game_monster_hunter_hunt", label: "🐉 Game UI: Giant Monster Hunt Smithy & Aerial Mount HUD (15-20s, 16:9)", values: { style: "style_game_monster_hunter_hunt", music: "taiko_war_drums_138", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_animal_crossing_cozy", label: "🏝️ Game UI: Cozy Island Phone Menu & Dialogue Bubble (15-20s, 16:9)", values: { style: "style_game_animal_crossing_cozy", music: "bossa_nova_sunset_88", motion: "slow", energy: "calm", expression: "vivid", expr_read: "warm", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_game_pokemon_monster_battle", label: "⚡ Game UI: Monster-Tamer Turn-Based Battle & Capture Ball (15-20s, 16:9)", values: { style: "style_game_pokemon_monster_battle", music: "sakuga_anime_rock_165", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_overwatch_hero_shooter", label: "🛡️ Game UI: Hero Shooter Ultimate 100% & Play-of-the-Game (15-20s, 16:9)", values: { style: "style_game_overwatch_hero_shooter", music: "epic_hybrid_110", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_helldivers_orbital_drop", label: "🚀 Game UI: Co-Op Orbital Hellpod Drop & Stratagem Codes (15-20s, 16:9)", values: { style: "style_game_helldivers_orbital_drop", music: "ufotable_orchestral_taiko_choir_140", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_hades_isometric_rogue", label: "🔥 Game UI: Isometric Mythic Roguelike Boon Cards & Dash (15-20s, 16:9)", values: { style: "style_game_hades_isometric_rogue", music: "shamisen_taiko_battle_132", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_devil_may_cry_stylish", label: "🗡️ Game UI: Stylish Hack-and-Slash SSS Style-Rank Meter (15-20s, 16:9)", values: { style: "style_game_devil_may_cry_stylish", music: "industrial_dark_metal_130", motion: "max", energy: "peak", expression: "vivid", expr_read: "sly", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_ddr_rhythm_arcade", label: "🎵 Game UI: Neon Arcade Rhythm Dance Stage & PERFECT! HUD (15-20s, 16:9)", values: { style: "style_game_ddr_rhythm_arcade", music: "hyperpop_glitch_dance_145", motion: "max", energy: "peak", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_baldur_crpg_dice", label: "🎲 Game UI: Fantasy CRPG Dialogue Wheel & 3D D20 Roll (15-20s, 16:9)", values: { style: "style_game_baldur_crpg_dice", music: "piano_cello_65", motion: "natural", energy: "steady", expression: "vivid", expr_read: "tense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_game_fifa_sports_broadcast", label: "⚽ Game UI: Pro Sports Broadcast HUD & Slow-Mo Goal Replay (15-20s, 16:9)", values: { style: "style_game_fifa_sports_broadcast", music: "club_house_124", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_subway_runner_916", label: "🏃 Vertical Game UI: Endless City Runner 3-Lane Dash & Hoverboard (15-20s, 9:16)", values: { style: "style_game_subway_runner_916", music: "hyperpop_glitch_dance_145", motion: "max", energy: "peak", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_mobile_gacha_summon_916", label: "🌟 Vertical Game UI: Mobile Gacha Rainbow SSR Pull & Ultimate (15-20s, 9:16)", values: { style: "style_game_mobile_gacha_summon_916", music: "anime_orchestral_choir_148", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_vertical_shmup_arcade_916", label: "👾 Vertical Game UI: Retro Bullet-Hell Arcade Cabinet & Boss Bar (15-20s, 9:16)", values: { style: "style_game_vertical_shmup_arcade_916", music: "cyberpunk_edgerunner_hyper_synth_136", motion: "max", energy: "peak", expression: "stoic", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_mobile_rhythm_tiles_916", label: "🎹 Vertical Game UI: Mobile 4-Lane Rhythm Tap Stage & FEVER HUD (15-20s, 9:16)", values: { style: "style_game_mobile_rhythm_tiles_916", music: "kpop_hyper_hype_train_134", motion: "max", energy: "peak", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_game_mobile_fashion_dressup_916", label: "👗 Vertical Game UI: Mobile Dress-Up Studio Wheel & Runway Score (15-20s, 9:16)", values: { style: "style_game_mobile_fashion_dressup_916", music: "french_touch_filter_house_120", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "sly", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_game_mobile_card_clash_916", label: "🃏 Vertical Game UI: Mobile Arena Card-Drop Summon & 3-Crown Win (15-20s, 9:16)", values: { style: "style_game_mobile_card_clash_916", music: "epic_hybrid_110", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
     { id: "__builtin_noir_rainy_cafe_confession", label: "SFW Noir Drama: Rainy Corner Café Quiet Confession", values: { style: "h3_astro_cinema", camera: "table_two_shot_profile_to_single", place: "cafe_rain_window", light: "soft_natural_window", wardrobe: "tailored_black_blazer_trousers", talkstyle: "earnest_dramatic_confession", ambience: "cafe", music: "piano_cello_65", colour: "kodak_vision3_500t", motion: "slow", energy: "calm", expression: "subtle", expr_read: "tense", life: "natural" } },
     { id: "__builtin_ultrareal_daylight_matte_169", label: "🎞️ Ultra-Realism Rig: Raw Matte Skin, North Window & 35mm Grain (16:9)", values: { style: "style_ultrareal_matte_35mm", camera: "push_in", place: "plate_real_lived_in_living_room_sofa", light: "light_ultrareal_north_window_matte", lens: "cam_cooke_anamm_raw_50mm", colour: "colour_ultrareal_kodak_250d_grain", fx: "fx_ultrareal_35mm_celluloid_grain", fx_timing: "from_start", ambience: "room_tone", motion: "natural", energy: "calm", expression: "subtle", expr_read: "warm", life: "natural" } },
     { id: "__builtin_ultrareal_night_practical_916", label: "📷 Ultra-Realism Rig: Raw Sensor Portrait, Single Lamp & Grain (9:16)", values: { style: "style_ultrareal_raw_sensor_doc", camera: "handheld", place: "plate_real_night_bedside_lamp_bedroom", light: "light_ultrareal_single_practical_raw", lens: "cam_cooke_anamm_raw_50mm", colour: "colour_ultrareal_neutral_rec709", fx: "fx_ultrareal_35mm_celluloid_grain", fx_timing: "from_start", ambience: "room_tone", motion: "natural", energy: "calm", expression: "subtle", expr_read: "warm", life: "natural" } },
@@ -586,6 +680,7 @@ function createSandTieCore(node, {
     standalone = false,
     onApplyStandalone = null,
     onDialsChanged = null,
+    onOpenSwap = null,
     legacyButtons = null,
 }) {
     ensureMselStyle();
@@ -711,8 +806,18 @@ function createSandTieCore(node, {
     brandLeft.append(brandTitle, activeCountPill);
 
     const comboSel = el("select", "h3e-select");
-    comboSel.style.maxWidth = "190px";
+    comboSel.style.display = "none";
     comboSel.title = "Load a built-in or saved SandTie preset combo";
+    let activeComboId = "";
+    const comboDrawerBtn = button(`⚡ Combos (${BUILTIN_DIAL_COMBOS.length})`, "Browse categorized built-in & saved SandTie combos", () => {
+        const open = comboDrawer.hidden;
+        comboDrawer.hidden = !open;
+        comboDrawerBtn.classList.toggle("h3st-chip-on", open);
+        if (open) {
+            renderComboDrawer();
+            comboFilterInp.focus();
+        }
+    });
     const saveComboBtn = button("+ Save", "Save active dials as a custom combo", saveUserCombo);
     const delComboBtn = button("×", "Delete selected saved combo", deleteUserCombo);
     const surpriseBtn = button("Surprise Roll", "Domain-locked & aspect-safe creative roll (excludes multi-hop-only join rigs)", runSurpriseRoll);
@@ -722,8 +827,190 @@ function createSandTieCore(node, {
     const resetBtn = button("Reset", "Reset all 19 dials (keeps switches & brief)", resetAllDials);
 
     const headRight = el("div", "h3st-row");
-    headRight.append(comboSel, saveComboBtn, delComboBtn, surpriseBtn, directorBtn, matchBtn, briefBtn, resetBtn);
+    headRight.append(comboSel, comboDrawerBtn, saveComboBtn, delComboBtn, surpriseBtn, directorBtn, matchBtn, briefBtn, resetBtn);
     headRow.append(brandLeft, headRight);
+
+    // 1B. Global Quick-Search (all Combos + all 19 Dials in one box)
+    const quickSearchRow = el("div", "h3st-row");
+    const qSearchWrap = el("div", "h3st-qsearch-wrap");
+    const qSearchInp = el("input", "h3e-writer-brief h3st-qsearch-inp");
+    qSearchInp.type = "text";
+    qSearchInp.placeholder = `🔍 Quick-Search ${BUILTIN_DIAL_COMBOS.length} Combos + 19 Dials (triptych, GTA, polaroid, rotoscope, POV, K-Pop)…`;
+    const qSearchDrop = el("div", "h3st-qsearch-drop");
+    qSearchDrop.hidden = true;
+    qSearchWrap.append(qSearchInp, qSearchDrop);
+    quickSearchRow.appendChild(qSearchWrap);
+
+    function renderQuickSearch() {
+        const q = (qSearchInp.value || "").trim().toLowerCase();
+        qSearchDrop.textContent = "";
+        if (!q) {
+            qSearchDrop.hidden = true;
+            return;
+        }
+        const hits = [];
+        let userList = [];
+        try { userList = JSON.parse(localStorage.getItem("h3_sandtie_user_combos") || "[]"); } catch {}
+        for (const c of [...userList, ...BUILTIN_DIAL_COMBOS]) {
+            const hay = `${c.label || ""} ${c.id || ""} ${Object.values(c.values || {}).join(" ")}`.toLowerCase();
+            if (hay.includes(q)) {
+                hits.push({
+                    kind: "combo",
+                    badge: c.id.startsWith("user_") ? "SAVED" : "COMBO",
+                    label: c.label,
+                    apply: () => {
+                        activeComboId = c.id;
+                        comboSel.value = c.id;
+                        applyComboValues(c.values);
+                    },
+                });
+            }
+            if (hits.length >= 8) break;
+        }
+        const allCatalog = _sharedCatalog || {};
+        for (const dk of ALL_DIAL_KEYS) {
+            const opts = Array.isArray(allCatalog[dk]) ? allCatalog[dk] : [];
+            for (const opt of opts) {
+                const hay = `${opt.label || ""} ${opt.id || ""} ${opt.group || ""} ${opt.rule || ""}`.toLowerCase();
+                if (hay.includes(q)) {
+                    hits.push({
+                        kind: dk,
+                        badge: dk.toUpperCase(),
+                        label: `${opt.label || opt.id}`,
+                        apply: () => {
+                            pushUndoSnapshot();
+                            const cur = parseMultiValue(flavors[dk]);
+                            if (!cur.includes(opt.id)) cur.push(opt.id);
+                            flavors[dk] = cur.join(", ");
+                            if (SECONDARY_DIALS.some(([sk]) => sk === dk) && secondaryDrawer.hidden) {
+                                secondaryDrawer.hidden = false;
+                                updateTrayButton();
+                            }
+                            persistFlavors();
+                            syncAllWidgets();
+                        },
+                    });
+                }
+                if (hits.length >= 18) break;
+            }
+            if (hits.length >= 18) break;
+        }
+        if (!hits.length) {
+            const empty = el("div", "h3st-qsearch-item", "No matching combo or dial option.");
+            empty.style.color = "var(--h3-muted)";
+            qSearchDrop.appendChild(empty);
+        } else {
+            for (const h of hits.slice(0, 14)) {
+                const row = el("div", "h3st-qsearch-item");
+                const txt = el("span", null, h.label);
+                const b = el("span", `h3st-qbadge${h.kind === "combo" ? " is-combo" : h.kind === "fx" ? " is-fx" : h.kind === "style" ? " is-style" : ""}`, h.badge);
+                row.append(txt, b);
+                row.addEventListener("mousedown", (e) => {
+                    e.preventDefault();
+                    h.apply();
+                    qSearchInp.value = "";
+                    qSearchDrop.hidden = true;
+                });
+                qSearchDrop.appendChild(row);
+            }
+        }
+        qSearchDrop.hidden = false;
+    }
+    qSearchInp.addEventListener("input", renderQuickSearch);
+    qSearchInp.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { qSearchInp.value = ""; qSearchDrop.hidden = true; }
+    });
+    qSearchInp.addEventListener("blur", () => { setTimeout(() => { qSearchDrop.hidden = true; }, 140); });
+
+    // 1C. Categorized Combo Browser Drawer (replaces cramped 190px select)
+    const comboDrawer = el("div", "h3st-combo-drawer");
+    comboDrawer.hidden = true;
+    const COMBO_CATS = [
+        ["all", "All"],
+        ["mv", "⚡ MV / Kinetic"],
+        ["game", "🎮 Game UI"],
+        ["kpop", "💃 K-Pop / Dance"],
+        ["action", "⚔️ Action / Fight"],
+        ["cinema", "🎬 Cinema / Drama"],
+        ["stage", "🔥 Stage / Explicit"],
+        ["saved", "⭐ Saved"],
+    ];
+    let activeComboCat = "all";
+    const comboCatRow = el("div", "h3st-row");
+    const comboFilterInp = el("input", "h3e-writer-brief");
+    comboFilterInp.type = "text";
+    comboFilterInp.style.cssText = "flex:1 1 150px;font-size:var(--h3-fs-xs);padding:3px 7px;";
+    comboFilterInp.placeholder = "Filter combos…";
+    const comboGrid = el("div", "h3st-combo-grid");
+    const comboCatBtns = {};
+
+    function classifyCombo(c) {
+        if (c.id.startsWith("user_")) return "saved";
+        const id = (c.id || "").toLowerCase();
+        const lb = (c.label || "").toLowerCase();
+        const vs = c.values || {};
+        if (id.includes("_game_") || String(vs.style || "").startsWith("style_game_")) return "game";
+        if (id.includes("_editorial_") || id.includes("_mv_") || id.includes("kinetic") || id.includes("optical_mask") || id.includes("print_to_3d") || id.includes("interactive_ui")) return "mv";
+        if (id.includes("kpop") || id.includes("duet") || id.includes("dance") || lb.includes("k-pop") || lb.includes("dance")) return "kpop";
+        if (vs.combat || id.includes("fight") || id.includes("uber_") || id.includes("boxing") || id.includes("corridor")) return "action";
+        if (vs.explicit || vs.fetish || id.includes("stage_") || id.includes("pov_")) return "stage";
+        return "cinema";
+    }
+
+    function renderComboDrawer() {
+        let userList = [];
+        try { userList = JSON.parse(localStorage.getItem("h3_sandtie_user_combos") || "[]"); } catch {}
+        const all = [...userList, ...BUILTIN_DIAL_COMBOS];
+        const q = (comboFilterInp.value || "").trim().toLowerCase();
+        for (const [ck, b] of Object.entries(comboCatBtns)) {
+            b.classList.toggle("h3st-chip-on", ck === activeComboCat);
+        }
+        comboGrid.textContent = "";
+        const filtered = all.filter((c) => {
+            if (activeComboCat !== "all" && classifyCombo(c) !== activeComboCat) return false;
+            if (!q) return true;
+            return `${c.label || ""} ${c.id || ""} ${Object.values(c.values || {}).join(" ")}`.toLowerCase().includes(q);
+        });
+        if (!filtered.length) {
+            comboGrid.appendChild(el("div", "h3e-note", "No combos match this filter."));
+            return;
+        }
+        for (const c of filtered) {
+            const card = el("div", `h3st-combo-card${c.id === activeComboId ? " is-active" : ""}`);
+            const lbl = el("span", null, c.label);
+            card.appendChild(lbl);
+            if (c.id.startsWith("user_")) {
+                const del = button("×", "Delete saved combo", (e) => {
+                    e.stopPropagation();
+                    comboSel.value = c.id;
+                    deleteUserCombo();
+                    renderComboDrawer();
+                });
+                del.style.padding = "1px 5px";
+                card.appendChild(del);
+            }
+            card.addEventListener("click", () => {
+                activeComboId = c.id;
+                comboSel.value = c.id;
+                applyComboValues(c.values);
+                comboDrawer.hidden = true;
+                comboDrawerBtn.classList.remove("h3st-chip-on");
+                renderComboDrawer();
+            });
+            comboGrid.appendChild(card);
+        }
+    }
+    for (const [ck, clbl] of COMBO_CATS) {
+        const b = button(clbl, `Filter combos: ${clbl}`, () => {
+            activeComboCat = ck;
+            renderComboDrawer();
+        });
+        comboCatBtns[ck] = b;
+        comboCatRow.appendChild(b);
+    }
+    comboCatRow.appendChild(comboFilterInp);
+    comboFilterInp.addEventListener("input", renderComboDrawer);
+    comboDrawer.append(comboCatRow, comboGrid);
 
     // 2. Switches + Writer Status bar
     const swRow = el("div", "h3st-sw-bar");
@@ -1197,38 +1484,59 @@ function createSandTieCore(node, {
     }
     secondaryGrid.appendChild(fxTimingSel);
 
-    // 4B. Mode Focus Filter Bar
+    // 4B. Workflow Lens / Mode Focus Filter Bar
     const modeFilterRow = el("div", "h3st-row");
     const FOCUS_MODES = {
-        all: { label: "All Dials", keys: null },
-        cinema: { label: "🎬 Cinema", keys: new Set(["camera", "light", "style", "place", "lens", "colour", "era"]) },
-        kpop: { label: "🎤 K-Pop / MV", keys: new Set(["camera", "light", "style", "place", "wardrobe", "pose", "colour", "fx", "music"]) },
-        action: { label: "⚔️ Action", keys: new Set(["camera", "light", "style", "place", "wardrobe", "combat", "fx", "music"]) },
-        stage: { label: "🔥 Stage", keys: new Set(["camera", "light", "style", "place", "wardrobe", "explicit", "fetish", "ambience"]) },
-        dialogue: { label: "🗣️ Dialogue", keys: new Set(["camera", "light", "place", "talkstyle", "accent", "ambience", "character"]) },
+        all: { label: "All 19 Dials", keys: null, guard: "" },
+        kpop: { label: "⚡ MV / Kinetic", keys: new Set(["fx", "style", "pose", "music", "wardrobe", "place"]), openSec: true, guard: "✓ Pure BGM (N/A) · Keep Camera/Light/Colour Auto" },
+        game: { label: "🎮 Game UI", keys: new Set(["style", "music", "place", "wardrobe", "fx"]), openSec: true, guard: "✓ 36 Game UI Worlds · Keep Camera/Light/Colour Auto" },
+        cinema: { label: "🎬 Cinema", keys: new Set(["camera", "light", "style", "place", "lens", "colour", "era"]), openSec: true, guard: "✓ Anti-Clop Footwear Foley Active" },
+        action: { label: "⚔️ Action", keys: new Set(["camera", "light", "style", "place", "wardrobe", "combat", "fx", "music"]), openSec: true, guard: "✓ Frame-0 Mid-Motion Law" },
+        stage: { label: "🔥 Stage / POV", keys: new Set(["camera", "light", "style", "place", "wardrobe", "explicit", "fetish", "ambience"]), guard: "✓ True-POV Optical Grammar Ready" },
+        dialogue: { label: "🗣️ Dialogue", keys: new Set(["camera", "light", "place", "talkstyle", "accent", "ambience", "character"]), openSec: true, guard: "✓ Spoken Foreground Priority" },
     };
     let activeFocusMode = "all";
+    try {
+        const savedFocus = localStorage.getItem("htc_sandtie_focus_v1");
+        if (savedFocus && FOCUS_MODES[savedFocus]) activeFocusMode = savedFocus;
+    } catch {}
     const modeFilterBtns = {};
-    function applyFocusMode(mKey) {
-        activeFocusMode = mKey;
-        const spec = FOCUS_MODES[mKey] || FOCUS_MODES.all;
+    const focusGuardPill = el("span", "h3st-guard-pill", "");
+    focusGuardPill.hidden = true;
+    function applyFocusMode(mKey, { userClick = false } = {}) {
+        activeFocusMode = FOCUS_MODES[mKey] ? mKey : "all";
+        try { localStorage.setItem("htc_sandtie_focus_v1", activeFocusMode); } catch {}
+        const spec = FOCUS_MODES[activeFocusMode] || FOCUS_MODES.all;
         for (const [k, btn] of Object.entries(modeFilterBtns)) {
-            btn.classList.toggle("h3st-chip-on", k === mKey);
+            btn.classList.toggle("h3st-chip-on", k === activeFocusMode);
         }
         for (const dk of ALL_DIAL_KEYS) {
             const w = dialControllers[dk]?.wrap;
             if (!w) continue;
-            const on = !spec.keys || spec.keys.has(dk);
-            w.style.opacity = on ? "1" : "0.42";
+            const hasVal = parseMultiValue(flavors[dk]).length > 0;
+            const on = !spec.keys || spec.keys.has(dk) || hasVal;
+            w.style.display = on ? "" : "none";
+            w.style.opacity = (!spec.keys || spec.keys.has(dk)) ? "1" : "0.72";
+        }
+        if (userClick && spec.openSec && secondaryDrawer.hidden) {
+            secondaryDrawer.hidden = false;
+            updateTrayButton();
+        }
+        if (spec.guard) {
+            focusGuardPill.textContent = spec.guard;
+            focusGuardPill.hidden = false;
+        } else {
+            focusGuardPill.hidden = true;
         }
     }
-    modeFilterRow.appendChild(el("span", "h3st-chips-lbl", "FOCUS"));
+    modeFilterRow.appendChild(el("span", "h3st-chips-lbl", "LENS"));
     for (const [mKey, spec] of Object.entries(FOCUS_MODES)) {
-        const b = button(spec.label, `Highlight core dials for ${spec.label}`, () => applyFocusMode(mKey));
-        if (mKey === "all") b.classList.add("h3st-chip-on");
+        const b = button(spec.label, `Highlight core dials for ${spec.label}`, () => applyFocusMode(mKey, { userClick: true }));
+        if (mKey === activeFocusMode) b.classList.add("h3st-chip-on");
         modeFilterBtns[mKey] = b;
         modeFilterRow.appendChild(b);
     }
+    modeFilterRow.appendChild(focusGuardPill);
 
     // 5. Toggle Bar for Optics Tray, Scripts Drawer, Clip->Beats Drawer & Quick Chips
     const toolRow = el("div", "h3st-row");
@@ -1522,13 +1830,188 @@ function createSandTieCore(node, {
     const extractBtn = button("Extract Beats", "Run 30-FPS OpenCV optical flow + jump-cut storyboard extractor", runVideoExtractor, "h3e-btn h3e-btn-accent");
     const extractedBadge = el("span", "h3st-pill", "No clip extracted");
     const clRow = el("div", "h3st-row");
-    clRow.append(el("strong", null, "▶ Video → Beats:"), vidDropBox, vidPickSel, vidUpBtn, vidUpInp, vidInput, inSecInp, outSecInp, extractBtn, extractedBadge);
+    const CLIP_ANALYSIS_PROP = "h3_clip_analysis_v1";
+    const CLIP_ANALYSIS_LS = "htc_clip_analysis_v1";
+
+    function syncClipWidgetsToNode(vf, inS, outS) {
+        if (!node || standalone) return;
+        const setW = (name, val) => {
+            const w = widgetByName(node, name);
+            if (!w) return;
+            w.value = val;
+            try { w.callback?.(val, node.graph?.canvas, node); } catch (_) {}
+        };
+        const cleanV = String(vf || "").trim();
+        setW("reference_video_file", cleanV);
+        setW("reference_video_start_s", Number(inS) || 0);
+        setW("reference_video_end_s", Number(outS) || 0);
+        if (!cleanV) setW("reference_video_desc", "");
+        node.graph?.setDirtyCanvas?.(true, true);
+    }
+
+    function persistSharedClipAnalysis(data) {
+        if (node) {
+            node.properties = node.properties || {};
+            if (data) node.properties[CLIP_ANALYSIS_PROP] = data;
+            else delete node.properties[CLIP_ANALYSIS_PROP];
+        }
+        try {
+            if (typeof localStorage !== "undefined") {
+                if (data) localStorage.setItem(CLIP_ANALYSIS_LS, JSON.stringify(data));
+                else localStorage.removeItem(CLIP_ANALYSIS_LS);
+            }
+        } catch (_) {}
+    }
+
+    function loadSharedClipAnalysis() {
+        const np = node?.properties?.[CLIP_ANALYSIS_PROP];
+        if (np && typeof np === "object" && np._video_file) return np;
+        try {
+            const raw = typeof localStorage !== "undefined" ? localStorage.getItem(CLIP_ANALYSIS_LS) : null;
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === "object" && parsed._video_file) return parsed;
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    const sendToSwapBtn = button("→ Swap / Remake", "Hand off this clip, trim, OpenCV cuts, telemetry, and beats to the Swap tab", () => {
+        const vf = String(vidInput.value || "").trim();
+        if (!vf) return say("Pick or drop a video clip first.", "error");
+        const inS = parseFloat(inSecInp.value || "0") || 0;
+        const outS = parseFloat(outSecInp.value || "0") || 0;
+        syncClipWidgetsToNode(vf, inS, outS);
+        if (extractedVideoData) persistSharedClipAnalysis({ ...extractedVideoData, _video_file: vf, _in_s: inS, _out_s: outS });
+        if (typeof onOpenSwap === "function") onOpenSwap();
+        else say("Synced clip + cuts to node. Open the Swap tab to continue.", "hint");
+    }, "h3e-btn h3e-btn-accent");
+
+    clRow.append(el("strong", null, "▶ Video → Beats:"), vidDropBox, vidPickSel, vidUpBtn, vidUpInp, vidInput, inSecInp, outSecInp, extractBtn, sendToSwapBtn, extractedBadge);
     clipDrawer.appendChild(clRow);
 
-    let extractedVideoData = null;
+    /* Visual Clip Inspector: scrubbable preview + OpenCV cut ticks + editable beats */
+    const clipInspector = el("div");
+    clipInspector.style.cssText = "display:none;flex-direction:column;gap:6px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.1);";
+    const clipInspectTop = el("div");
+    clipInspectTop.style.cssText = "display:grid;grid-template-columns:220px minmax(0,1fr);gap:8px;align-items:start;";
+    const clipPreviewWrap = el("div");
+    clipPreviewWrap.style.cssText = "display:flex;flex-direction:column;gap:4px;";
+    const clipPreviewVid = document.createElement("video");
+    clipPreviewVid.controls = true;
+    clipPreviewVid.muted = true;
+    clipPreviewVid.playsInline = true;
+    clipPreviewVid.style.cssText = "width:100%;max-height:130px;border-radius:6px;background:#080808;object-fit:contain;";
+    const cutTickBar = el("div");
+    cutTickBar.style.cssText = "position:relative;height:14px;border-radius:4px;background:rgba(255,255,255,0.08);overflow:hidden;";
+    const cutLegend = el("div", "h3e-hint", "Click any tick to seek to detected OpenCV cut / fade / dissolve");
+    cutLegend.style.fontSize = "10px";
+    clipPreviewWrap.append(clipPreviewVid, cutTickBar, cutLegend);
 
-    // 7. Prominent Reference Bible (open by default!)
-    let bibleOpen = true;
+    const beatCardsWrap = el("div");
+    beatCardsWrap.style.cssText = "display:flex;flex-direction:column;gap:4px;max-height:165px;overflow-y:auto;";
+    clipInspectTop.append(clipPreviewWrap, beatCardsWrap);
+    clipInspector.appendChild(clipInspectTop);
+    clipDrawer.appendChild(clipInspector);
+
+    let extractedVideoData = loadSharedClipAnalysis();
+
+    function renderClipInspector() {
+        const vf = String(vidInput.value || "").trim();
+        if (!vf || !extractedVideoData) {
+            clipInspector.style.display = "none";
+            return;
+        }
+        clipInspector.style.display = "flex";
+        const cleanBase = vf.replaceAll("\\", "/").split("/").pop();
+        const wantSrc = `/view?filename=${encodeURIComponent(cleanBase)}&subfolder=h3_refs&type=input`;
+        if (clipPreviewVid.dataset.file !== cleanBase) {
+            clipPreviewVid.dataset.file = cleanBase;
+            clipPreviewVid.dataset.triedRoot = "";
+            clipPreviewVid.src = wantSrc;
+            clipPreviewVid.onerror = () => {
+                if (!clipPreviewVid.dataset.triedRoot) {
+                    clipPreviewVid.dataset.triedRoot = "1";
+                    clipPreviewVid.src = `/view?filename=${encodeURIComponent(cleanBase)}&type=input`;
+                }
+            };
+        }
+        const dur = Math.max(0.5, Number(extractedVideoData.duration_s) || 15);
+        const inOff = parseFloat(inSecInp.value || "0") || 0;
+        cutTickBar.textContent = "";
+        const trs = Array.isArray(extractedVideoData.transitions) && extractedVideoData.transitions.length
+            ? extractedVideoData.transitions
+            : (extractedVideoData.cuts || []).map((t) => ({ t, type: "cut" }));
+        for (const tr of trs) {
+            const tSec = Number(tr?.t || 0);
+            const pct = Math.max(0, Math.min(99, (tSec / dur) * 100));
+            const kind = String(tr?.type || "cut").toLowerCase();
+            const col = kind === "fade" ? "#60a5fa" : (kind === "dissolve" ? "#c084fc" : "#eab308");
+            const tick = el("button", null, "");
+            tick.type = "button";
+            tick.title = `${kind} @ ${tSec.toFixed(2)}s (click to seek)`;
+            tick.style.cssText = `position:absolute;left:${pct}%;top:0;bottom:0;width:5px;border:none;padding:0;cursor:pointer;background:${col};opacity:0.9;`;
+            tick.addEventListener("click", () => {
+                try { clipPreviewVid.currentTime = inOff + tSec; } catch (_) {}
+            });
+            cutTickBar.appendChild(tick);
+        }
+        cutLegend.textContent = trs.length
+            ? `${trs.length} transition(s) detected · click ticks to seek (gold=cut, blue=fade, violet=dissolve)`
+            : `Single continuous take (${dur.toFixed(1)}s) · 0 cuts detected`;
+
+        beatCardsWrap.textContent = "";
+        const beats = Array.isArray(extractedVideoData.beats) ? extractedVideoData.beats : [];
+        beats.forEach((bTxt, idx) => {
+            const bRow = el("div");
+            bRow.style.cssText = "display:flex;gap:4px;align-items:center;";
+            const bInp = el("input", "h3e-input");
+            bInp.value = bTxt;
+            bInp.style.cssText = "flex:1;font-size:11px;padding:3px 6px;";
+            bInp.addEventListener("input", () => {
+                extractedVideoData.beats[idx] = bInp.value;
+                const s1Clean = String(extractedVideoData.shot1 || "").replace(/^(?:the\s+)?\[\s*shot\s+1\s*\][,:\s-]*/i, "").trim();
+                planBox.value = [s1Clean ? `[Shot 1] ${s1Clean}` : "", ...extractedVideoData.beats].filter(Boolean).join("\n");
+                persistSharedClipAnalysis(extractedVideoData);
+            });
+            const delB = button("×", "Drop this beat", () => {
+                extractedVideoData.beats.splice(idx, 1);
+                const s1Clean = String(extractedVideoData.shot1 || "").replace(/^(?:the\s+)?\[\s*shot\s+1\s*\][,:\s-]*/i, "").trim();
+                planBox.value = [s1Clean ? `[Shot 1] ${s1Clean}` : "", ...extractedVideoData.beats].filter(Boolean).join("\n");
+                persistSharedClipAnalysis(extractedVideoData);
+                renderClipInspector();
+            }, "h3e-btn");
+            delB.style.cssText = "padding:1px 6px;font-size:11px;";
+            bRow.append(bInp, delB);
+            beatCardsWrap.appendChild(bRow);
+        });
+    }
+
+    // Hydrate clip file & trim from node's reference_video_file or shared clip cache on mount
+    (() => {
+        const nodeVid = !standalone ? String(widgetByName(node, "reference_video_file")?.value || "").trim() : "";
+        const nodeIn = !standalone ? (parseFloat(widgetByName(node, "reference_video_start_s")?.value || "0") || 0) : 0;
+        const nodeOut = !standalone ? (parseFloat(widgetByName(node, "reference_video_end_s")?.value || "0") || 0) : 0;
+        if (nodeVid) {
+            vidInput.value = nodeVid;
+            if (nodeIn > 0) inSecInp.value = String(nodeIn);
+            if (nodeOut > 0) outSecInp.value = String(nodeOut);
+            if (extractedVideoData && extractedVideoData._video_file !== nodeVid) extractedVideoData = null;
+        } else if (extractedVideoData?._video_file) {
+            vidInput.value = extractedVideoData._video_file;
+            if (extractedVideoData._in_s > 0) inSecInp.value = String(extractedVideoData._in_s);
+            if (extractedVideoData._out_s > 0) outSecInp.value = String(extractedVideoData._out_s);
+        }
+        if (extractedVideoData) {
+            const madeTag = extractedVideoData.made_of ? ` · ${extractedVideoData.made_of}` : "";
+            extractedBadge.textContent = `${extractedVideoData.duration_s}s · ${(extractedVideoData.beats || []).length} beats${madeTag}`;
+            extractedBadge.className = "h3st-pill h3st-pill-ok";
+            renderClipInspector();
+        }
+    })();
+
+    // 7. Reference Bible (compact 1-line summary bar by default; 1 click to expand cards)
+    let bibleOpen = false;
     let bibleFilter = "all";
     let bibleQuery = "";
     let refBankItems = [];
@@ -1651,7 +2134,10 @@ function createSandTieCore(node, {
     vidPickSel.addEventListener("change", () => {
         vidInput.value = vidPickSel.value;
         extractedVideoData = null;
+        persistSharedClipAnalysis(null);
+        syncClipWidgetsToNode(vidPickSel.value, parseFloat(inSecInp.value || "0") || 0, parseFloat(outSecInp.value || "0") || 0);
         renderVidDropPreview();
+        renderClipInspector();
         if (vidPickSel.value) {
             extractedBadge.textContent = `Ready: ${vidPickSel.value}`;
             extractedBadge.className = "h3st-pill";
@@ -1664,11 +2150,14 @@ function createSandTieCore(node, {
         const typedV = vidInput.value.trim();
         if (extractedVideoData && extractedVideoData._video_file !== typedV) {
             extractedVideoData = null;
+            persistSharedClipAnalysis(null);
             extractedBadge.textContent = typedV ? `Ready: ${typedV}` : "No clip extracted";
             extractedBadge.className = "h3st-pill";
         }
+        syncClipWidgetsToNode(typedV, parseFloat(inSecInp.value || "0") || 0, parseFloat(outSecInp.value || "0") || 0);
         vidPickSel.value = refBankVideoFiles.includes(typedV) ? typedV : "";
         renderVidDropPreview();
+        renderClipInspector();
     });
     for (const dropTarget of [clipDrawer, vidDropBox]) {
         dropTarget.addEventListener("dragover", (e) => {
@@ -2042,7 +2531,7 @@ function createSandTieCore(node, {
                 tagInp.value = it.tag || "";
                 tagInp.placeholder = "@tag";
                 const roleSel = el("select", "h3e-select");
-                for (const rk of ["subject", "place", "prop"]) {
+                for (const rk of ["subject", "place", "prop", "storyboard"]) {
                     const o = el("option", null, rk);
                     o.value = rk;
                     roleSel.appendChild(o);
@@ -2452,6 +2941,9 @@ function createSandTieCore(node, {
             bg.appendChild(o);
         }
         comboSel.appendChild(bg);
+        const totalCombos = userList.length + BUILTIN_DIAL_COMBOS.length;
+        comboDrawerBtn.textContent = `⚡ Combos (${totalCombos})`;
+        if (!comboDrawer.hidden) renderComboDrawer();
     }
 
     function applyComboValues(vals) {
@@ -3380,7 +3872,12 @@ function createSandTieCore(node, {
         const j = await r.json();
         if (!j.ok) return say(j.error || "Video extractor failed", "error");
         j._video_file = vf;
+        j._in_s = parseFloat(inSecInp.value || "0") || 0;
+        j._out_s = parseFloat(outSecInp.value || "0") || 0;
         extractedVideoData = j;
+        syncClipWidgetsToNode(vf, j._in_s, j._out_s);
+        persistSharedClipAnalysis(j);
+        renderClipInspector();
         const madeTag = j.made_of ? ` · ${j.made_of}` : "";
         extractedBadge.textContent = `${j.duration_s}s · ${(j.beats || []).length} beats${madeTag}`;
         extractedBadge.className = "h3st-pill h3st-pill-ok";
@@ -3697,7 +4194,8 @@ function createSandTieCore(node, {
     const blockTools = el("div", "h3st-row");
     blockTools.append(telemetryPill, historySel, chainPill, tweakToggleBtn, tightenBtn, chainNextBtn, xrayToggleBtn, freshDlgBtn, copyBtn, clearBlockBtn, clearBothBtn, undoBtn);
 
-    shell.append(headRow, swRow, writerCfgDrawer, activeStrip, modeFilterRow, primaryGrid, toolRow, secondaryDrawer, perfBox, scriptsDrawer, clipDrawer, directorDrawer, tweakDrawer, xrayDrawer, bibleBox);
+    shell.append(headRow, quickSearchRow, comboDrawer, swRow, writerCfgDrawer, activeStrip, modeFilterRow, primaryGrid, toolRow, secondaryDrawer, perfBox, scriptsDrawer, clipDrawer, directorDrawer, tweakDrawer, xrayDrawer, bibleBox);
+    if (activeFocusMode !== "all") applyFocusMode(activeFocusMode);
 
     if (legacyButtons?.beforeEl && legacyButtons.beforeEl.parentElement === mountBody) {
         mountBody.insertBefore(shell, legacyButtons.beforeEl);
@@ -3793,10 +4291,11 @@ export function mountSandTieInStandard(node, ctx) {
         previousHopContext: ctx.previousHopContext,
         setBusyState: ctx.setBusyState,
         isBusy: ctx.isBusy,
+        onOpenSwap: ctx.onOpenSwap,
         standalone: false,
         onDialsChanged: ctx.onDialsChanged,
         legacyButtons: {
-            beforeEl: ctx.brief,
+            beforeEl: ctx.row,
             row: ctx.row,
             planBtn,
             writeBtn,
