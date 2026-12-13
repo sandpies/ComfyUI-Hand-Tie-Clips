@@ -91,3 +91,27 @@ Use this guide when directing music videos, kinetic editorial reels, or stylized
   - **Reactive:** the catalog's beat words across the whole shot, no single time ("rhythmic high-contrast flash cuts synced to the beat snap the studio to a jet-black cutout void and back, on every hit"; type "synced to the musical transients, punching in again on every hit"). The cutout flash fired 9 times in 4 s, one per beat at 129.6 BPM; the type slam pulsed solid to grey and back. Use it for strobe, cutout and type effects that should live with the music. A whole-shot strobe swaps black/white about twice a second: keep it to 2-4 s bursts, not whole hops.
   - Pick per shot; neither is the default.
 - **Audio Cleanliness Across Hops:** On music-driven MV hops, lock `overall_soundscape: N/A` so the music never ducks behind foley; reserve `overall_soundscape:` for narrative/dialogue/atmospheric longform hops (with footwear-matched anti-clop foley).
+
+## 5. Wave 2 — Verified In-Camera Optics, Audio Dynamics & 2-Ref Wardrobe Swap (10/10 PASS)
+
+Empirically verified on 15s `16:9` H3 Ref2VA (2026-12-13):
+
+| # | Mechanic | Dial ID | Verified Behavior & Tuning Rule |
+|---|---|---|---|
+| W2-1 | Foreground Object-Wipe Swap | `fx_kinetic_object_wipe_location_swap` | Matte-black foreground pillar or subject's palm sweeping edge-to-edge across lens swaps location seamlessly in 1 continuous take (zero hard cut). |
+| W2-2 | Bullet-Time 90° Front Arc | `sandevistan_freeze_orbit_180` | **CRITICAL:** Never combine body spin + 180° orbit (causes 360° Exorcist head-twist). Freeze a forward-facing pose (zero spin) and orbit ≤90° across front-left 45° → front-right 45° only. |
+| W2-3 | Silhouette Double-Exposure | `fx_kinetic_silhouette_double_exposure` | **STRONG PASS.** Harsh white backlight creates stark dark silhouette against pure white; moving neon traffic/clouds stay masked cleanly inside body contour. |
+| W2-4 | Practical Projector Mapping | `fx_kinetic_projector_skin_mapping` | **STRONG PASS.** Pitch-black room lit solely by front-facing projector wraps animated text, grids, and water caustics across 3D facial/body curves. |
+| W2-5 | Puddle Reflection Pull-Out | `cam_puddle_reflection_pullout` | Opens macro inside upside-down neon puddle reflection, smoothly tilts up and pulls back off asphalt onto upright subject in one take. |
+| W2-6 | Bidirectional Vertigo Zolly | `coverage_dolly_zoom_compress` / `stretch` | Keeps subject constant chest-up scale while repeating corridor architecture visibly compresses then stretches behind them. |
+| W2-7 | Snorricam Optical Lock | `snorricam` | **Hardware-Noun Leak:** Never write `"chest rig"` or `"body-mounted"` (H3 draws black GoPro straps on clothes). Describe optical torso-lock only. |
+| W2-8 | Beat-Drop Dead-Silence Cut | `music_dead_silence_bass_drop_126` | H3 natively obeys timestamped silence (`cutting abruptly to complete dead silence from 00:05.5 to 00:07.0`) before slamming back on the bass drop. |
+| W2-9 | Muffled-to-Full-Mix Handoff | `music_muffled_door_handoff_124` | H3 natively obeys timestamped acoustic filtering (low-pass muffled behind closed door → bright crystal-clear full mix on door open) with `overall_soundscape: N/A`. |
+| W2-10 | 2-Ref Snap-Cut Wardrobe Swap | `cam_wardrobe_snap_cut_swap` | Feed 2 outfit sheets of same person as `<Picture 1>` + `<Picture 2>`; hand-clap hard-cut swaps outfits cleanly across contrasting studio lighting with zero garment bleed. |
+| M1 | Persistent Binocular Mask & Whip-Pan | `style_optical_mask_whip_pan` | **PASS (tunable).** Matte-black figure-8 binocular mask + red edge HUD telemetry hold across whip-pan field locations when restated per beat. **Caveat:** switching to a `"tight studio close-up"` on the final shot triggers H3's full-bleed studio-portrait prior and drops the mask; keep medium/wide field framing or keep whip-pans inside a single `[Shot 1]`. |
+| M2 | Print-to-3D Pop-Out Hang-Tag Card | `style_print_to_3d_popup_card` | **STRONG PASS.** Rolled poster on pure matte black unfurls into collectible hang-tag card, then subject bursts physically in 3D past the flat card border with forced-perspective reach. |
+
+### Wave 2 Additional H3 Laws
+10. **Hardware-Noun Leak Law:** Never name physical camera/rig hardware (`CCTV camera`, `body-mounted chest rig`, `Snorricam harness`) in `detailed_description:` — H3 renders the hardware visibly in frame or strapped to the subject. Describe only optical behavior.
+11. **Anti-Synth Music Default:** H3 renders `"synth"`, `"synthwave"`, `"synth-pop"`, and `"arpeggios"` thin/garbled. Unless synthwave is explicitly requested, prompt organic/punchy instrumentation (808 sub-bass, slapped funk bass, live drums, electric guitar, bowed strings, piano, brass).
+12. **Bullet-Time 90° Front-Hemisphere Law:** Freeze forward-facing poses only (zero body spin) and cap bullet-time orbits to ≤90° across the front hemisphere to eliminate Exorcist head-twist warping.
