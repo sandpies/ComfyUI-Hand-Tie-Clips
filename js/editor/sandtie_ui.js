@@ -220,6 +220,48 @@ const MSEL_CSS = `
 }
 .h3st-vdrop video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .h3st-vdrop-hint { font-size: 9.5px; line-height: 1.15; padding: 2px 4px; white-space: pre-line; }
+.h3st-qsearch-wrap { position: relative; flex: 1 1 260px; min-width: 180px; }
+.h3st-qsearch-inp { width: 100%; font-size: var(--h3-fs-sm); padding: 4px 8px; }
+.h3st-qsearch-drop {
+    position: absolute; left: 0; right: 0; top: calc(100% + 3px); z-index: 90;
+    background: var(--h3-panel); border: 1px solid var(--h3-accent); border-radius: 7px;
+    max-height: 260px; overflow-y: auto; box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+}
+.h3st-qsearch-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 6px 9px; border-bottom: 1px solid var(--h3-border-soft); cursor: pointer;
+    font-size: var(--h3-fs-sm); color: var(--h3-text);
+}
+.h3st-qsearch-item:hover { background: color-mix(in srgb, var(--h3-accent) 14%, var(--h3-panel)); }
+.h3st-qbadge {
+    flex: 0 0 auto; font-size: 9.5px; font-weight: 700; text-transform: uppercase;
+    padding: 1px 5px; border-radius: 4px; background: var(--h3-sunken); color: var(--h3-muted);
+    border: 1px solid var(--h3-border-soft);
+}
+.h3st-qbadge.is-combo { color: var(--h3-accent); border-color: color-mix(in srgb, var(--h3-accent) 45%, transparent); }
+.h3st-qbadge.is-fx { color: #f472b6; border-color: rgba(244,114,182,0.4); }
+.h3st-qbadge.is-style { color: #38bdf8; border-color: rgba(56,189,248,0.4); }
+.h3st-combo-drawer {
+    background: var(--h3-sunken); border: 1px solid var(--h3-border-soft); border-radius: 7px;
+    padding: 8px; display: flex; flex-direction: column; gap: 6px;
+}
+.h3st-combo-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 5px; max-height: 210px; overflow-y: auto; scrollbar-width: thin; padding-right: 2px;
+}
+.h3st-combo-card {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 6px;
+    background: var(--h3-panel); border: 1px solid var(--h3-border-soft); border-radius: 6px;
+    padding: 6px 8px; cursor: pointer; text-align: left; color: var(--h3-text);
+    font-size: 11px; line-height: 1.28; transition: border-color 0.12s;
+}
+.h3st-combo-card:hover { border-color: var(--h3-accent); background: color-mix(in srgb, var(--h3-accent) 10%, var(--h3-panel)); }
+.h3st-combo-card.is-active { border-color: var(--h3-accent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--h3-accent) 40%, transparent); }
+.h3st-guard-pill {
+    font-size: 10.5px; padding: 2px 7px; border-radius: 999px;
+    color: #34d399; background: rgba(52,211,153,0.1); border: 1px solid rgba(52,211,153,0.35);
+    margin-left: auto;
+}
 `;
 
 function ensureMselStyle() {
@@ -233,7 +275,19 @@ function ensureMselStyle() {
 }
 
 export const BUILTIN_DIAL_COMBOS = [
-    { id: "__builtin_kinetic_editorial_typography_reel", label: "⚡ Kinetic Strobe Reel: Editorial Typography, Cutouts & Forced-Perspective", values: { style: "style_kinetic_editorial_typography_reel", music: "drift_phonk_cowbell_135", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_editorial_minimax_vogue_flash", label: "📰 Editorial: High-Fashion Magazine Cover, Strobe Cutouts & 3-Row Triptych (15-20s, 16:9)", values: { style: "style_kinetic_editorial_typography_reel", fx: "fx_kinetic_magazine_poster_inset, fx_kinetic_pure_black_cutout_flash", music: "french_touch_filter_house_120", sound_mode: "pure_bgm", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_punk_zine_xerox", label: "🖨️ Editorial: Punk Zine Xerox Halftone, Ripped-Paper Wipe & Type Slam (15-20s, 16:9)", values: { style: "style_kinetic_editorial_typography_reel", fx: "fx_kinetic_xerox_halftone_flash, fx_kinetic_ripped_paper_wipe", music: "drift_phonk_cowbell_135", sound_mode: "pure_bgm", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_editorial_contact_sheet_runway", label: "🎞️ Editorial: 2×2 Live Contact-Sheet Runway & Mirror-Slice Split (15-20s, 16:9)", values: { fx: "fx_kinetic_contact_sheet_2x2, fx_kinetic_mirror_slice_panels", music: "club_house_124", sound_mode: "pure_bgm", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "sly", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_polaroid_y2k_scrapbook", label: "📸 Editorial: Polaroid Instant-Photo Stack & Die-Cut Sticker Scrapbook (15-20s, 16:9)", values: { fx: "fx_kinetic_polaroid_frame_stack, fx_kinetic_diecut_sticker_pop", music: "city_pop_80s_112", sound_mode: "pure_bgm", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "warm", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_35mm_kodak_burn_reel", label: "🎞️ Editorial: Full-Bleed 35mm Film-Burn & Red Scanline Ghost Lookbook (15-20s, 16:9)", values: { fx: "fx_kinetic_35mm_sprocket_burn, fx_kinetic_scanline_ghost_trail", music: "kpop_sensual_velvet_rnb_98", sound_mode: "pure_bgm", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sly", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_cyber_xray_thermal", label: "🌡️ Editorial: Dark Avant-Garde Thermal FLIR & Blueprint Wireframe Scan (15-20s, 16:9)", values: { fx: "fx_kinetic_thermal_flir_flash, fx_kinetic_blueprint_wireframe_scan", music: "cyberpunk_industrial_128", sound_mode: "pure_bgm", motion: "brisk", energy: "peak", expression: "stoic", expr_read: "intense", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_90s_crt_vhs_cctv", label: "📺 Editorial: 90s Curved CRT Channel-Flip & VHS Tracking Tear (15-20s, 16:9)", values: { fx: "fx_kinetic_crt_channel_flip, fx_kinetic_vhs_rec_tracking_tear", music: "dark_synth_bass_90", sound_mode: "pure_bgm", motion: "natural", energy: "steady", expression: "natural", expr_read: "sly", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_editorial_manga_comic_fisheye", label: "💥 Editorial: Diagonal Comic-Book Panels & Rotoscope Neon Trace (15-20s, 16:9)", values: { fx: "fx_kinetic_comic_diagonal_panels, fx_kinetic_rotoscope_neon_trace", music: "sakuga_anime_rock_165", sound_mode: "pure_bgm", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_mv_crimson_strobe_kpop", label: "⚡ MV FX: CRIMSON STROBE — 3-Row Triptych, Black Cutout & Red Ghost (20s, 16:9)", values: { style: "style_kinetic_editorial_typography_reel", fx: "fx_kinetic_3row_triptych", music: "kpop_sensual_velvet_rnb_98", sound_mode: "pure_bgm", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "sly", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_mv_pop_sticker_y2k_kpop", label: "🏷️ MV FX: POP STICKER — Rotoscope Neon, Die-Cut Stickers & Lens Poke (20s, 16:9)", values: { fx: "fx_kinetic_diecut_sticker_pop", music: "kpop_siren_hyperpop_jersey_136", sound_mode: "pure_bgm", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "warm", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_mv_chrome_cyber_kpop", label: "💧 MV FX: CHROME CYBER — Whip-Zoom, Kaleidoscope & Liquid Mercury (20s, 16:9)", values: { fx: "fx_kinetic_liquid_mercury_wipe", music: "kpop_whiplash_runway_electro_128", sound_mode: "pure_bgm", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_mv_superstar_type_slam_kpop", label: "🔤 MV FX: SUPERSTAR — Foreground Type Slams & Diagonal Comic Split (20s, 16:9)", values: { fx: "fx_kinetic_foreground_type_slam", music: "club_house_124", sound_mode: "pure_bgm", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
+    { id: "__builtin_kinetic_editorial_typography_reel", label: "⚡ Kinetic Strobe Reel: Editorial Typography, Cutouts & Forced-Perspective", values: { style: "style_kinetic_editorial_typography_reel", music: "drift_phonk_cowbell_135", sound_mode: "pure_bgm", motion: "max", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
     { id: "__builtin_optical_mask_whip_pan_reel", label: "🔭 Optical Mask Reel: Binocular Eyepiece HUD & Whip-Pan Field Cuts", values: { style: "style_optical_mask_whip_pan", camera: "whip_pan_transition", music: "tech_product_100", motion: "brisk", energy: "charged", expression: "natural", expr_read: "intense", life: "alive", talk_mode: "silent" } },
     { id: "__builtin_print_to_3d_popup_card", label: "📦 Print-to-3D Card: Rolled Poster → Die-Cut Hang-Tag Pop-Out", values: { style: "style_print_to_3d_popup_card", camera: "push_in", music: "french_touch_filter_house_120", motion: "brisk", energy: "charged", expression: "vivid", expr_read: "sly", life: "hyper", talk_mode: "silent" } },
     { id: "__builtin_interactive_ui_to_world", label: "🎮 Interactive UI → World: Arcade Menu Cursor, Loading Bar & 3D HUD", values: { style: "style_interactive_ui_to_world", camera: "orbit_push", music: "cyberpunk_edgerunner_hyper_synth_136", motion: "brisk", energy: "peak", expression: "vivid", expr_read: "intense", life: "hyper", talk_mode: "silent" } },
@@ -752,8 +806,18 @@ function createSandTieCore(node, {
     brandLeft.append(brandTitle, activeCountPill);
 
     const comboSel = el("select", "h3e-select");
-    comboSel.style.maxWidth = "190px";
+    comboSel.style.display = "none";
     comboSel.title = "Load a built-in or saved SandTie preset combo";
+    let activeComboId = "";
+    const comboDrawerBtn = button(`⚡ Combos (${BUILTIN_DIAL_COMBOS.length})`, "Browse categorized built-in & saved SandTie combos", () => {
+        const open = comboDrawer.hidden;
+        comboDrawer.hidden = !open;
+        comboDrawerBtn.classList.toggle("h3st-chip-on", open);
+        if (open) {
+            renderComboDrawer();
+            comboFilterInp.focus();
+        }
+    });
     const saveComboBtn = button("+ Save", "Save active dials as a custom combo", saveUserCombo);
     const delComboBtn = button("×", "Delete selected saved combo", deleteUserCombo);
     const surpriseBtn = button("Surprise Roll", "Domain-locked & aspect-safe creative roll (excludes multi-hop-only join rigs)", runSurpriseRoll);
@@ -763,8 +827,190 @@ function createSandTieCore(node, {
     const resetBtn = button("Reset", "Reset all 19 dials (keeps switches & brief)", resetAllDials);
 
     const headRight = el("div", "h3st-row");
-    headRight.append(comboSel, saveComboBtn, delComboBtn, surpriseBtn, directorBtn, matchBtn, briefBtn, resetBtn);
+    headRight.append(comboSel, comboDrawerBtn, saveComboBtn, delComboBtn, surpriseBtn, directorBtn, matchBtn, briefBtn, resetBtn);
     headRow.append(brandLeft, headRight);
+
+    // 1B. Global Quick-Search (all Combos + all 19 Dials in one box)
+    const quickSearchRow = el("div", "h3st-row");
+    const qSearchWrap = el("div", "h3st-qsearch-wrap");
+    const qSearchInp = el("input", "h3e-writer-brief h3st-qsearch-inp");
+    qSearchInp.type = "text";
+    qSearchInp.placeholder = `🔍 Quick-Search ${BUILTIN_DIAL_COMBOS.length} Combos + 19 Dials (triptych, GTA, polaroid, rotoscope, POV, K-Pop)…`;
+    const qSearchDrop = el("div", "h3st-qsearch-drop");
+    qSearchDrop.hidden = true;
+    qSearchWrap.append(qSearchInp, qSearchDrop);
+    quickSearchRow.appendChild(qSearchWrap);
+
+    function renderQuickSearch() {
+        const q = (qSearchInp.value || "").trim().toLowerCase();
+        qSearchDrop.textContent = "";
+        if (!q) {
+            qSearchDrop.hidden = true;
+            return;
+        }
+        const hits = [];
+        let userList = [];
+        try { userList = JSON.parse(localStorage.getItem("h3_sandtie_user_combos") || "[]"); } catch {}
+        for (const c of [...userList, ...BUILTIN_DIAL_COMBOS]) {
+            const hay = `${c.label || ""} ${c.id || ""} ${Object.values(c.values || {}).join(" ")}`.toLowerCase();
+            if (hay.includes(q)) {
+                hits.push({
+                    kind: "combo",
+                    badge: c.id.startsWith("user_") ? "SAVED" : "COMBO",
+                    label: c.label,
+                    apply: () => {
+                        activeComboId = c.id;
+                        comboSel.value = c.id;
+                        applyComboValues(c.values);
+                    },
+                });
+            }
+            if (hits.length >= 8) break;
+        }
+        const allCatalog = _sharedCatalog || {};
+        for (const dk of ALL_DIAL_KEYS) {
+            const opts = Array.isArray(allCatalog[dk]) ? allCatalog[dk] : [];
+            for (const opt of opts) {
+                const hay = `${opt.label || ""} ${opt.id || ""} ${opt.group || ""} ${opt.rule || ""}`.toLowerCase();
+                if (hay.includes(q)) {
+                    hits.push({
+                        kind: dk,
+                        badge: dk.toUpperCase(),
+                        label: `${opt.label || opt.id}`,
+                        apply: () => {
+                            pushUndoSnapshot();
+                            const cur = parseMultiValue(flavors[dk]);
+                            if (!cur.includes(opt.id)) cur.push(opt.id);
+                            flavors[dk] = cur.join(", ");
+                            if (SECONDARY_DIALS.some(([sk]) => sk === dk) && secondaryDrawer.hidden) {
+                                secondaryDrawer.hidden = false;
+                                updateTrayButton();
+                            }
+                            persistFlavors();
+                            syncAllWidgets();
+                        },
+                    });
+                }
+                if (hits.length >= 18) break;
+            }
+            if (hits.length >= 18) break;
+        }
+        if (!hits.length) {
+            const empty = el("div", "h3st-qsearch-item", "No matching combo or dial option.");
+            empty.style.color = "var(--h3-muted)";
+            qSearchDrop.appendChild(empty);
+        } else {
+            for (const h of hits.slice(0, 14)) {
+                const row = el("div", "h3st-qsearch-item");
+                const txt = el("span", null, h.label);
+                const b = el("span", `h3st-qbadge${h.kind === "combo" ? " is-combo" : h.kind === "fx" ? " is-fx" : h.kind === "style" ? " is-style" : ""}`, h.badge);
+                row.append(txt, b);
+                row.addEventListener("mousedown", (e) => {
+                    e.preventDefault();
+                    h.apply();
+                    qSearchInp.value = "";
+                    qSearchDrop.hidden = true;
+                });
+                qSearchDrop.appendChild(row);
+            }
+        }
+        qSearchDrop.hidden = false;
+    }
+    qSearchInp.addEventListener("input", renderQuickSearch);
+    qSearchInp.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { qSearchInp.value = ""; qSearchDrop.hidden = true; }
+    });
+    qSearchInp.addEventListener("blur", () => { setTimeout(() => { qSearchDrop.hidden = true; }, 140); });
+
+    // 1C. Categorized Combo Browser Drawer (replaces cramped 190px select)
+    const comboDrawer = el("div", "h3st-combo-drawer");
+    comboDrawer.hidden = true;
+    const COMBO_CATS = [
+        ["all", "All"],
+        ["mv", "⚡ MV / Kinetic"],
+        ["game", "🎮 Game UI"],
+        ["kpop", "💃 K-Pop / Dance"],
+        ["action", "⚔️ Action / Fight"],
+        ["cinema", "🎬 Cinema / Drama"],
+        ["stage", "🔥 Stage / Explicit"],
+        ["saved", "⭐ Saved"],
+    ];
+    let activeComboCat = "all";
+    const comboCatRow = el("div", "h3st-row");
+    const comboFilterInp = el("input", "h3e-writer-brief");
+    comboFilterInp.type = "text";
+    comboFilterInp.style.cssText = "flex:1 1 150px;font-size:var(--h3-fs-xs);padding:3px 7px;";
+    comboFilterInp.placeholder = "Filter combos…";
+    const comboGrid = el("div", "h3st-combo-grid");
+    const comboCatBtns = {};
+
+    function classifyCombo(c) {
+        if (c.id.startsWith("user_")) return "saved";
+        const id = (c.id || "").toLowerCase();
+        const lb = (c.label || "").toLowerCase();
+        const vs = c.values || {};
+        if (id.includes("_game_") || String(vs.style || "").startsWith("style_game_")) return "game";
+        if (id.includes("_editorial_") || id.includes("_mv_") || id.includes("kinetic") || id.includes("optical_mask") || id.includes("print_to_3d") || id.includes("interactive_ui")) return "mv";
+        if (id.includes("kpop") || id.includes("duet") || id.includes("dance") || lb.includes("k-pop") || lb.includes("dance")) return "kpop";
+        if (vs.combat || id.includes("fight") || id.includes("uber_") || id.includes("boxing") || id.includes("corridor")) return "action";
+        if (vs.explicit || vs.fetish || id.includes("stage_") || id.includes("pov_")) return "stage";
+        return "cinema";
+    }
+
+    function renderComboDrawer() {
+        let userList = [];
+        try { userList = JSON.parse(localStorage.getItem("h3_sandtie_user_combos") || "[]"); } catch {}
+        const all = [...userList, ...BUILTIN_DIAL_COMBOS];
+        const q = (comboFilterInp.value || "").trim().toLowerCase();
+        for (const [ck, b] of Object.entries(comboCatBtns)) {
+            b.classList.toggle("h3st-chip-on", ck === activeComboCat);
+        }
+        comboGrid.textContent = "";
+        const filtered = all.filter((c) => {
+            if (activeComboCat !== "all" && classifyCombo(c) !== activeComboCat) return false;
+            if (!q) return true;
+            return `${c.label || ""} ${c.id || ""} ${Object.values(c.values || {}).join(" ")}`.toLowerCase().includes(q);
+        });
+        if (!filtered.length) {
+            comboGrid.appendChild(el("div", "h3e-note", "No combos match this filter."));
+            return;
+        }
+        for (const c of filtered) {
+            const card = el("div", `h3st-combo-card${c.id === activeComboId ? " is-active" : ""}`);
+            const lbl = el("span", null, c.label);
+            card.appendChild(lbl);
+            if (c.id.startsWith("user_")) {
+                const del = button("×", "Delete saved combo", (e) => {
+                    e.stopPropagation();
+                    comboSel.value = c.id;
+                    deleteUserCombo();
+                    renderComboDrawer();
+                });
+                del.style.padding = "1px 5px";
+                card.appendChild(del);
+            }
+            card.addEventListener("click", () => {
+                activeComboId = c.id;
+                comboSel.value = c.id;
+                applyComboValues(c.values);
+                comboDrawer.hidden = true;
+                comboDrawerBtn.classList.remove("h3st-chip-on");
+                renderComboDrawer();
+            });
+            comboGrid.appendChild(card);
+        }
+    }
+    for (const [ck, clbl] of COMBO_CATS) {
+        const b = button(clbl, `Filter combos: ${clbl}`, () => {
+            activeComboCat = ck;
+            renderComboDrawer();
+        });
+        comboCatBtns[ck] = b;
+        comboCatRow.appendChild(b);
+    }
+    comboCatRow.appendChild(comboFilterInp);
+    comboFilterInp.addEventListener("input", renderComboDrawer);
+    comboDrawer.append(comboCatRow, comboGrid);
 
     // 2. Switches + Writer Status bar
     const swRow = el("div", "h3st-sw-bar");
@@ -1238,38 +1484,59 @@ function createSandTieCore(node, {
     }
     secondaryGrid.appendChild(fxTimingSel);
 
-    // 4B. Mode Focus Filter Bar
+    // 4B. Workflow Lens / Mode Focus Filter Bar
     const modeFilterRow = el("div", "h3st-row");
     const FOCUS_MODES = {
-        all: { label: "All Dials", keys: null },
-        cinema: { label: "🎬 Cinema", keys: new Set(["camera", "light", "style", "place", "lens", "colour", "era"]) },
-        kpop: { label: "🎤 K-Pop / MV", keys: new Set(["camera", "light", "style", "place", "wardrobe", "pose", "colour", "fx", "music"]) },
-        action: { label: "⚔️ Action", keys: new Set(["camera", "light", "style", "place", "wardrobe", "combat", "fx", "music"]) },
-        stage: { label: "🔥 Stage", keys: new Set(["camera", "light", "style", "place", "wardrobe", "explicit", "fetish", "ambience"]) },
-        dialogue: { label: "🗣️ Dialogue", keys: new Set(["camera", "light", "place", "talkstyle", "accent", "ambience", "character"]) },
+        all: { label: "All 19 Dials", keys: null, guard: "" },
+        kpop: { label: "⚡ MV / Kinetic", keys: new Set(["fx", "style", "pose", "music", "wardrobe", "place"]), openSec: true, guard: "✓ Pure BGM (N/A) · Keep Camera/Light/Colour Auto" },
+        game: { label: "🎮 Game UI", keys: new Set(["style", "music", "place", "wardrobe", "fx"]), openSec: true, guard: "✓ 36 Game UI Worlds · Keep Camera/Light/Colour Auto" },
+        cinema: { label: "🎬 Cinema", keys: new Set(["camera", "light", "style", "place", "lens", "colour", "era"]), openSec: true, guard: "✓ Anti-Clop Footwear Foley Active" },
+        action: { label: "⚔️ Action", keys: new Set(["camera", "light", "style", "place", "wardrobe", "combat", "fx", "music"]), openSec: true, guard: "✓ Frame-0 Mid-Motion Law" },
+        stage: { label: "🔥 Stage / POV", keys: new Set(["camera", "light", "style", "place", "wardrobe", "explicit", "fetish", "ambience"]), guard: "✓ True-POV Optical Grammar Ready" },
+        dialogue: { label: "🗣️ Dialogue", keys: new Set(["camera", "light", "place", "talkstyle", "accent", "ambience", "character"]), openSec: true, guard: "✓ Spoken Foreground Priority" },
     };
     let activeFocusMode = "all";
+    try {
+        const savedFocus = localStorage.getItem("htc_sandtie_focus_v1");
+        if (savedFocus && FOCUS_MODES[savedFocus]) activeFocusMode = savedFocus;
+    } catch {}
     const modeFilterBtns = {};
-    function applyFocusMode(mKey) {
-        activeFocusMode = mKey;
-        const spec = FOCUS_MODES[mKey] || FOCUS_MODES.all;
+    const focusGuardPill = el("span", "h3st-guard-pill", "");
+    focusGuardPill.hidden = true;
+    function applyFocusMode(mKey, { userClick = false } = {}) {
+        activeFocusMode = FOCUS_MODES[mKey] ? mKey : "all";
+        try { localStorage.setItem("htc_sandtie_focus_v1", activeFocusMode); } catch {}
+        const spec = FOCUS_MODES[activeFocusMode] || FOCUS_MODES.all;
         for (const [k, btn] of Object.entries(modeFilterBtns)) {
-            btn.classList.toggle("h3st-chip-on", k === mKey);
+            btn.classList.toggle("h3st-chip-on", k === activeFocusMode);
         }
         for (const dk of ALL_DIAL_KEYS) {
             const w = dialControllers[dk]?.wrap;
             if (!w) continue;
-            const on = !spec.keys || spec.keys.has(dk);
-            w.style.opacity = on ? "1" : "0.42";
+            const hasVal = parseMultiValue(flavors[dk]).length > 0;
+            const on = !spec.keys || spec.keys.has(dk) || hasVal;
+            w.style.display = on ? "" : "none";
+            w.style.opacity = (!spec.keys || spec.keys.has(dk)) ? "1" : "0.72";
+        }
+        if (userClick && spec.openSec && secondaryDrawer.hidden) {
+            secondaryDrawer.hidden = false;
+            updateTrayButton();
+        }
+        if (spec.guard) {
+            focusGuardPill.textContent = spec.guard;
+            focusGuardPill.hidden = false;
+        } else {
+            focusGuardPill.hidden = true;
         }
     }
-    modeFilterRow.appendChild(el("span", "h3st-chips-lbl", "FOCUS"));
+    modeFilterRow.appendChild(el("span", "h3st-chips-lbl", "LENS"));
     for (const [mKey, spec] of Object.entries(FOCUS_MODES)) {
-        const b = button(spec.label, `Highlight core dials for ${spec.label}`, () => applyFocusMode(mKey));
-        if (mKey === "all") b.classList.add("h3st-chip-on");
+        const b = button(spec.label, `Highlight core dials for ${spec.label}`, () => applyFocusMode(mKey, { userClick: true }));
+        if (mKey === activeFocusMode) b.classList.add("h3st-chip-on");
         modeFilterBtns[mKey] = b;
         modeFilterRow.appendChild(b);
     }
+    modeFilterRow.appendChild(focusGuardPill);
 
     // 5. Toggle Bar for Optics Tray, Scripts Drawer, Clip->Beats Drawer & Quick Chips
     const toolRow = el("div", "h3st-row");
@@ -1743,8 +2010,8 @@ function createSandTieCore(node, {
         }
     })();
 
-    // 7. Prominent Reference Bible (open by default!)
-    let bibleOpen = true;
+    // 7. Reference Bible (compact 1-line summary bar by default; 1 click to expand cards)
+    let bibleOpen = false;
     let bibleFilter = "all";
     let bibleQuery = "";
     let refBankItems = [];
@@ -2674,6 +2941,9 @@ function createSandTieCore(node, {
             bg.appendChild(o);
         }
         comboSel.appendChild(bg);
+        const totalCombos = userList.length + BUILTIN_DIAL_COMBOS.length;
+        comboDrawerBtn.textContent = `⚡ Combos (${totalCombos})`;
+        if (!comboDrawer.hidden) renderComboDrawer();
     }
 
     function applyComboValues(vals) {
@@ -3924,7 +4194,8 @@ function createSandTieCore(node, {
     const blockTools = el("div", "h3st-row");
     blockTools.append(telemetryPill, historySel, chainPill, tweakToggleBtn, tightenBtn, chainNextBtn, xrayToggleBtn, freshDlgBtn, copyBtn, clearBlockBtn, clearBothBtn, undoBtn);
 
-    shell.append(headRow, swRow, writerCfgDrawer, activeStrip, modeFilterRow, primaryGrid, toolRow, secondaryDrawer, perfBox, scriptsDrawer, clipDrawer, directorDrawer, tweakDrawer, xrayDrawer, bibleBox);
+    shell.append(headRow, quickSearchRow, comboDrawer, swRow, writerCfgDrawer, activeStrip, modeFilterRow, primaryGrid, toolRow, secondaryDrawer, perfBox, scriptsDrawer, clipDrawer, directorDrawer, tweakDrawer, xrayDrawer, bibleBox);
+    if (activeFocusMode !== "all") applyFocusMode(activeFocusMode);
 
     if (legacyButtons?.beforeEl && legacyButtons.beforeEl.parentElement === mountBody) {
         mountBody.insertBefore(shell, legacyButtons.beforeEl);
@@ -4024,7 +4295,7 @@ export function mountSandTieInStandard(node, ctx) {
         standalone: false,
         onDialsChanged: ctx.onDialsChanged,
         legacyButtons: {
-            beforeEl: ctx.brief,
+            beforeEl: ctx.row,
             row: ctx.row,
             planBtn,
             writeBtn,

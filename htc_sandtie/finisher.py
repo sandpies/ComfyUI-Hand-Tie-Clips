@@ -509,8 +509,15 @@ def is_pure_bgm_soundscape(
         any(str(o.get("id") or "").startswith("dance_") or "dance" in str(o.get("group") or "").lower() for o in pose_opts_d)
         or bool(re.search(r"(?:^|[\s_-])danc(?:e|ing|er)(?:$|[\s_-])", f"{flavors.get('pose') or ''} {brief or ''}", re.I))
     )
+    has_music = bool(raw_mus_str and raw_mus_str not in ("auto", "none"))
+    fx_ids = _cat.parse_multi_ids(flavors.get("fx"))
+    style_ids = _cat.parse_multi_ids(flavors.get("style"))
+    has_kinetic_reel = has_music and (
+        any(fid.startswith("fx_kinetic_") for fid in fx_ids)
+        or any(sid.startswith("style_kinetic_") for sid in style_ids)
+    )
     wants_foley = bool(re.search(r"\b(?:foley|soundscape|footsteps?|heel\s*clicks?|surf|waves?|rain|thunder|crowd|cheers?|applause|wind\s*sound|room\s*tone)\b", brief or "", re.I))
-    return has_dance and not wants_foley
+    return (has_dance or has_kinetic_reel) and not wants_foley
 
 
 def _sanitize_audio_sections(block: str, silent: bool = False) -> str:

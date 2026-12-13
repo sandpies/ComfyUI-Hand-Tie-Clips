@@ -567,7 +567,7 @@ def register_sandtie_routes(instance, web) -> None:
 
         if not brief and not extracted_video and not (stage == "dialogue" and str(flavors.get("current_block") or plan or "").strip()):
             auto_bits = []
-            for dk in ("explicit", "combat", "pose", "place", "wardrobe", "character", "style"):
+            for dk in ("explicit", "combat", "pose", "style", "fx", "place", "wardrobe", "character", "camera", "light", "colour", "lens", "music", "ambience", "era", "tv_show"):
                 for opt in _cat.resolve_dial_opts(dk, flavors.get(dk)):
                     lbl = _wr._clean_ui_label(opt.get("label") or "")
                     if lbl:
@@ -575,8 +575,10 @@ def register_sandtie_routes(instance, web) -> None:
                         break
             if auto_bits:
                 brief = "; ".join(auto_bits[:4])
+            elif ref_plan.strip() or start_file:
+                brief = "Perform a cohesive, visually dynamic scene featuring the wired reference subjects."
             else:
-                return web.json_response({"ok": False, "error": "Type a scene brief (or pick SandTie dials / extract a video) first."})
+                return web.json_response({"ok": False, "error": "Type a scene brief (or pick SandTie dials / wire a ref / extract a video) first."})
 
         ready, wake_msg = await ensure_writer_ready(_llm, auto_wake=auto_wake)
         if not ready:

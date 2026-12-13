@@ -762,9 +762,9 @@
     },
     {
       "id": "fx_kinetic_35mm_sprocket_burn",
-      "label": "🎞️ Kinetic FX: 35mm Film-Burn & Sprocket Flash Cuts",
+      "label": "🎞️ Kinetic FX: 35mm Film-Burn & Leader Flash Cuts",
       "group": "00 · Kinetic & Editorial Motion FX",
-      "rule": "fiery orange-amber 35mm celluloid light-leak film burns, exposed gate sprocket borders, and scratched leader flash frames bridging cuts",
+      "rule": "full-bleed 1.2-second rolling fiery orange-amber 35mm celluloid light-leak burns washing heavily across frame edges and flooding distinct hard cuts",
       "domain": "general"
     },
     {
@@ -786,6 +786,139 @@
       "label": "✋ Kinetic FX: Forced-Perspective Lens Reach / Poke",
       "group": "00 · Kinetic & Editorial Motion FX",
       "rule": "exaggerated wide-angle forced-perspective hand reach or fingertip poke thrusting directly into the extreme foreground glass of the lens",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_negative_solarize_flash",
+      "label": "🌗 Kinetic FX: Photo-Negative & Solarize Strobe Flash",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "brief beat-locked inverted photo-negative and metallic cyan-black solarization strobe flashes popping across distinct poses on musical hits",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_contact_sheet_2x2",
+      "label": "🎞️ Kinetic FX: 2×2 Live Contact-Sheet Grid & Punch-In",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "crisp 2x2 four-quadrant live film contact-sheet grid with four explicitly distinct synchronized camera angles punching full-screen into hero cells on beat drops",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_ripped_paper_wipe",
+      "label": "📄 Kinetic FX: Ripped-Paper Collage Wipe Transition",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "tactile stop-motion ripped glossy magazine and white-edged kraft paper collage wipes tearing across frame to unveil fresh poses and studio backdrop colors",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_thermal_flir_flash",
+      "label": "🌡️ Kinetic FX: Thermal / FLIR Infrared Heat-Map Flash",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "beat-locked false-color FLIR thermal infrared heat-map bursts glowing white-hot yellow, fiery orange, and neon magenta against deep indigo shadows",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_rotoscope_neon_trace",
+      "label": "✏️ Kinetic FX: Hand-Drawn Rotoscope Neon Sketch Trace",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "glowing hand-drawn white and neon-cyan rotoscope silhouette outlines, radiating pink speed-lines, and animated yellow spark scribbles pulsing frame-by-frame around motion arcs",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_diecut_sticker_pop",
+      "label": "🏷️ Kinetic FX: Die-Cut White-Border Sticker Pop",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "thick white-outlined glossy die-cut paper sticker freeze-frame cutouts slapping onto bold colored graphic backdrops and flanking live motion on beat hits",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_circular_iris_peephole",
+      "label": "⭕ Kinetic FX: Fisheye Peephole Circular Iris Mask",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "razor-sharp circular black-matte peephole iris mask framing curved ultra-wide fisheye optics inside the circle, snapping open to full-bleed framing on beat drops",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_vhs_rec_tracking_tear",
+      "label": "📼 Kinetic FX: 90s Camcorder REC & VHS Tracking Tear",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "1990s Hi8/VHS handheld camcorder overlay with crisp top-left REC dot, static retro bottom-right date stamp (OCT 1998), subtle phosphor scanlines, and horizontal analog snow-tear bands bridging hard cuts",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_datamosh_pixel_sort",
+      "label": "🧬 Kinetic FX: Data-Mosh & Jagged Horizontal Smear Cut",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "heavy jagged horizontal datamosh smear echoes and liquefied codec block-melting trails dragging poses laterally across distinct hard cuts",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_cctv_nightvision_ir",
+      "label": "📹 Kinetic FX: CCTV Green Night-Vision IR Feed",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "high-angle glowing monochrome phosphor-green infrared night-vision surveillance feed with white corner HUD brackets, center crosshair reticle, thin scanlines, and static top-left CAM-04 IR badge restated across every cut from an overhead corner vantage",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_comic_diagonal_panels",
+      "label": "💥 Kinetic FX: Diagonal Comic-Book Panel Split & Speedlines",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "bold diagonal multi-panel comic-book page splits separated by thick white gutters and heavy black ink borders, explicitly assigning distinct live-action framing to each panel alongside radiating black-and-white manga action speedlines",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_crt_channel_flip",
+      "label": "📺 Kinetic FX: Curved CRT Phosphor & TV Channel-Flip Static",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "curved glass 1980s CRT broadcast television screen with glowing RGB phosphor scanlines, soft highlight halation, static green top-right CH badge, and brief monochrome white-noise static snow bursts flipping cleanly across hard cuts",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_whip_zoom_tunnel",
+      "label": "🌀 Kinetic FX: Radial Whip-Zoom Hyper-Tunnel Transition",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "explosive radial whip-zoom hyper-tunnel motion-blur transitions collapsing into streaky speed-lines and bursting cleanly into fresh angles and studio backdrop colors",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_kaleidoscope_prism",
+      "label": "💎 Kinetic FX: Kaleidoscope Crystal Prism Mandala",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "beat-locked 6-way hexagonal and triangular crystal-prism kaleidoscope mirror fractures multiplying the subject symmetrically with rainbow glass edges before snapping back single-frame",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_blueprint_wireframe_scan",
+      "label": "📐 Kinetic FX: Blueprint & Cyan 3D Wireframe HUD Scan",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "electric-cyan vertical laser scanlines revealing glowing 3D wireframe polygon meshes and cobalt-blue architectural blueprint schematic grid flashes sweeping across the subject",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_xray_fluoroscope_flash",
+      "label": "🦴 Kinetic FX: Ice-Blue X-Ray Fluoroscope Strobe Flash",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "brief beat-locked glowing ice-blue and bone-white medical X-ray fluoroscope radiograph strobe hits highlighting translucent skeletal contours against pitch-black void",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_polaroid_frame_stack",
+      "label": "📸 Kinetic FX: Polaroid Instant-Photo Drop & Stack",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "thick glossy white-bordered Polaroid instant-photo frames with short black marker bottom captions slapping onto a dark tabletop at tilted overlapping angles with live moving video inside each print",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_glass_shatter_cut",
+      "label": "🪞 Kinetic FX: Fractured Mirror & Glass-Shatter Cut",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "razor-sharp silver spiderweb glass cracks exploding outward into glittering flying mirror shards to unveil each fresh camera angle and studio lighting setup",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_liquid_mercury_wipe",
+      "label": "💧 Kinetic FX: Liquid-Mercury Chrome-Ripple Morph Wipe",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "mirror-polished molten liquid-silver chrome mercury waves and concentric reflective ripples sweeping across frame like a melting mirror to reveal fresh poses and studio backdrops",
       "domain": "general"
     }
   ]

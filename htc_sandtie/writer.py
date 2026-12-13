@@ -95,7 +95,10 @@ def build_system_prompt(
             + nat_rule
         )
     if llm_stage != "plan":
-        out.append("- **Audio Fields:** Keep `overall_soundscape:` strictly diegetic foley/air (`N/A` on pure-music clips) and `non_diegetic_music:` strictly music prose (`N/A` if diegetic-only), comma-separated without semicolons.")
+        out.append(
+            "- **Audio Fields & Anti-Clop Foley:** Keep `overall_soundscape:` strictly diegetic foley/air (`N/A` on pure-music clips) and `non_diegetic_music:` strictly music prose (`N/A` if diegetic-only), comma-separated without semicolons. "
+            "Never write bare `footsteps` or `footfalls` in `overall_soundscape:` (H3 defaults bare footsteps to hard-heel clop-clops even barefoot); name the exact sole+surface texture (`soft muffled bare-skin padding` for barefoot/socks, `soft muffled rubber-sole scuffs` for sneakers, `dull heavy rubber-tread thuds` for boots, `crisp hard-heel clicks` ONLY for heels/leather dress shoes) and omit step foley on carpet, beds, or upper-body shots."
+        )
     out.append("- **Output:** Reply with ONLY valid JSON matching the exact schema/format requested at the end of the user turn.")
     return "\n".join(out)
 
@@ -370,7 +373,7 @@ def build_flavor_facts(
             facts.append(
                 f"STORYBOARD SHEET MODE ({sp['label']} = @{sp.get('tag') or 'storyboard'}): {cast_rule} {pace_rule} "
                 f"In `subject_definitions:`, define `<Subject 1>` strictly as the live-action person (appearance and outfit only, never grid/panel metadata) and define {sp['label']} concisely as the sequential visual storyboard rendered strictly as full-bleed edge-to-edge single-camera live-action cinema. "
-                f"Always populate `overall_soundscape:` with grounded physical foley (footsteps, sneaker squeaks/splashes, cloth snap/rustle, breathing, ambient environment) synced to the motion."
+                f"Always populate `overall_soundscape:` with grounded physical foley (footwear-matched step texture like soft rubber-sole scuffs, muted bare-skin padding, or wet-pavement splashes, cloth snap/rustle, breathing, ambient environment) synced to the motion."
             )
         elif sp.get("subject") is None and not _refs.is_studio_backdrop_text(sp.get("desc") or ""):
             has_bg_plate = True
@@ -1142,7 +1145,7 @@ def build_cpu_tie_block(
         else:
             snd = "Soft, narrowband quiet indoor room air and gentle stillness."
     elif sm_cpu == "foley":
-        snd = ", ".join(_fin.sanitize_additive_rule(o.get("rule") or "") for o in amb_opts if o.get("rule")) or "Crisp physical movement foley, natural footfalls, fabric motion, and spatial room acoustics."
+        snd = ", ".join(_fin.sanitize_additive_rule(o.get("rule") or "") for o in amb_opts if o.get("rule")) or "Crisp physical movement foley, soft fabric motion, grounded contact acoustics, and spatial room tone."
     else:
         snd = ", ".join(_fin.sanitize_additive_rule(o.get("rule") or "") for o in amb_opts if o.get("rule")) or "Natural quiet room tone and tactile contact foley."
     mus = "N/A" if (str(flavors.get("music") or "").strip().lower() == "none" or "none" in raw_music or not music_opts) else (", ".join(_fin.sanitize_additive_rule(o.get("rule") or "") for o in music_opts if o.get("rule")) or "N/A")

@@ -198,7 +198,8 @@ export function createStandardWriter(node, { onWritten, onOpenSwap } = {}) {
     function syncButtons() {
         const hasBlock = Boolean(blockBox.value.trim());
         const hasPlan = Boolean(planBox.value.trim());
-        const hasBriefOrDials = Boolean(brief.value.trim() || personal?.hasActiveDials?.());
+        const hasRefs = Boolean(hop1Rows().length || startImage());
+        const hasBriefOrDials = Boolean(brief.value.trim() || personal?.hasActiveDials?.() || hasRefs);
         planBtn.disabled = busy || !hasBriefOrDials;
         writeBtn.disabled = busy || !hasPlan;
         acceptBtn.disabled = busy || !hasBlock;
@@ -242,7 +243,7 @@ export function createStandardWriter(node, { onWritten, onOpenSwap } = {}) {
             });
             syncButtons();
         }
-    }).catch(() => {});
+    }).catch((err) => { console.error("[HTC] sandtie_ui mount failed:", err); });
 
     function previousHopContext() {
         if (node.properties?.[MODE_PROP] !== "shots") return "";

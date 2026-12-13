@@ -24,8 +24,8 @@
       "id": "penthouse_night_hum",
       "label": "Penthouse night (low city hum through glass + warm room tone)",
       "group": "Beds",
-      "rule": "a low-frequency ambient hum of the city at night filtering through floor-to-ceiling glass beneath close-mic fabric rustles, footsteps on dark wood, and warm indoor room tone",
-      "world": "a low-frequency ambient hum of the city at night filtering through floor-to-ceiling glass beneath close-mic fabric rustles, footsteps on dark wood, and warm indoor room tone",
+      "rule": "a low-frequency ambient hum of the city at night filtering through floor-to-ceiling glass beneath close-mic fabric rustles, soft muted soles padding across dark wood, and warm indoor room tone",
+      "world": "a low-frequency ambient hum of the city at night filtering through floor-to-ceiling glass beneath close-mic fabric rustles, soft muted soles padding across dark wood, and warm indoor room tone",
       "domain": "bedroom"
     },
     {
@@ -200,7 +200,7 @@
       "id": "neon_alley_puddle_footsteps",
       "label": "🌧️ Wet Alley Rain Puddles & Crisp Leather Footsteps",
       "group": "Outside",
-      "rule": "hissing night rain falling across wet neon asphalt punctuated by crisp splashing footsteps and distant alley vents",
+      "rule": "hissing night rain falling across wet neon asphalt punctuated by soft wet puddle splashes under rubber soles and distant alley vents",
       "field": "alley",
       "domain": "combat_action"
     },
@@ -313,8 +313,8 @@
       "label": "☕ Paris Bistro Terrace (Porcelain Clinks, Murmur & Street Breeze)",
       "group": "Outside",
       "domain": "general",
-      "rule": "gentle espresso saucer clinks, soft distant European street murmur, rustling plane-tree leaves, and light cobblestone footsteps",
-      "world": "gentle espresso saucer clinks, soft distant European street murmur, rustling plane-tree leaves, and light cobblestone footsteps"
+      "rule": "gentle espresso saucer clinks, soft distant European street murmur, rustling plane-tree leaves, and soft muffled rubber-sole scuffs across cobblestone",
+      "world": "gentle espresso saucer clinks, soft distant European street murmur, rustling plane-tree leaves, and soft muffled rubber-sole scuffs across cobblestone"
     },
     {
       "id": "amb_dance_studio_sneaker_squeak",
@@ -337,8 +337,8 @@
       "label": "🚇 Metro Subway Platform (Tunnel Air Draft, Rail Rumble & Chime)",
       "group": "Transport",
       "domain": "general",
-      "rule": "deep echoing underground ventilation hum, rising steel-rail train rumble from the tunnel, crisp pneumatic door chime, and tiled footsteps",
-      "world": "deep echoing underground ventilation hum, rising steel-rail train rumble from the tunnel, crisp pneumatic door chime, and tiled footsteps"
+      "rule": "deep echoing underground ventilation hum, rising steel-rail train rumble from the tunnel, crisp pneumatic door chime, and distant soft-sole shuffles across platform tile",
+      "world": "deep echoing underground ventilation hum, rising steel-rail train rumble from the tunnel, crisp pneumatic door chime, and distant soft-sole shuffles across platform tile"
     },
     {
       "id": "amb_cedar_sauna_hot_stones",

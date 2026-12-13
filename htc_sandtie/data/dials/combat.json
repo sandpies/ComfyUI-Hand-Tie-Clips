@@ -1388,7 +1388,7 @@
       "domain": "general",
       "aspect_best": "16:9",
       "duration_best": "8-12 s",
-      "rule": "In Beat 1, <Subject 1> sweeps a bright tactical flashlight beam across rain-damp concrete and scattered debris. in Beat 2, drops smoothly to one knee to lift a glinting brass shell casing with gloved fingers. in Beat 3, halts sharply at a metallic footstep behind and whips the flashlight beam rapidly toward the rear shadow."
+      "rule": "In Beat 1, <Subject 1> sweeps a bright tactical flashlight beam across rain-damp concrete and scattered debris. in Beat 2, drops smoothly to one knee to lift a glinting brass shell casing with gloved fingers. in Beat 3, halts sharply at a metallic grate clank behind and whips the flashlight beam rapidly toward the rear shadow."
     },
     {
       "id": "action_s1_s2_sword_vs_staff_parry",
@@ -1936,7 +1936,7 @@
       "aspect_best": "16:9",
       "duration_best": "12-15 s",
       "duration_tip": "⏱ BEST LENGTH: 12–15 s (290–362f) — High-altitude kinetic chase & mid-air grapple crash.",
-      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: high-altitude lateral action tracking across a sunlit glass-and-steel skyscraper skybridge: At 00:00.000-00:02.600, <Subject 1> and <Subject 2> erupt straight across tempered glass skylight panels throwing full-sprint punches and ducking wild haymakers as footsteps thunder across steel beams. At 00:02.600-00:06.000, camera darts laterally alongside <Subject 1> kong-vaulting an HVAC rail and kicking a steel catwalk ladder cleanly into the ribs of <Subject 2>, sending sparks flying across the windy skyline. At 00:06.000-00:09.500, camera zooms tightly inward and plunges downward as <Subject 2> lunges off an elevated beam and <Subject 1> counters with an ultimate mid-air grapple slam crashing both through a lower tempered glass canopy in glittering crystal rain. At 00:09.500-00:12.500, crystal shards scatter across marble lobby flooring below as <Subject 1> rolls cleanly onto one knee rising immediately into guard.",
+      "rule": "Anchoring <Subject 1> screen-left and <Subject 2> screen-right from Frame 0: high-altitude lateral action tracking across a sunlit glass-and-steel skyscraper skybridge: At 00:00.000-00:02.600, <Subject 1> and <Subject 2> erupt straight across tempered glass skylight panels throwing full-sprint punches and ducking wild haymakers as heavy rubber-tread boots sprint across steel beams. At 00:02.600-00:06.000, camera darts laterally alongside <Subject 1> kong-vaulting an HVAC rail and kicking a steel catwalk ladder cleanly into the ribs of <Subject 2>, sending sparks flying across the windy skyline. At 00:06.000-00:09.500, camera zooms tightly inward and plunges downward as <Subject 2> lunges off an elevated beam and <Subject 1> counters with an ultimate mid-air grapple slam crashing both through a lower tempered glass canopy in glittering crystal rain. At 00:09.500-00:12.500, crystal shards scatter across marble lobby flooring below as <Subject 1> rolls cleanly onto one knee rising immediately into guard.",
       "people": 2
     },
     {
