@@ -1901,11 +1901,18 @@ def register():
                 elif t_name == wardrobe_tag:
                     plate_notes.append(f"Wardrobe plate @{t_name} (<Picture {pic_idx}>): {clean_look}.")
 
+        extracted_video = body.get("extracted_video") if isinstance(body.get("extracted_video"), dict) else None
         raw_cuts = (
             body.get("cuts")
             if isinstance(body.get("cuts"), list) and body.get("cuts")
             else None
         )
+        if raw_cuts is None and extracted_video:
+            ev_frames = extracted_video.get("cut_frames")
+            if isinstance(ev_frames, list) and ev_frames:
+                raw_cuts = [int(f) for f in ev_frames if int(f) > 0]
+            elif isinstance(extracted_video.get("cuts"), list) and extracted_video["cuts"]:
+                raw_cuts = [max(1, int(round(float(t) * 24.0))) for t in extracted_video["cuts"] if float(t) > 0.1]
         opening_n = 0
         if video and (raw_cuts is None or len(ident_tags) >= 2):
             try:
@@ -1918,6 +1925,28 @@ def register():
                         None, lambda: _sp.opening_person_count(video, start_s=start, end_s=end))
             except Exception:
                 pass
+
+        # Fuse Clip -> Beats OpenCV telemetry, transitions, and shot notes cleanly into
+        # write_swap_plan's video_telemetry (preserving Viggle's [Shot N] a to b s + _VIGGLE_LOCK).
+        merged_telem_parts = [str(clip.get("telemetry") or "").strip()]
+        if extracted_video:
+            ev_tel = str(extracted_video.get("telemetry") or "").strip()
+            if ev_tel and ev_tel not in merged_telem_parts[0]:
+                merged_telem_parts.append(f"OPENCV MOTION TELEMETRY:\n{ev_tel[:900]}")
+            ev_tr = extracted_video.get("transitions")
+            if isinstance(ev_tr, list) and ev_tr:
+                tr_str = ", ".join(
+                    f"{float(x.get('t') or 0):.2f}s ({x.get('type') or 'cut'}, f{int(x.get('frame_idx') or round(float(x.get('t') or 0) * 24))})"
+                    for x in ev_tr[:12] if isinstance(x, dict)
+                )
+                if tr_str:
+                    merged_telem_parts.append(f"DETECTED TRANSITIONS: {tr_str}")
+            ev_beats = extracted_video.get("beats")
+            if isinstance(ev_beats, list) and ev_beats:
+                beat_notes = "\n".join(f"- {str(b).strip()[:160]}" for b in ev_beats[:12] if str(b).strip())
+                if beat_notes:
+                    merged_telem_parts.append(f"CLIP ACTION BEATS (translate into Viggle [Shot N] a to b s prose):\n{beat_notes}")
+        merged_telemetry = "\n\n".join(p for p in merged_telem_parts if p)
 
         clean_wtext = _planner.scrub_swap_negations(_planner.scrub_swap_pronouns(wardrobe_text))
         try:
@@ -1937,7 +1966,7 @@ def register():
                 talkstyle_rule=talkstyle_rule,
                 ident_looks=ident_looks,
                 plate_looks=plate_notes,
-                video_telemetry=clip.get("telemetry") or "",
+                video_telemetry=merged_telemetry,
                 clip_window_s=clip.get("window_s"),
                 painted_pins=body.get("painted_pins") if isinstance(body.get("painted_pins"), list) else None,
                 cuts=raw_cuts,

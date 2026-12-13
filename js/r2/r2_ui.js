@@ -541,6 +541,10 @@ export function mountR2(node) {
                 syncFilm();
             }
         },
+        onOpenSwap: () => {
+            swap?.render?.();
+            setTab("swap");
+        },
     });
     standard.root.open = true;
     paneEls.standard.appendChild(standard.root);

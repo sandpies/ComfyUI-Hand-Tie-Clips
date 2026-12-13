@@ -1362,6 +1362,11 @@ async def extract_video_to_plan(
     if not isinstance(obj, dict):
         snippet = re.sub(r"\s+", " ", str(raw or "")).strip()[:180]
         raise ValueError(f"Vision model did not return a JSON object for the video extraction. ({snippet or 'empty reply'})")
+    cut_frames = [max(0, int(round(float(t) * 24.0))) for t in (cut_times or [])]
+    transitions_out = [
+        {**cm, "frame_idx": max(0, int(round(float(cm.get("t") or 0.0) * 24.0)))}
+        for cm in (cuts_meta or []) if isinstance(cm, dict)
+    ]
     res = _scrub_extracted_result({
         "ok": True,
         "name": str(obj.get("name") or os.path.splitext(os.path.basename(video_path))[0]),
@@ -1370,7 +1375,8 @@ async def extract_video_to_plan(
         "cast": str(obj.get("cast") or ""),
         "duration_s": dur,
         "cuts": cut_times,
-        "transitions": cuts_meta,
+        "cut_frames": cut_frames,
+        "transitions": transitions_out,
         "telemetry": telemetry_str,
         "outfit": str(obj.get("outfit") or ""),
         "room": str(obj.get("room") or ""),

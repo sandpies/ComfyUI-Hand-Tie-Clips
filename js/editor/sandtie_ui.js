@@ -626,6 +626,7 @@ function createSandTieCore(node, {
     standalone = false,
     onApplyStandalone = null,
     onDialsChanged = null,
+    onOpenSwap = null,
     legacyButtons = null,
 }) {
     ensureMselStyle();
@@ -1562,10 +1563,185 @@ function createSandTieCore(node, {
     const extractBtn = button("Extract Beats", "Run 30-FPS OpenCV optical flow + jump-cut storyboard extractor", runVideoExtractor, "h3e-btn h3e-btn-accent");
     const extractedBadge = el("span", "h3st-pill", "No clip extracted");
     const clRow = el("div", "h3st-row");
-    clRow.append(el("strong", null, "▶ Video → Beats:"), vidDropBox, vidPickSel, vidUpBtn, vidUpInp, vidInput, inSecInp, outSecInp, extractBtn, extractedBadge);
+    const CLIP_ANALYSIS_PROP = "h3_clip_analysis_v1";
+    const CLIP_ANALYSIS_LS = "htc_clip_analysis_v1";
+
+    function syncClipWidgetsToNode(vf, inS, outS) {
+        if (!node || standalone) return;
+        const setW = (name, val) => {
+            const w = widgetByName(node, name);
+            if (!w) return;
+            w.value = val;
+            try { w.callback?.(val, node.graph?.canvas, node); } catch (_) {}
+        };
+        const cleanV = String(vf || "").trim();
+        setW("reference_video_file", cleanV);
+        setW("reference_video_start_s", Number(inS) || 0);
+        setW("reference_video_end_s", Number(outS) || 0);
+        if (!cleanV) setW("reference_video_desc", "");
+        node.graph?.setDirtyCanvas?.(true, true);
+    }
+
+    function persistSharedClipAnalysis(data) {
+        if (node) {
+            node.properties = node.properties || {};
+            if (data) node.properties[CLIP_ANALYSIS_PROP] = data;
+            else delete node.properties[CLIP_ANALYSIS_PROP];
+        }
+        try {
+            if (typeof localStorage !== "undefined") {
+                if (data) localStorage.setItem(CLIP_ANALYSIS_LS, JSON.stringify(data));
+                else localStorage.removeItem(CLIP_ANALYSIS_LS);
+            }
+        } catch (_) {}
+    }
+
+    function loadSharedClipAnalysis() {
+        const np = node?.properties?.[CLIP_ANALYSIS_PROP];
+        if (np && typeof np === "object" && np._video_file) return np;
+        try {
+            const raw = typeof localStorage !== "undefined" ? localStorage.getItem(CLIP_ANALYSIS_LS) : null;
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === "object" && parsed._video_file) return parsed;
+            }
+        } catch (_) {}
+        return null;
+    }
+
+    const sendToSwapBtn = button("→ Swap / Remake", "Hand off this clip, trim, OpenCV cuts, telemetry, and beats to the Swap tab", () => {
+        const vf = String(vidInput.value || "").trim();
+        if (!vf) return say("Pick or drop a video clip first.", "error");
+        const inS = parseFloat(inSecInp.value || "0") || 0;
+        const outS = parseFloat(outSecInp.value || "0") || 0;
+        syncClipWidgetsToNode(vf, inS, outS);
+        if (extractedVideoData) persistSharedClipAnalysis({ ...extractedVideoData, _video_file: vf, _in_s: inS, _out_s: outS });
+        if (typeof onOpenSwap === "function") onOpenSwap();
+        else say("Synced clip + cuts to node. Open the Swap tab to continue.", "hint");
+    }, "h3e-btn h3e-btn-accent");
+
+    clRow.append(el("strong", null, "▶ Video → Beats:"), vidDropBox, vidPickSel, vidUpBtn, vidUpInp, vidInput, inSecInp, outSecInp, extractBtn, sendToSwapBtn, extractedBadge);
     clipDrawer.appendChild(clRow);
 
-    let extractedVideoData = null;
+    /* Visual Clip Inspector: scrubbable preview + OpenCV cut ticks + editable beats */
+    const clipInspector = el("div");
+    clipInspector.style.cssText = "display:none;flex-direction:column;gap:6px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.1);";
+    const clipInspectTop = el("div");
+    clipInspectTop.style.cssText = "display:grid;grid-template-columns:220px minmax(0,1fr);gap:8px;align-items:start;";
+    const clipPreviewWrap = el("div");
+    clipPreviewWrap.style.cssText = "display:flex;flex-direction:column;gap:4px;";
+    const clipPreviewVid = document.createElement("video");
+    clipPreviewVid.controls = true;
+    clipPreviewVid.muted = true;
+    clipPreviewVid.playsInline = true;
+    clipPreviewVid.style.cssText = "width:100%;max-height:130px;border-radius:6px;background:#080808;object-fit:contain;";
+    const cutTickBar = el("div");
+    cutTickBar.style.cssText = "position:relative;height:14px;border-radius:4px;background:rgba(255,255,255,0.08);overflow:hidden;";
+    const cutLegend = el("div", "h3e-hint", "Click any tick to seek to detected OpenCV cut / fade / dissolve");
+    cutLegend.style.fontSize = "10px";
+    clipPreviewWrap.append(clipPreviewVid, cutTickBar, cutLegend);
+
+    const beatCardsWrap = el("div");
+    beatCardsWrap.style.cssText = "display:flex;flex-direction:column;gap:4px;max-height:165px;overflow-y:auto;";
+    clipInspectTop.append(clipPreviewWrap, beatCardsWrap);
+    clipInspector.appendChild(clipInspectTop);
+    clipDrawer.appendChild(clipInspector);
+
+    let extractedVideoData = loadSharedClipAnalysis();
+
+    function renderClipInspector() {
+        const vf = String(vidInput.value || "").trim();
+        if (!vf || !extractedVideoData) {
+            clipInspector.style.display = "none";
+            return;
+        }
+        clipInspector.style.display = "flex";
+        const cleanBase = vf.replaceAll("\\", "/").split("/").pop();
+        const wantSrc = `/view?filename=${encodeURIComponent(cleanBase)}&subfolder=h3_refs&type=input`;
+        if (clipPreviewVid.dataset.file !== cleanBase) {
+            clipPreviewVid.dataset.file = cleanBase;
+            clipPreviewVid.dataset.triedRoot = "";
+            clipPreviewVid.src = wantSrc;
+            clipPreviewVid.onerror = () => {
+                if (!clipPreviewVid.dataset.triedRoot) {
+                    clipPreviewVid.dataset.triedRoot = "1";
+                    clipPreviewVid.src = `/view?filename=${encodeURIComponent(cleanBase)}&type=input`;
+                }
+            };
+        }
+        const dur = Math.max(0.5, Number(extractedVideoData.duration_s) || 15);
+        const inOff = parseFloat(inSecInp.value || "0") || 0;
+        cutTickBar.textContent = "";
+        const trs = Array.isArray(extractedVideoData.transitions) && extractedVideoData.transitions.length
+            ? extractedVideoData.transitions
+            : (extractedVideoData.cuts || []).map((t) => ({ t, type: "cut" }));
+        for (const tr of trs) {
+            const tSec = Number(tr?.t || 0);
+            const pct = Math.max(0, Math.min(99, (tSec / dur) * 100));
+            const kind = String(tr?.type || "cut").toLowerCase();
+            const col = kind === "fade" ? "#60a5fa" : (kind === "dissolve" ? "#c084fc" : "#eab308");
+            const tick = el("button", null, "");
+            tick.type = "button";
+            tick.title = `${kind} @ ${tSec.toFixed(2)}s (click to seek)`;
+            tick.style.cssText = `position:absolute;left:${pct}%;top:0;bottom:0;width:5px;border:none;padding:0;cursor:pointer;background:${col};opacity:0.9;`;
+            tick.addEventListener("click", () => {
+                try { clipPreviewVid.currentTime = inOff + tSec; } catch (_) {}
+            });
+            cutTickBar.appendChild(tick);
+        }
+        cutLegend.textContent = trs.length
+            ? `${trs.length} transition(s) detected · click ticks to seek (gold=cut, blue=fade, violet=dissolve)`
+            : `Single continuous take (${dur.toFixed(1)}s) · 0 cuts detected`;
+
+        beatCardsWrap.textContent = "";
+        const beats = Array.isArray(extractedVideoData.beats) ? extractedVideoData.beats : [];
+        beats.forEach((bTxt, idx) => {
+            const bRow = el("div");
+            bRow.style.cssText = "display:flex;gap:4px;align-items:center;";
+            const bInp = el("input", "h3e-input");
+            bInp.value = bTxt;
+            bInp.style.cssText = "flex:1;font-size:11px;padding:3px 6px;";
+            bInp.addEventListener("input", () => {
+                extractedVideoData.beats[idx] = bInp.value;
+                const s1Clean = String(extractedVideoData.shot1 || "").replace(/^(?:the\s+)?\[\s*shot\s+1\s*\][,:\s-]*/i, "").trim();
+                planBox.value = [s1Clean ? `[Shot 1] ${s1Clean}` : "", ...extractedVideoData.beats].filter(Boolean).join("\n");
+                persistSharedClipAnalysis(extractedVideoData);
+            });
+            const delB = button("×", "Drop this beat", () => {
+                extractedVideoData.beats.splice(idx, 1);
+                const s1Clean = String(extractedVideoData.shot1 || "").replace(/^(?:the\s+)?\[\s*shot\s+1\s*\][,:\s-]*/i, "").trim();
+                planBox.value = [s1Clean ? `[Shot 1] ${s1Clean}` : "", ...extractedVideoData.beats].filter(Boolean).join("\n");
+                persistSharedClipAnalysis(extractedVideoData);
+                renderClipInspector();
+            }, "h3e-btn");
+            delB.style.cssText = "padding:1px 6px;font-size:11px;";
+            bRow.append(bInp, delB);
+            beatCardsWrap.appendChild(bRow);
+        });
+    }
+
+    // Hydrate clip file & trim from node's reference_video_file or shared clip cache on mount
+    (() => {
+        const nodeVid = !standalone ? String(widgetByName(node, "reference_video_file")?.value || "").trim() : "";
+        const nodeIn = !standalone ? (parseFloat(widgetByName(node, "reference_video_start_s")?.value || "0") || 0) : 0;
+        const nodeOut = !standalone ? (parseFloat(widgetByName(node, "reference_video_end_s")?.value || "0") || 0) : 0;
+        if (nodeVid) {
+            vidInput.value = nodeVid;
+            if (nodeIn > 0) inSecInp.value = String(nodeIn);
+            if (nodeOut > 0) outSecInp.value = String(nodeOut);
+            if (extractedVideoData && extractedVideoData._video_file !== nodeVid) extractedVideoData = null;
+        } else if (extractedVideoData?._video_file) {
+            vidInput.value = extractedVideoData._video_file;
+            if (extractedVideoData._in_s > 0) inSecInp.value = String(extractedVideoData._in_s);
+            if (extractedVideoData._out_s > 0) outSecInp.value = String(extractedVideoData._out_s);
+        }
+        if (extractedVideoData) {
+            const madeTag = extractedVideoData.made_of ? ` · ${extractedVideoData.made_of}` : "";
+            extractedBadge.textContent = `${extractedVideoData.duration_s}s · ${(extractedVideoData.beats || []).length} beats${madeTag}`;
+            extractedBadge.className = "h3st-pill h3st-pill-ok";
+            renderClipInspector();
+        }
+    })();
 
     // 7. Prominent Reference Bible (open by default!)
     let bibleOpen = true;
@@ -1691,7 +1867,10 @@ function createSandTieCore(node, {
     vidPickSel.addEventListener("change", () => {
         vidInput.value = vidPickSel.value;
         extractedVideoData = null;
+        persistSharedClipAnalysis(null);
+        syncClipWidgetsToNode(vidPickSel.value, parseFloat(inSecInp.value || "0") || 0, parseFloat(outSecInp.value || "0") || 0);
         renderVidDropPreview();
+        renderClipInspector();
         if (vidPickSel.value) {
             extractedBadge.textContent = `Ready: ${vidPickSel.value}`;
             extractedBadge.className = "h3st-pill";
@@ -1704,11 +1883,14 @@ function createSandTieCore(node, {
         const typedV = vidInput.value.trim();
         if (extractedVideoData && extractedVideoData._video_file !== typedV) {
             extractedVideoData = null;
+            persistSharedClipAnalysis(null);
             extractedBadge.textContent = typedV ? `Ready: ${typedV}` : "No clip extracted";
             extractedBadge.className = "h3st-pill";
         }
+        syncClipWidgetsToNode(typedV, parseFloat(inSecInp.value || "0") || 0, parseFloat(outSecInp.value || "0") || 0);
         vidPickSel.value = refBankVideoFiles.includes(typedV) ? typedV : "";
         renderVidDropPreview();
+        renderClipInspector();
     });
     for (const dropTarget of [clipDrawer, vidDropBox]) {
         dropTarget.addEventListener("dragover", (e) => {
@@ -3420,7 +3602,12 @@ function createSandTieCore(node, {
         const j = await r.json();
         if (!j.ok) return say(j.error || "Video extractor failed", "error");
         j._video_file = vf;
+        j._in_s = parseFloat(inSecInp.value || "0") || 0;
+        j._out_s = parseFloat(outSecInp.value || "0") || 0;
         extractedVideoData = j;
+        syncClipWidgetsToNode(vf, j._in_s, j._out_s);
+        persistSharedClipAnalysis(j);
+        renderClipInspector();
         const madeTag = j.made_of ? ` · ${j.made_of}` : "";
         extractedBadge.textContent = `${j.duration_s}s · ${(j.beats || []).length} beats${madeTag}`;
         extractedBadge.className = "h3st-pill h3st-pill-ok";
@@ -3833,6 +4020,7 @@ export function mountSandTieInStandard(node, ctx) {
         previousHopContext: ctx.previousHopContext,
         setBusyState: ctx.setBusyState,
         isBusy: ctx.isBusy,
+        onOpenSwap: ctx.onOpenSwap,
         standalone: false,
         onDialsChanged: ctx.onDialsChanged,
         legacyButtons: {

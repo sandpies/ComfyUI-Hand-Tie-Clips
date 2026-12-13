@@ -29,7 +29,7 @@ function commit(node, w, value) {
     }
 }
 
-export function createStandardWriter(node, { onWritten } = {}) {
+export function createStandardWriter(node, { onWritten, onOpenSwap } = {}) {
     const root = el("details", "h3e-section h3e-writer h3e-standard");
     const sum = el("summary", null);
     sum.appendChild(el("span", "h3e-title", "STANDARD"));
@@ -238,6 +238,7 @@ export function createStandardWriter(node, { onWritten } = {}) {
                 isBusy: () => busy,
                 onRefsChanged: () => renderMode(),
                 onDialsChanged: () => syncButtons(),
+                onOpenSwap,
             });
             syncButtons();
         }
