@@ -470,6 +470,22 @@
       "rule": "intimate 86 BPM fingerpicked acoustic guitar melody with warm upright bass and gentle brushed snare",
       "world": "golden-hour indie drama",
       "domain": "general"
+    },
+    {
+      "id": "music_dead_silence_bass_drop_126",
+      "label": "🔇 126 BPM · Beat-Drop Dead-Silence Cut & Explosive Bass Slam",
+      "group": "00 · Kinetic Audio Dynamics",
+      "rule": "126 BPM hard-hitting club hip-hop beat with heavy 808 sub-bass and crisp snare claps, cutting abruptly to 1.5 seconds of complete dead silence at the pre-drop blackout freeze, then exploding into a massive bass-heavy drop with pounding live drums and brass hits",
+      "world": "high-impact MV bass drop",
+      "domain": "general"
+    },
+    {
+      "id": "music_muffled_door_handoff_124",
+      "label": "🚪 124 BPM · Muffled Club-Door Bass → Full-Mix Clarity Handoff",
+      "group": "00 · Kinetic Audio Dynamics",
+      "rule": "124 BPM funky disco-house club track opening heavily muffled and low-pass filtered as if bleeding through a thick closed door, then instantaneously opening into bright, loud, crystal-clear full-mix slapped bass, crisp hi-hats, and punchy four-on-the-floor kick the moment the door swings open",
+      "world": "one-take club entrance",
+      "domain": "general"
     }
   ]
 }

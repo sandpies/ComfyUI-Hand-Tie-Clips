@@ -740,6 +740,111 @@
       "domain": "general"
     },
     {
+      "id": "style_ecommerce_scroll_theme_toggle",
+      "label": "🛒 Interactive E-Commerce Storefront Scroll & Dark/Light Mode Toggle",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "sleek luxury brand e-commerce storefront webpage with minimalist top navbar, bottom thumbnail strip, giant backdrop display typography, flowing dark carbon-silk fabric, animated white pointer cursor triggering luminous mint hover rim-glow, smooth vertical webpage scroll, instant dark-mode to studio-white light-mode pill button inversion, and glowing ADD TO CART click confirmation",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_swiss_crimson",
+      "label": "⚡ Agency Blueprint (3:4): Swiss Crimson 1:1 Editorial Vocal-Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "cohesive 3:4 vertical unisex high-fashion graphic-design music video locked to warm cream paper, pure matte black, crisp white, and saturated crimson red, synchronizing punchy rhythmic vocals 1:1 with alternating foreground type, background type, a tilted Swiss poster cutout, 90-degree vertical rotated side typography with shadow echo, a crimson-and-black two-window split, and a stark pure-black intertitle card",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_chrome_cobalt",
+      "label": "💎 Agency Blueprint (3:4): Chrome & Cobalt Tech-Luxury Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "sleek 3:4 vertical unisex Tokyo tech-luxury editorial locked to glacier white, obsidian black, mirror liquid chrome, and electric cobalt blue, combining explicit lip-synced close-ups, liquid-mercury ripple wipes, cobalt digital projector grid mapping on skin, a 2x2 live contact sheet, vertical rotated side typography, a cobalt intertitle flash, and an infinity-mirror chamber",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_acid_zine",
+      "label": "🖨️ Agency Blueprint (3:4): Acid Zine & Polaroid Y2K Punk Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "hyper-kinetic 3:4 vertical unisex Y2K punk-zine editorial locked to stark newsprint white, ink black, electric acid lime-green, and hot magenta, combining Xerox halftone flashes, jagged ripped-paper wipes, overlapping live Polaroid frames, triple white-outlined die-cut sticker pops, diagonal comic-book panels, an acid-lime intertitle card, and a playful worm's-eye lens poke",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_gold_noir",
+      "label": "✨ Agency Blueprint (3:4): Gold Noir & Silhouette Luxury Film Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "opulent 3:4 vertical unisex luxury fragrance film locked to obsidian black, warm antique gold, alabaster cream, and stark white, pairing moving venetian-blind gobo light slits, a pure-white backlit silhouette double-exposure filled with golden traffic trails, a gold-foil magazine cover, a full-bleed 35mm amber film burn, a 3D pop-out hang-tag card, and a dead-silence blackout drop",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_noir_crimson",
+      "label": "🔴 Agency Blueprint (3:4): Noir & Crimson Selective-Color Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "razor-sharp 3:4 vertical unisex selective-color noir commercial locked to silver-gelatin high-contrast black-and-white monochrome punctured solely by saturated blood-crimson accents, combining 10x long-exposure time-lapse crowd blur around a sharp subject, a clear glass-floor worm's-eye undershot, a crimson center-stripe intertitle, and a diagonal split-panel finale",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_chalk_concrete",
+      "label": "✏️ Agency Blueprint (3:4): Chalk & Concrete Mixed-Media Street Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "raw 3:4 vertical unisex mixed-media streetwear editorial locked to concrete grey, pitch charcoal, hand-drawn chalk white, and electric safety-orange, combining 12fps animated white chalk doodle overlays, a safety-orange Swiss street poster, an overhead green-IR night-vision perspective, a horizontal datamosh smear echo, and a solid safety-orange intertitle",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_zerog_archive",
+      "label": "🪐 Agency Blueprint (3:4): Zero-G Archive & Vinyl Treadmill Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "surreal 3:4 vertical unisex art-house luxury campaign locked to matte bone-ivory, deep espresso black, mirror silver, and burnt vermilion, uniting a macro puddle reflection pull-out, a miniature outer-groove vinyl turntable counter-spin treadmill strut, zero-gravity levitation with floating cards and water spheres, a tilted archival Swiss card, and a dead-silence blackout drop",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_thermal_pulse",
+      "label": "🌡️ Agency Blueprint (3:4): Thermal Pulse & Bullet-Time Tech Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "high-tech 3:4 vertical unisex performance sportswear editorial locked to obsidian black, electric cyan, FLIR thermal heat-orange, and stark white, alternating lip-synced close-ups with FLIR thermal heat-map flashes, CAD blueprint wireframe scans, a safe 90-degree front-hemisphere bullet-time freeze arc, a cyan crosshair intertitle, and an X-ray flash reveal",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_velvet_cinema",
+      "label": "🎞️ Agency Blueprint (3:4): Velvet Cinema 35mm & Vertigo Zolly Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "opulent 3:4 vertical unisex 35mm luxury cinema campaign locked to deep burgundy velvet, warm tungsten gold, Kodak shadow black, and refined ivory serif typography, combining lip-synced 35mm close-ups with a Hitchcock vertigo dolly-zoom corridor, a 3-row horizontal triptych split, a full-bleed 35mm amber film burn, and a deep-burgundy serif intertitle",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_hyper_chrome_pop",
+      "label": "🌸 Agency Blueprint (3:4): Hyper-Chrome Pop & Dark/Light Flip Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "ultra-modern 3:4 vertical unisex comeback teaser locked to pure studio white, pitch matte black, mirror silver, and neon electric-pink, alternating lip-synced close-ups with a live pointer-cursor dark-to-light theme toggle, a geometric crystal kaleidoscope prism, a foreground palm-over-lens wipe, and a 3D pop-out collectible card finale",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_retro_90s_crt",
+      "label": "📺 Agency Blueprint (3:4): Retro 90s CRT Channel Surf Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "tactile 3:4 vertical unisex 90s broadcast editorial locked to CRT phosphor black, warm broadcast amber, static snow white, and subtle chroma-cyan bleed, combining curved 90s glass CRT channel-flip zaps, horizontal VHS tracking tears, a circular fisheye peephole vignette, an analog static-snow intertitle, and a razor-sharp 4K lip-synced close-up break-out",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_liquid_aqua",
+      "label": "💧 Agency Blueprint (3:4): Liquid Glass & Aqua Caustics Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "luminous 3:4 vertical unisex aquatic luxury film locked to deep abyssal navy, glowing cyan underwater caustics, crystalline white, and mirror silver, pairing projected water caustics rippling across skin with floating zero-gravity water spheres, a molten liquid-mercury ripple wipe, a deep-navy serif intertitle, and a radiant lip-synced close-up",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_redline_motorsport",
+      "label": "🏎️ Agency Blueprint (3:4): Redline Motorsport Speed Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "adrenaline-charged 3:4 vertical unisex motorsport campaign locked to racing scarlet, carbon matte black, pit-lane white, and telemetry yellow, uniting a 1-take foreground carbon-pillar location wipe, an optical torso-locked tunnel stride, a safe 90-degree front-hemisphere bullet-time spark freeze arc, a racing-scarlet intertitle, and a fierce lip-synced close-up",
+      "domain": "general"
+    },
+    {
+      "id": "style_editorial_sync_origami_popart",
+      "label": "🎨 Agency Blueprint (3:4): Paper Origami & Pop-Art Gallery Sync",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "vibrant 3:4 vertical unisex Tokyo pop-art print editorial locked to gallery white, ultramarine cobalt, canary yellow, and jet ink black, mixing a rolled poster unfurling into a 3D pop-out hang-tag card, a textured canary-yellow ripped-paper wipe, 12fps animated ink doodle overlays, a 3-row gallery collage, an ultramarine intertitle, and a forced-perspective lip-synced finale",
+      "domain": "general"
+    },
+    {
       "id": "style_game_arcade_fighter_vs",
       "label": "🥊 Game UI: Arcade Fighter Select → 3D Arena Brawl & K.O.",
       "group": "01 · Interactive Game UI & HUD Worlds",

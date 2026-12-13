@@ -920,6 +920,83 @@
       "group": "00 · Kinetic & Editorial Motion FX",
       "rule": "mirror-polished molten liquid-silver chrome mercury waves and concentric reflective ripples sweeping across frame like a melting mirror to reveal fresh poses and studio backdrops",
       "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_silhouette_double_exposure",
+      "label": "🌃 Kinetic FX: Pure-White Silhouette Double-Exposure Fill",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "harsh blinding white backlighting turning the subject into a razor-sharp dark silhouette against pure seamless white, with vivid moving neon city traffic or storm clouds double-exposed strictly inside the body and hair contour before resolving back into crisp studio detail",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_projector_skin_mapping",
+      "label": "📽️ Kinetic FX: Practical Projector Mapping on Skin & Clothes",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "pitch-black studio lit exclusively by a front-facing digital video projector casting high-contrast animated typography, geometric grids, and cyan water caustics physically wrapped and distorted across the 3D contours of the subject's face, collarbone, outfit, and rear wall",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_object_wipe_location_swap",
+      "label": "🚪 Kinetic FX: Foreground Object-Wipe Location Swap (1-Take)",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "single uninterrupted tracking take where a solid matte-black foreground pillar or the subject's open palm sweeps edge-to-edge across the lens to seamlessly transform the entire location mid-stride in one continuous shot",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_miniature_vinyl_treadmill",
+      "label": "💿 Kinetic FX: Miniature Outer-Groove Vinyl Turntable Treadmill (33 RPM)",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "surreal tilt-shift macro shot where a miniature three-inch-tall subject struts forward along the fast-moving outer black grooves of a giant spinning glossy vinyl record counter to the platter's clockwise rotation like a curved runway treadmill right beside the towering chrome tonearm and red needle",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_infinity_mirror_tunnel",
+      "label": "🪞 Kinetic FX: Infinite Hall-of-Mirrors Recursive LED Tunnel",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "dark infinity-mirror chamber lined with opposing floor-to-ceiling crystal mirrors and glowing LED edge strips creating twenty cascading recursive reflections receding infinitely into depth that move in crisp symmetry with the subject",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_zero_g_levitation_room",
+      "label": "🪐 Kinetic FX: Zero-Gravity Floating Objects & Levitation Room",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "surreal zero-gravity architectural loft where glossy playing cards and gleaming silver water spheres lift softly upward through sunbeams while the subject floats effortlessly two feet off the floor in serene weightless poise",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_moving_gobo_shadow_sweep",
+      "label": "🌤️ Kinetic FX: Luxury Moving Venetian-Blind Gobo Shadow Sweep",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "razor-sharp parallel diagonal venetian-blind gobo light slits sweeping smoothly across the subject's eyes, cheekbones, and shoulders as directional lighting transitions across warm gold, electric cobalt, and luminous white",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_selective_color_crimson_pop",
+      "label": "🔴 Kinetic FX: Selective-Color B&W Monochrome + Blood-Crimson Pop",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "razor-sharp silver-gelatin high-contrast black-and-white monochrome cinematography where saturated blood-crimson typography and spotlight accents pop vividly against stark monochrome tones",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_chalk_doodle_12fps",
+      "label": "✏️ Kinetic FX: 12fps Hand-Drawn Animated Chalk & Ink Doodle Overlay",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "energetic 12fps frame-by-frame hand-drawn white chalk or jet-black ink arrows, lightning bolts, crowns, and framing brackets animating dynamically around the live-action subject",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_glass_floor_undershot",
+      "label": "🪟 Kinetic FX: Clear Glass-Floor Worm's-Eye Undershot",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "dramatic worm's-eye angle looking straight upward through a crystal-clear transparent glass floor directly beneath the subject's shoes and palms as they step firmly onto the glass overhead with studio rim lights flaring around their silhouette",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_timelapse_crowd_blur",
+      "label": "⏱️ Kinetic FX: 10x Long-Exposure Time-Lapse Crowd Blur Isolation",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "hyper-motion editorial isolation where the subject stands completely sharp and poised dead-center in a bustling urban crosswalk while hundreds of blurred pedestrians streak rapidly past in dramatic 10x long-exposure light trails",
+      "domain": "general"
     }
   ]
 }

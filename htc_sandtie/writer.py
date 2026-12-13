@@ -96,8 +96,12 @@ def build_system_prompt(
         )
     if llm_stage != "plan":
         out.append(
-            "- **Audio Fields & Anti-Clop Foley:** Keep `overall_soundscape:` strictly diegetic foley/air (`N/A` on pure-music clips) and `non_diegetic_music:` strictly music prose (`N/A` if diegetic-only), comma-separated without semicolons. "
-            "Never write bare `footsteps` or `footfalls` in `overall_soundscape:` (H3 defaults bare footsteps to hard-heel clop-clops even barefoot); name the exact sole+surface texture (`soft muffled bare-skin padding` for barefoot/socks, `soft muffled rubber-sole scuffs` for sneakers, `dull heavy rubber-tread thuds` for boots, `crisp hard-heel clicks` ONLY for heels/leather dress shoes) and omit step foley on carpet, beds, or upper-body shots."
+            "- **Audio Fields, Anti-Clop Foley & Anti-Synth Default:** Keep `overall_soundscape:` strictly diegetic foley/air (`N/A` on pure-music clips) and `non_diegetic_music:` strictly music prose (`N/A` if diegetic-only), comma-separated without semicolons. "
+            "Never write bare `footsteps` or `footfalls` in `overall_soundscape:` (H3 defaults bare footsteps to hard-heel clop-clops even barefoot); name the exact sole+surface texture (`soft muffled bare-skin padding` for barefoot/socks, `soft muffled rubber-sole scuffs` for sneakers, `dull heavy rubber-tread thuds` for boots, `crisp hard-heel clicks` ONLY for heels/leather dress shoes) and omit step foley on carpet, beds, or upper-body shots. "
+            "Unless a synth/cyberpunk music preset is explicitly selected, avoid `synth`, `synthwave`, `synth-pop`, or `arpeggio` in `non_diegetic_music:` (H3 renders thin/garbled synths); favor punchy 808 sub-bass, slapped funk bass, live drums, electric guitar, piano, bowed strings, or brass."
+        )
+        out.append(
+            "- **Hardware-Noun Leak Law:** Never name physical camera rigs or hardware (`CCTV camera`, `body-mounted chest rig`, `Snorricam harness`, `gimbal rig`) as objects inside `detailed_description:` — H3 renders named hardware visibly in frame or strapped onto the subject; describe only optical perspective, framing lock, and lens motion."
         )
     out.append("- **Output:** Reply with ONLY valid JSON matching the exact schema/format requested at the end of the user turn.")
     return "\n".join(out)
@@ -547,6 +551,13 @@ def build_flavor_facts(
                 "INTERACTIVE UI-TO-WORLD EXECUTION (ALL SHOTS): Open inside a crisp live arcade/app menu screen as an animated pointer cursor hovers and clicks theme toggles or loadout slots with tactile UI clicks in `overall_soundscape:`, "
                 "then trigger a beat-synced spotlight loading bar that expands directly into a continuous 3D third-person live world complete with persistent corner minimap and clean HUD telemetry across all remaining shots."
             ),
+            "style_ecommerce_scroll_theme_toggle": (
+                "INTERACTIVE E-COMMERCE STOREFRONT SCROLL & DARK/LIGHT TOGGLE EXECUTION (1-TAKE 15s FLOW): "
+                "1) Open on a sleek pitch-black luxury brand storefront webpage with minimalist top navbar, bottom thumbnail strip, giant white backdrop lettering, and flowing dark carbon-silk behind `<Subject 1>` as a white pointer cursor hovers to trigger a luminous neon-mint rim-light highlight. "
+                "2) Scroll smoothly downward vertically onto a second dark editorial section with bold left-aligned spec copy and a dark pill toggle button while `<Subject 1>` executes a smooth 3D waist-up turn. "
+                "3) Animate the white pointer cursor clicking the pill button to instantaneously invert the entire webpage and flowing cloth from pitch-black dark mode into crisp studio-white light mode, then click again to snap cleanly back into dark mode. "
+                "4) Scroll smoothly back up to the top hero banner where the pointer clicks a glowing white `ADD TO CART` pill button with a crisp confirm flash. Set `overall_soundscape: N/A` and use hard-hitting non-synth commercial hip-hop/trap-house bass & drums."
+            ),
             "style_game_arcade_fighter_vs": (
                 "ARCADE FIGHTER VS-TO-ARENA EXECUTION (1-TAKE OR CONTINUOUS FLOW): "
                 "1) Open inside a neon fighting-game character-select screen ('SELECT YOUR FIGHTER') with animated P1 cyan and P2 crimson cursors locking in the cast with rising stat bars and a crackling 'VS' splash banner. "
@@ -577,6 +588,14 @@ def build_flavor_facts(
             _kdir = _kinetic_exec.get(_sid)
             if _kdir:
                 facts.append(_kdir)
+            elif _sid.startswith("style_editorial_sync_"):
+                facts.append(
+                    "ZERO-BRIEF AGENCY EDITORIAL VOCAL-SYNC BLUEPRINT (15s, 3:4 OR 16:9, UNISEX): "
+                    "1) STRICT 4-COLOR SYSTEM: Lock the entire clip exclusively to the 4-color agency palette and exact sequence of verified graphic/optical beats named in `VISUAL STYLE:` (never mix unrelated gimmicks). "
+                    "2) 100% UNISEX & DUO-READY: Use gender-neutral `<Subject 1>` / `they/their` framing unless `<scene_brief>` specifies pronouns; when `<Subject 2>` is present, trade solo bars across shots and pair them in split-window and back-to-back duo shots. "
+                    "3) ON-CAMERA LIP-SYNC vs GRAPHIC VO SPLIT: Make `[Shot 1]` (0-3.2s) and the closing `[Shot N]` (last 3.5-4s) tight close-ups with explicit mouth-movement anchors (`facing straight into the lens with clear unmistakable lip movement`) delivering crisp rhythmic `<d>[tone] ...</d>` lines synced 1:1 to giant ALL-CAPS display text slams, ending on a closed-mouth stare; use middle graphic/poster/optical shots and a crisp 1.2s solid-color intertitle card around 00:09.5-00:11.0 for rapid visual rhythm. "
+                    "4) CLEAN AUDIO & THEME STEERING: Keep `overall_soundscape: N/A` and organic/punchy non-synth `non_diegetic_music:`. If `<scene_brief>` is empty, write punchy flagship fashion/editorial phrases; if `<scene_brief>` supplies a brand, song, or topic, weave those exact words into the display typography and `<d>` bars."
+                )
             elif _sid.startswith("style_game_"):
                 facts.append(
                     "INTERACTIVE GAME UI-TO-GAMEPLAY EXECUTION (15-20s CONTINUOUS FLOW): "
@@ -646,7 +665,7 @@ def build_flavor_facts(
         if amb_opts:
             facts.append("AMBIENCE FOLEY (softened, zero semicolons): " + ", ".join(_fin.scrub_foley_cues_in_description(_fin.sanitize_additive_rule(o.get("rule") or ""), mode="quiet_air") for o in amb_opts if o.get("rule")))
     elif sm_w == "foley":
-        facts.append("SOUND MODE — FOLEY ON: Include crisp diegetic physical foley (footfalls, fabric motion, contact impacts, spatial acoustics) inside `overall_soundscape:` even when music is active.")
+        facts.append("SOUND MODE — FOLEY ON: Include crisp diegetic physical foley (sole+surface step acoustics, fabric motion, contact impacts, spatial acoustics) inside `overall_soundscape:` even when music is active.")
         if amb_opts:
             facts.append("AMBIENCE FOLEY (zero semicolons): " + ", ".join(_fin.sanitize_additive_rule(o.get("rule") or "") for o in amb_opts if o.get("rule")))
     elif amb_opts:

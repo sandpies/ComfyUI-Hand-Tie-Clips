@@ -348,12 +348,12 @@
     },
     {
       "id": "sandevistan_freeze_orbit_180",
-      "label": "⚡ Bullet-Time Speed-Ramp 180° Orbit — Rapid Time-Freeze Arc Around Mid-Air Action",
+      "label": "⚡ Bullet-Time Speed-Ramp 90° Front Arc — Time-Freeze Orbit (Zero-Spin Safe)",
       "group": "Orbit",
-      "rule": "a speed-ramped bullet-time 180-degree orbit: at the peak of the strike or leap, motion slows to ultra-slow-motion while the camera whips smoothly in a 180-degree semicircular arc around the suspended subject and floating droplets/sparks before ramping back to full speed.",
+      "rule": "a speed-ramped bullet-time 90-degree front-hemisphere arc: the subject holds a dynamic forward-facing hair-flick or strike stance facing the lens while time freezes into 0.05x slow-motion with suspended droplets and sparks as the camera glides smoothly from front-left 45 degrees across their face to front-right 45 degrees before snapping back to 1x real-time speed.",
       "aspect_best": "16:9",
       "aspect_badge": "🖥️ 16:9",
-      "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen arc showcases the suspended background debris and full 180-degree parallax.",
+      "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape (1344×768) — Widescreen front-hemisphere arc keeps anatomy clean with zero head-twist while showcasing suspended debris.",
       "domain": "combat_action",
       "duration_best": "6-12 s",
       "duration_tip": "⏱ BEST LENGTH: 6–12 s (141–294f) — Standard H3 motion window (minimum 124f / 5.2s for clear camera travel)."
@@ -1725,6 +1725,30 @@
       "aspect_tip": "⚖️ FLEXIBLE ASPECT: Vertical reveal works in both 9:16 and 16:9.",
       "duration_best": "6-10 s",
       "duration_tip": "⏱ BEST LENGTH: 6–10 s — Punchy vertical reveal."
+    },
+    {
+      "id": "cam_puddle_reflection_pullout",
+      "label": "🪞 Puddle Reflection Pull-Out (Macro Water → Wide Upright Reveal)",
+      "group": "00 · Vehicle, Rig & Kinetic Transitions",
+      "rule": "single uninterrupted continuous take opening tight macro inside a sharp neon rain-puddle showing the subject's upside-down reflected face, then tilting smoothly upward and pulling back off the wet asphalt onto the real upright subject standing beside the puddle in a wide hero frame",
+      "domain": "general",
+      "aspect_best": "16:9",
+      "aspect_badge": "🖥️ 16:9",
+      "aspect_tip": "🖥️ BEST RESOLUTION: 16:9 Landscape — Clean puddle-to-street vertical crane pull.",
+      "duration_best": "10-15 s",
+      "duration_tip": "⏱ BEST LENGTH: 10–15 s — Gives the continuous tilt-up and pull-back room to breathe."
+    },
+    {
+      "id": "cam_wardrobe_snap_cut_swap",
+      "label": "👗 2-Ref Snap-Cut Wardrobe Swap (Clap/Whip-Pan Outfit Cut)",
+      "group": "00 · Vehicle, Rig & Kinetic Transitions",
+      "rule": "beat-locked two-shot wardrobe-swap edit: [Shot 1] performs in the <Picture 1> outfit in a bright daylight studio and triggers a sharp hand clap toward the lens; [Shot 2] hard-cuts on the clap impact into a contrasting dark crimson-lit studio wearing the complete <Picture 2> outfit in matched framing with identical face and hair",
+      "domain": "general",
+      "aspect_best": "either",
+      "aspect_badge": "⚖️ 9:16 / 16:9",
+      "aspect_tip": "⚖️ FLEXIBLE ASPECT: Works in both 16:9 MV and 9:16 Reels; feed two outfit sheets of the same subject as <Picture 1> and <Picture 2>.",
+      "duration_best": "10-15 s",
+      "duration_tip": "⏱ BEST LENGTH: 10–15 s — Clean beat-locked outfit swap."
     }
   ]
 }
