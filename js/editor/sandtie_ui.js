@@ -2042,7 +2042,7 @@ function createSandTieCore(node, {
                 tagInp.value = it.tag || "";
                 tagInp.placeholder = "@tag";
                 const roleSel = el("select", "h3e-select");
-                for (const rk of ["subject", "place", "prop"]) {
+                for (const rk of ["subject", "place", "prop", "storyboard"]) {
                     const o = el("option", null, rk);
                     o.value = rk;
                     roleSel.appendChild(o);

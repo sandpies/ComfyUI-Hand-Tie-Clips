@@ -51,7 +51,7 @@ def build_system_prompt(
             out.append("- **Ref2VA JSON Structure (~2,200–3,200 chars total, crisp & scannable):** Fill `subject_definitions` (static identities, no cross-subject positions, no emojis/`Anchor:`), concise `summary` (1–2 sentences), `retention_analysis`, `shots[]` (`opening_camera` without `[Shot N]` + chronological `beats[]` without `At MM:SS` prefixes), `overall_soundscape`, and `non_diegetic_music`.")
         else:
             out.append("- **Ref2VA Fields (exact order, ~2,200–3,200 chars total, crisp & scannable):** `subject_definitions:`, `summary:`, `retention_analysis:`, `detailed_description:`, `overall_soundscape:`, `non_diegetic_music:`.")
-        out.append("- **Reference Binding & Brevity:** Use ONLY the exact `<Picture N>`, `<Subject N>`, and `<Audio N>` labels listed below; keep `<Subject N>` whitespace-separated (`<Subject 1> Name` or `the shoulder of <Subject 1>`, zero `<Subject N>'s`). Do NOT repeat long `subject_definitions:` bios verbatim inside `[Shot 1]`—use `<Subject 1> Name` plus 3–5 concrete cue words (`silver-white hair, red glasses`), and keep setting+lighting in `[Shot 1]` to 1 compact sentence.")
+        out.append("- **Reference Binding & Brevity (Anti-Frame-0-Bleed):** Use ONLY the exact `<Picture N>`, `<Subject N>`, and `<Audio N>` labels listed below; keep `<Subject N>` whitespace-separated (`<Subject 1> Name` or `the shoulder of <Subject 1>`, zero `<Subject N>'s`). Keep `subject_definitions:` concise (`<Subject N> is Name, the <ethnicity/role> in <Picture N>...`) with ZERO reference-sheet/portrait container words (`character reference sheet`, `turnaround sheet`, `portrait`) and ZERO copied wardrobe when overridden. Do NOT repeat portrait-face bios (`cheeks`, `blush`, `bangs`, `glasses`, `lips`, `jawline`, `facial pores`) across `retention_analysis:` or `[Shot 1]`, especially when a subject faces away or is out-of-frame POV—repeated front-face tokens cause H3 to flash `<Picture 1>` on frame 0 before cutting into the scene. Open `detailed_description:` with the setting/lighting before `[Shot 1]` and keep `<Subject 1> Name` in `[Shot 1]` to 3–5 concrete cues.")
     else:
         if use_structured_schema:
             out.append("- **T2VA JSON Structure (<7,000 chars total):** Fill `shots[]` (`opening_camera` without `[Shot N]` + chronological `beats[]`), `overall_soundscape`, and `non_diegetic_music`.")
@@ -289,12 +289,13 @@ def build_flavor_facts(
         )
     _ward_opts_id = _cat.resolve_dial_opts("wardrobe", flavors.get("wardrobe"))
     _ward_snip = _fin.sanitize_additive_rule(_ward_opts_id[0].get("rule") or "") if _ward_opts_id else ""
+    pov_prelim = _dir.resolve_pov_mode(brief, flavors=flavors, plan=plan) in ("male", "female", "on")
     for s_n in sorted((lab.get("subjects") or {}).keys()):
         s_meta = (lab.get("subjects") or {}).get(s_n) or {}
         cname = s_meta.get("char_name") or s_meta.get("name") or ""
         cname_str = f" {cname}" if cname else ""
         for sp in [p for p in (lab.get("pictures") or []) if p.get("subject") == s_n]:
-            s_desc = str(sp.get("desc") or "").strip()
+            s_desc = _refs.clean_subject_scan_desc(str(sp.get("desc") or "").strip())
             s_desc_id = s_desc.replace(_ward_snip, "").strip() if (_ward_snip and _ward_snip in s_desc) else s_desc
             if style_xfer:
                 s_desc_id = _dir.strip_source_medium_words(s_desc_id, style_xfer)
@@ -303,14 +304,15 @@ def build_flavor_facts(
             if style_xfer:
                 full_anchor = _dir.strip_source_medium_words(full_anchor, style_xfer)
             if eth:
-                if s_n == 1 and rear_prelim and not mirror_prelim:
+                if (s_n == 1 and rear_prelim and not mirror_prelim) or (s_n == 2 and pov_prelim):
                     eth_r = _refs.strip_front_facial_features_for_rear(eth)
                     rear_anchor = _refs.strip_front_facial_features_for_rear(full_anchor) if full_anchor else eth_r
                     extra_rear = f" (rear hair/build: `{rear_anchor}`)" if (rear_anchor and rear_anchor.lower() != eth_r.lower()) else ""
                     poss_p, _, _ = _infer_subject_pronouns(s_n, lab=lab, brief=brief, flavors=flavors)
+                    view_lbl = "POV out-of-frame head" if (s_n == 2 and pov_prelim) else "rear view"
                     facts.append(
                         f"CHARACTER IDENTITY LOCK (<Subject {s_n}>{cname_str} in {sp['label']}): "
-                        f"Name as `{eth}` in `subject_definitions:`, `summary:`, `retention_analysis:`{extra_rear}; in `[Shot 1]` (rear view) write `{eth_r}` only, keeping {poss_p} face away from camera."
+                        f"Name concisely as `{eth_r}` in `subject_definitions:`, `summary:`, `retention_analysis:`{extra_rear}; in `[Shot 1]` ({view_lbl}) write `{eth_r}` only, omitting front-face details (cheeks, blush, bangs, glasses, lips, jawline) so H3 does not flash `<Picture {sp['n']}>` on frame 0."
                     )
                 elif style_xfer:
                     extra_anchor = f" — keep face/marks/build/hair likeness (`{full_anchor}`) re-rendered in {style_xfer['label']}" if (full_anchor and full_anchor.lower() != eth.lower()) else f" re-rendered in {style_xfer['label']}"
@@ -343,8 +345,34 @@ def build_flavor_facts(
     place_id = place_opt["id"] if place_opt else ""
 
     has_bg_plate = False
+    has_separate_cast = any(p.get("subject") is not None and not p.get("is_storyboard") for p in (lab.get("pictures") or []))
+    sb_one_take = str(flavors.get("shot_mode") or "").strip().lower() in ("one_take", "single_take", "1-take")
     for sp in lab.get("pictures") or []:
-        if sp.get("subject") is None and not _refs.is_studio_backdrop_text(sp.get("desc") or ""):
+        if sp.get("is_storyboard"):
+            cast_rule = (
+                f"Use the dedicated `<Subject 1>` reference for facial/character identity while {sp['label']} supplies the chronological shot progression, poses, angles, and lighting."
+                if has_separate_cast
+                else f"Solo Storyboard Mode: {sp['label']} supplies BOTH `<Subject 1>`'s identity/wardrobe AND the shared setting, lighting, and chronological panel progression in a single pass."
+            )
+            pace_rule = (
+                "Continuous Gimbal One-Take (FULL-SPEED KINETIC CHOREOGRAPHY — ZERO MODEL GUESSING): "
+                "1) READ THE SHEET'S DIRECTION FIRST: Inspect every panel left-to-right, top-to-bottom to grasp where the story/choreography is heading (spatial travel, escalating energy/intimacy, exact landmarks, lighting, wardrobe, and expression arc). "
+                "2) CHOREOGRAPH EVERY IN-BETWEEN TRANSITION EXPLICITLY: Write ONE unbroken `[Shot 1]` starting mid-motion at 00:00.000, subdividing EVERY panel window into concrete ~1.5-2.0s sub-beats (launch/buildup driving INTO the panel's keyframe + crisp physical follow-through, weight transfer, and camera pivot propelling directly INTO the next panel's angle and pose). Never jump between poses or leave the video model to guess how limbs or camera move in between. "
+                "3) CONTINUOUS PHYSICAL CAMERA TRAVEL (ZERO TELEPORTS OR HARD CUTS): The camera is ONE single physical Steadicam lens moving uninterrupted through 3D space. "
+                "NEVER write 'camera snaps to', 'cuts to', 'jumps to', or teleport from close-up to wide or rear to front. "
+                "Every distance or angle shift MUST describe the continuous physical lens path bridging the two framings (e.g. 'gimbal glides smoothly forward from waist-up into tight close-up', 'camera pulls swiftly backward and cranes smoothly down to knee height while tilting into a Dutch angle', 'gimbal orbits 180 degrees around his shoulder as he pivots back toward the lens'). "
+                "4) SCRIBE-GRADE PHYSICAL DETAIL: Specify exact left/right foot plants, knee bends, hip/shoulder rotations, arm trajectories, cloth/hair inertia, gaze shifts, and light reflections at full real-world speed — ZERO static holds, ZERO 'frozen mid-motion', ZERO 'holds the pose', ZERO vague filler ('explosive energy', 'bridging hero poses')."
+                if sb_one_take
+                else "Multi-Shot Storyboard Montage (FULL-SPEED KINETIC CHOREOGRAPHY — ZERO MODEL GUESSING): "
+                "1) READ THE SHEET'S DIRECTION FIRST: Inspect every panel left-to-right, top-to-bottom to extract the escalating narrative/choreography arc, shared lighting, set landmarks, and wardrobe. "
+                "2) EXPLICIT SHOT-BY-SHOT CHOREOGRAPHY: Cut cleanly across timed `[Shot 1]..[Shot N]` matching each panel's framing and lens distance, opening EVERY shot mid-motion at frame 0 with concrete left/right limb trajectories, weight transfers, recoil, cloth/hair inertia, gaze/expression shifts, and active camera motion — never leave the model to guess what happens inside a shot, and ZERO static holds or 'frozen' poses."
+            )
+            facts.append(
+                f"STORYBOARD SHEET MODE ({sp['label']} = @{sp.get('tag') or 'storyboard'}): {cast_rule} {pace_rule} "
+                f"In `subject_definitions:`, define `<Subject 1>` strictly as the live-action person (appearance and outfit only, never grid/panel metadata) and define {sp['label']} concisely as the sequential visual storyboard rendered strictly as full-bleed edge-to-edge single-camera live-action cinema. "
+                f"Always populate `overall_soundscape:` with grounded physical foley (footsteps, sneaker squeaks/splashes, cloth snap/rustle, breathing, ambient environment) synced to the motion."
+            )
+        elif sp.get("subject") is None and not _refs.is_studio_backdrop_text(sp.get("desc") or ""):
             has_bg_plate = True
             if not place_opt:
                 facts.append(
@@ -646,7 +674,22 @@ def build_flavor_facts(
 
     if is_pov:
         pov_lbl = "Male first-person POV" if pov_val == "male" else ("Female first-person POV" if pov_val == "female" else "First-person POV")
-        facts.append(f"FIRST-PERSON POV CAMERA ({pov_lbl}): Write strictly from `my` / `I` eye-level perspective looking at the partner; keep my own head/face out of frame.")
+        s2_pics = [p["label"] for p in (lab.get("pictures") or []) if p.get("subject") == 2]
+        s2_pic_note = (
+            f" Note: `<Subject 2>`'s {s2_pics[0]} is ONLY a skin-tone/build reference for my unseen body—NEVER render `<Subject 2>` as a visible second person or head in frame."
+            if s2_pics
+            else ""
+        )
+        gaze_note = (
+            " When facing me, lock direct-into-lens interactive eye contact and close-to-lens proximity with smooth, unbroken eye-level pitch tilts (eyes -> hands/body -> back to eyes)."
+            if (not rear_scene or mirror_scene)
+            else ""
+        )
+        facts.append(
+            f"TRUE-POV OPTICAL GRAMMAR ({pov_lbl}): Shoot on a wide 24-28mm subjective eye-level lens with subtle natural human breathing head-bob and pitch (never a robotic static-locked tripod). "
+            f"Write strictly from `my` / `I` eye-level perspective looking directly ahead at `<Subject 1>` centered in front of the lens; NEVER place `<Subject 1>` screen-left and `<Subject 2>` screen-right. "
+            f"Anchor my foreshortened forearms and hands strictly entering upward from the lower-left (7 o'clock) and lower-right (5 o'clock) bottom frame border extending forward away from the lens (zero side-wall floating arms).{gaze_note}{s2_pic_note}"
+        )
 
     has_user_brief = bool(str(brief or "").strip())
     if has_user_brief:

@@ -14,6 +14,8 @@ SANDTIE_THUMB_ROUTE = "/h3_ref_chain/sandtie/thumb"
 SANDTIE_DIRECTOR_VISION_ROUTE = "/h3_ref_chain/sandtie/director_vision"
 SANDTIE_TWEAK_ROUTE = "/h3_ref_chain/sandtie/tweak_shot"
 SANDTIE_TIGHTEN_ROUTE = "/h3_ref_chain/sandtie/tighten"
+SANDTIE_STORYBOARD_PLAN_ROUTE = "/h3_ref_chain/sandtie/storyboard_plan"
+SANDTIE_STORYBOARD_STITCH_ROUTE = "/h3_ref_chain/sandtie/storyboard_stitch"
 
 TAG = "HandTieClips-SandTie"
 
@@ -438,7 +440,7 @@ def register_sandtie_routes(instance, web) -> None:
                     rm_role_raw = str(body.get("refmod_role") or rm_meta.get("role") or "").strip().lower()
                     if rm_role_raw in ("wardrobe", "style", "bodyshape", "pose_motion", "background", "helper"):
                         prompt_key = _vcv.canonical_caption_role(rm_role_raw)
-                    elif role in ("place", "prop", "subject", "auto", "wardrobe", "style", "bodyshape", "pose_motion"):
+                    elif role in ("place", "prop", "subject", "storyboard", "auto", "wardrobe", "style", "bodyshape", "pose_motion"):
                         prompt_key = _vcv.canonical_caption_role(role)
                     else:
                         prompt_key = _vcv.canonical_caption_role(rm_role_raw)
@@ -462,8 +464,8 @@ def register_sandtie_routes(instance, web) -> None:
                 import re
                 cleaned = (
                     _refs.clean_subject_scan_desc(scanned)
-                    if prompt_key in ("subject", "wardrobe", "bodyshape", "auto") and not scanned.lower().startswith(("set:", "prop:"))
-                    else re.sub(r"^(?:Set|Prop):\s*", "", scanned, flags=re.I).strip()
+                    if prompt_key in ("subject", "wardrobe", "bodyshape", "auto") and not scanned.lower().startswith(("set:", "prop:", "storyboard:"))
+                    else re.sub(r"^(?:Set|Prop|Storyboard):\s*", "", scanned, flags=re.I).strip()
                 )
                 existing = _refs.find_ref_bank_entry(file_name=fname, source=src_save) or {}
                 saved_payload = {
@@ -473,7 +475,7 @@ def register_sandtie_routes(instance, web) -> None:
                     "role": role,
                     "file": fname,
                     "source": src_save,
-                    "voice": body.get("voice") or existing.get("voice") or "",
+                    "voice": body.get("voice") if "voice" in body else (existing.get("voice") or ""),
                     "desc": cleaned or scanned,
                     "locked": body.get("locked") or existing.get("locked") or "",
                     "context": body.get("context") or existing.get("context") or "",
@@ -939,5 +941,136 @@ def register_sandtie_routes(instance, web) -> None:
                 flavors=flavors,
             )
             return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"ok": False, "error": str(exc)})
+
+    @instance.routes.post(SANDTIE_STORYBOARD_PLAN_ROUTE)
+    async def _sandtie_storyboard_plan(request):
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"ok": False, "error": "expected JSON"}, status=400)
+        body = body if isinstance(body, dict) else {}
+        image1 = str(body.get("image1") or "").strip()
+        image2 = str(body.get("image2") or "").strip()
+        brief = str(body.get("brief") or "").strip()
+        count = int(body.get("count") or 6)
+        duration_s = float(body.get("duration_s") or 20.0)
+        pacing = str(body.get("pacing") or "one_take").strip()
+        chain_room = bool(body.get("chain_room", True))
+        auto_wake = bool(body.get("auto_wake", True))
+
+        if not image1:
+            return web.json_response({"ok": False, "error": "Pick or drop a character reference into <IMAGE1> first."})
+        p1 = _media.resolve(os.path.basename(image1)) or _media.resolve(image1)
+        if not p1 or not os.path.isfile(p1):
+            return web.json_response({"ok": False, "error": f"Could not resolve <IMAGE1>: {image1}"})
+        p2 = (_media.resolve(os.path.basename(image2)) or _media.resolve(image2)) if image2 else ""
+
+        ready, wake_msg = await ensure_writer_ready(_llm, auto_wake=auto_wake)
+        if not ready:
+            return web.json_response({"ok": False, "error": wake_msg})
+        conn = _llm.load_conn()
+        if not conn.get("model"):
+            found = await _llm.models(conn["server_url"])
+            if found:
+                conn["model"] = found[0]["id"]
+            else:
+                return web.json_response({"ok": False, "error": "no model selected — pick one in Writer settings."})
+
+        async def complete_fn(messages, schema=None, temperature=None, max_tokens=None):
+            return await _llm.complete(
+                conn["server_url"],
+                conn["model"],
+                messages,
+                temperature=temperature if temperature is not None else 0.4,
+                max_tokens=max_tokens or 2800,
+                schema=schema,
+            )
+
+        try:
+            res = await _vcv.plan_storyboard_panels(
+                p1,
+                brief,
+                complete_fn,
+                image2_path=p2 or "",
+                count=count,
+                duration_s=duration_s,
+                pacing=pacing,
+                chain_room=chain_room,
+            )
+            res["woke_writer"] = str(wake_msg or "").startswith("auto-started")
+            return web.json_response(res)
+        except Exception as exc:
+            return web.json_response({"ok": False, "error": str(exc)})
+
+    @instance.routes.post(SANDTIE_STORYBOARD_STITCH_ROUTE)
+    async def _sandtie_storyboard_stitch(request):
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"ok": False, "error": "expected JSON"}, status=400)
+        body = body if isinstance(body, dict) else {}
+        files = [str(x or "").strip() for x in (body.get("files") or []) if str(x or "").strip()]
+        ts_labels = [str(x or "").strip() for x in (body.get("ts_labels") or [])]
+        captions = [str(x or "").strip() for x in (body.get("captions") or [])]
+        cols = int(body.get("cols") or (2 if len(files) <= 4 else 3))
+        rows = int(body.get("rows") or max(1, (len(files) + cols - 1) // cols))
+        burn_stamps = bool(body.get("burn_stamps", True))
+        raw_name = str(body.get("name") or "storyboard").strip()
+        brief = str(body.get("brief") or "").strip()
+
+        resolved = []
+        for fn in files:
+            fp = _media.resolve(os.path.basename(fn)) or _media.resolve(fn)
+            if fp and os.path.isfile(fp):
+                resolved.append(fp)
+        if not resolved:
+            return web.json_response({"ok": False, "error": "Paint at least one panel before stitching."})
+
+        import re
+        slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", raw_name).strip("_")[:36] or "storyboard"
+        layout = f"{rows}x{cols}"
+        out_fname = f"storyboard_{slug}_{layout}.png"
+        refs_d = _media.refs_dir()
+        if not refs_d:
+            return web.json_response({"ok": False, "error": "h3_refs directory unavailable."})
+        os.makedirs(refs_d, exist_ok=True)
+        out_path = os.path.join(refs_d, out_fname)
+
+        try:
+            st = await asyncio.get_running_loop().run_in_executor(
+                None,
+                lambda: _vcv.stitch_storyboard_sheet(
+                    resolved,
+                    out_path,
+                    cols=cols,
+                    rows=rows,
+                    ts_labels=ts_labels,
+                    captions=captions,
+                    burn_stamps=burn_stamps,
+                ),
+            )
+            clean_brief = re.sub(r"<image\s*\d+>", "", brief, flags=re.I)
+            clean_brief = re.sub(r"\s{2,}", " ", clean_brief).strip()
+            desc_str = f"Storyboard: {layout} {len(resolved)}-panel sequence. {clean_brief[:160]}".strip()
+            saved = _refs.upsert_ref_bank_item({
+                "name": f"Storyboard {slug}",
+                "tag": f"sb_{slug}",
+                "role": "storyboard",
+                "file": out_fname,
+                "source": "image",
+                "desc": desc_str,
+            }, user_edited=True)
+            return web.json_response({
+                "ok": True,
+                "filename": out_fname,
+                "width": st["width"],
+                "height": st["height"],
+                "cols": st["cols"],
+                "rows": st["rows"],
+                "panel_count": st["panel_count"],
+                "bank_item": saved,
+            })
         except Exception as exc:
             return web.json_response({"ok": False, "error": str(exc)})

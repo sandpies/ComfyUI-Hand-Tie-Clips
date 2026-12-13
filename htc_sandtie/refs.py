@@ -292,10 +292,11 @@ def load_ref_bank() -> list[dict]:
             else:
                 seen_ids.add(rid)
             role = str(raw.get("role") or "subject").strip().lower()
-            if role not in ("subject", "place", "prop"):
+            if role not in ("subject", "place", "prop", "storyboard"):
                 role = "subject"
+            user_edited_flag = bool(raw.get("user_edited", False))
             voice = os.path.basename(str(raw.get("voice") or "").strip())
-            if source == "image" and role == "subject" and not voice and refs_d:
+            if source == "image" and role == "subject" and not voice and not user_edited_flag and refs_d:
                 guessed = _guess_matching_voice_file(fname, refs_d)
                 if guessed:
                     voice = guessed
@@ -329,7 +330,7 @@ def load_ref_bank() -> list[dict]:
                     if not entry["desc"] and rm_info.get("description"):
                         entry["desc"] = str(rm_info["description"]).strip()
                         changed = True
-                    if not entry["voice"] and (rm_info.get("voice") or {}).get("file"):
+                    if not entry["voice"] and not entry["user_edited"] and (rm_info.get("voice") or {}).get("file"):
                         entry["voice"] = os.path.basename(str(rm_info["voice"]["file"]).strip())
                         changed = True
                     if not entry["user_edited"] and rm_info.get("default_step_curve") and entry["step_curve"] == "full":
@@ -460,7 +461,7 @@ def load_ref_bank() -> list[dict]:
             )
             disk_items = [{k: v for k, v in it.items() if k in _persist_keys} for it in cleaned_items]
             _write_raw_ref_bank(disk_items, deleted_files=deleted_files)
-        cleaned_items.sort(key=lambda x: ({"subject": 0, "place": 1, "prop": 2}.get(x["role"], 9), 1 if x.get("source") == "refmod" else 0, x["name"].lower()))
+        cleaned_items.sort(key=lambda x: ({"subject": 0, "place": 1, "prop": 2, "storyboard": 3}.get(x["role"], 9), 1 if x.get("source") == "refmod" else 0, x["name"].lower()))
         return cleaned_items
 
 
@@ -530,7 +531,7 @@ def upsert_ref_bank_item(item: dict, *, user_edited: bool = True) -> dict:
         if not rid:
             rid = old.get("id") or _unique_ref_bank_id(tag, used_ids)
         role = str(item.get("role") or old.get("role") or "subject").strip().lower()
-        if role not in ("subject", "place", "prop"):
+        if role not in ("subject", "place", "prop", "storyboard"):
             role = "subject"
         name = str(item.get("name") or old.get("name") or _human_name_from_filename(base_label)).strip()
         char_name = str(item.get("char_name") if item.get("char_name") is not None else (old.get("char_name") or "")).strip()
@@ -686,6 +687,25 @@ def clean_user_brief(brief: str) -> str:
     return t or str(brief or "").strip()
 
 
+_REF_SHEET_PREFIX_RX = re.compile(
+    r"(?:^|(?<=[—–:\(\s]))"
+    r"(?:(?:a|an|the)\s+)?"
+    r"(?:(?:digital|painted|illustrated|photorealistic|rendered|stylized|3d|2d|anime)\s+){0,2}"
+    r"(?:(?:character|model|turnaround|costume|concept|actor|subject)\s+){0,2}"
+    r"(?:reference\s+sheet|character\s+sheet|turnaround\s+sheet|model\s+sheet|reference\s+image|reference\s+photo|portrait\s+card|character\s+reference)\s+"
+    r"(?:featuring|showing|depicting|of)\s+(?:(?:a|an|the)\s+)?",
+    re.I,
+)
+
+
+def strip_ref_sheet_prefix(text: str) -> str:
+    s = str(text or "").strip()
+    if not s:
+        return s
+    s = _REF_SHEET_PREFIX_RX.sub("", s)
+    return re.sub(r"\s{2,}", " ", s).strip()
+
+
 def extract_ethnicity_phrase(text: str, brief: str = "") -> str:
     for src in (text or "", brief or ""):
         if not src:
@@ -694,20 +714,25 @@ def extract_ethnicity_phrase(text: str, brief: str = "") -> str:
         # stripped by clean_subject_scan_desc) simply the caption's first sentence.
         m_anc = re.search(r"Anchor:\s*([^.;]+)", src, re.I) or re.match(r"\s*([^.;]+)", src)
         if m_anc:
-            anc_body = m_anc.group(1).strip()
+            anc_body = strip_ref_sheet_prefix(m_anc.group(1).strip())
             m_eth = _ETHNICITY_RX.search(anc_body)
             if m_eth:
                 tail = anc_body[m_eth.start():]
                 m_split = re.search(
-                    r",\s*(?=(?:with\s+|featuring\s+|sporting\s+)?(?:vibrant|bright|dyed|long|short|medium|shoulder[- ]length|waist[- ]length|chin[- ]length|"
+                    r",\s*(?=(?:with\s+|featuring\s+|sporting\s+|displaying\s+|framed\s+by\s+)?(?:vibrant|bright|dyed|long|short|medium|shoulder[- ]length|waist[- ]length|chin[- ]length|"
                     r"jet[- ]black|black|dark\s+brown|light\s+brown|brown|blonde|platinum|golden|red|crimson|ginger|orange|copper|"
                     r"pink|pastel|purple|violet|blue|cyan|green|silver|white|grey|gray|two[- ]tone|straight|wavy|curly|braided|"
-                    r"twin[- ]?tails?|pigtails?|ponytail|bun|bob|bangs|fringe|wearing|gold|silver|black\s+choker|glasses|tattoos?)\b)",
+                    r"twin[- ]?tails?|pigtails?|ponytail|bun|bob|bangs|fringe|wearing|gold|silver|black\s+choker|glasses|tattoos?|a\s+slender|slender|petite|athletic|curvaceous)\b)",
                     tail,
                     re.I,
                 )
-                phrase = tail[:m_split.start()] if m_split else m_eth.group(1)
-                return phrase.strip(" ,;.")
+                phrase = (tail[:m_split.start()] if m_split else m_eth.group(1)).strip(" ,;.")
+                # Never let a full portrait bio masquerade as an ethnicity tag.
+                if len(phrase) > 48:
+                    phrase = m_eth.group(1).strip(" ,;.")
+                # Drop dangling mid-adjective `with pale` when a comma split `pale, cool-toned skin`.
+                phrase = re.sub(r"\s+with\s+(?:pale|fair|warm|cool|light|dark|soft|subtle|smooth|long|short|thin|thick)\s*$", "", phrase, flags=re.I).strip(" ,;.")
+                return phrase
         m_eth = _ETHNICITY_RX.search(src)
         if m_eth:
             raw = m_eth.group(1).strip(" ,;.")
@@ -723,7 +748,7 @@ def extract_identity_anchor_summary(text: str, brief: str = "", cap: int = 240) 
     if not raw:
         return extract_ethnicity_phrase("", brief=brief)
     m_anc = re.search(r"Anchor:\s*(.+)", raw, re.I)
-    body = m_anc.group(1).strip() if m_anc else raw
+    body = strip_ref_sheet_prefix(m_anc.group(1).strip() if m_anc else raw)
     body = re.split(r"(?:\.\s*|\s+)Wearing\s+", body, maxsplit=1, flags=re.I)[0].strip(" .;")
     body = re.sub(r"\s{2,}", " ", body).strip()
     if not body:
@@ -746,10 +771,12 @@ def strip_front_facial_features_for_rear(eth_phrase: str) -> str:
         s,
         flags=re.I,
     )
-    s = re.sub(r",?\s*\b(?:and\s+)?(?:[a-z-]+\s+){0,3}(?:eye\s+geometry|eyebrows?|brows?|eyeliner|lashes|nose(?:\s+bridge|\s+tip)?|lips?|cheekbones?|jawline|chin|dimples?|freckles?)\b", "", s, flags=re.I)
+    s = re.sub(r",?\s*\b(?:and\s+)?(?:subtle\s+|soft\s+|light\s+|warm\s+)?(?:rosy\s+|pink\s+)?blush(?:\s+on\s+(?:the\s+|her\s+|his\s+)?cheeks?)?\b", "", s, flags=re.I)
+    s = re.sub(r",?\s*\b(?:and\s+)?(?:wearing\s+|sporting\s+)?(?:[a-z-]+\s+){0,4}(?:eye\s+geometry|eyebrows?|brows?|eyeliner|lashes|nose(?:\s+bridge|\s+tip)?|lips?|cheekbones?|cheeks?|jawline|chin|dimples?|freckles?|glasses|spectacles|makeup)\b", "", s, flags=re.I)
+    s = re.sub(r",?\s*\b(?:with\s+|and\s+)?(?:(?:long|short|soft|wispy|thin|thick),?\s+)*(?:wispy\s+)?(?:bangs|fringe|face[- ]framing\s+layers?)\b", "", s, flags=re.I)
     s = re.sub(r",?\s*\b(?:and\s+)?(?:soft\s+|sharp\s+|delicate\s+|defined\s+)?(?:East\s+Asian|Southeast\s+Asian|South\s+Asian|Asian|Caucasian|Latina|Latino|Black|Middle\s+Eastern)?\s*facial\s+features\b", "", s, flags=re.I)
     s = re.sub(r",\s*,+", ",", s)
-    s = re.sub(r",?\s*\b(?:with|and)\s*$", "", s.strip(" ,;"), flags=re.I)
+    s = re.sub(r",?\s*\b(?:with|and|wearing|sporting|featuring)(?:\s+(?:long|short|soft|wispy|thin|thick))?\s*$", "", s.strip(" ,;"), flags=re.I)
     return re.sub(r"\s{2,}", " ", s).strip(" ,;")
 
 
@@ -786,7 +813,8 @@ def clean_subject_scan_desc(desc: str) -> str:
     # read as empty-studio scans, vision_cv.is_studio_backdrop_scan). It is not prose:
     # left in, writers copy it into subject_definitions. Dropped here, after the
     # studio checks that rely on it; the identity parsers fall back without it.
-    return re.sub(r"\bAnchor:\s*", "", cleaned or t, flags=re.I).strip()
+    out = re.sub(r"\bAnchor:\s*", "", cleaned or t, flags=re.I).strip()
+    return strip_ref_sheet_prefix(out)
 
 
 def extract_char_name_from_tag(tag: str, box_name: str = "") -> str:
@@ -803,9 +831,8 @@ def extract_char_name_from_tag(tag: str, box_name: str = "") -> str:
 
 
 def _row_voice(r: dict) -> str:
-    v = str(r.get("voice") or "").strip()
-    if v:
-        return v
+    if "voice" in r and r.get("voice") is not None:
+        return str(r.get("voice") or "").strip()
     if r.get("source") == "refmod" and str(r.get("file") or "").strip():
         rm_mod = _refmod_module()
         if rm_mod is not None:
@@ -867,7 +894,14 @@ def sandtie_labels(ref_plan_text: str, voice_files: tuple | list = ()) -> dict:
             raw_desc = str(bank_hit["desc"]).strip()
         box_parts = [str(s_meta.get(k) or "").strip() for k in ("locked", "context") if str(s_meta.get(k) or "").strip()]
         box_prose = "; ".join(box_parts)
-        if sn is None:
+        is_sb = bool(
+            (bank_hit or {}).get("role") == "storyboard"
+            or raw_desc.lower().startswith("storyboard:")
+            or re.search(r"\b(?:storyboard|contact\s*sheet|\d+x\d+\s+(?:panel|grid))\b", f"{r.get('tag') or ''} {r.get('file') or ''} {raw_desc[:120]}", re.I)
+        )
+        if is_sb:
+            desc_clean = re.sub(r"^Storyboard:\s*", "", raw_desc, flags=re.I).strip() if raw_desc else ""
+        elif sn is None:
             desc_clean = re.sub(r"^(?:Set|Prop):\s*", "", raw_desc, flags=re.I).strip() if raw_desc else ""
         else:
             desc_clean = clean_subject_scan_desc(raw_desc)
@@ -886,7 +920,8 @@ def sandtie_labels(ref_plan_text: str, voice_files: tuple | list = ()) -> dict:
             "raw_desc": raw_desc,
             "box_prose": box_prose,
             "subject": sn,
-            "retention": str(r.get("retention") or "").strip() or ("fully_preserved" if sn is not None else "reference"),
+            "is_storyboard": is_sb,
+            "retention": str(r.get("retention") or "").strip() or ("reference" if (is_sb or sn is None) else "fully_preserved"),
             "explicit_retention": str(r.get("retention") or "").strip(),
             "bank_id": (bank_hit or {}).get("id") or "",
         })

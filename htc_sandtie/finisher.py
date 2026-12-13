@@ -996,7 +996,9 @@ def finish_block(
                 )
                 missing_ret.append(f"<Subject {s_n}> (appears in {_shots_for_subject(s_n)}): {pres}")
         for p in lab.get("pictures") or []:
-            if p.get("subject") is None and not _refs.is_studio_backdrop_text(p.get("desc") or "") and not re.search(rf"^\s*<Picture {p['n']}>", ret, re.M):
+            if p.get("is_storyboard") and not re.search(rf"^\s*<Picture {p['n']}>", ret, re.M):
+                missing_ret.append(f"<Picture {p['n']}>: reference - sequential storyboard progression, camera angles, lighting, and full-frame uninterrupted single-camera presentation")
+            elif p.get("subject") is None and not _refs.is_studio_backdrop_text(p.get("desc") or "") and not re.search(rf"^\s*<Picture {p['n']}>", ret, re.M):
                 missing_ret.append(f"<Picture {p['n']}> ([Shot 1] setting): fully_preserved - {p.get('desc') or 'scene environment'}")
         snd_now_ret = (_std._field(t, "overall_soundscape:") or "").strip().upper()
         mus_now_ret = (_std._field(t, "non_diegetic_music:") or "").strip().upper()
@@ -1068,6 +1070,7 @@ def finish_block(
                         if not re.search(r"<Picture\s+\d+>\s+(?:depicts?|features?|shows?|is\s+the\s+(?:scene|room|setting))", sl, re.I):
                             sl = re.sub(r"<Picture\s+\d+>", owned[0], sl)
                     sl = _refs._STUDIO_BACKDROP_RX.sub(" ", sl)
+                    sl = _refs.strip_ref_sheet_prefix(sl)
                     sl = re.sub(r"\(\s*Anchor\s*:\s*", "(", sl, flags=re.I)
                     if style_xfer_fin:
                         sl = _dir.strip_source_medium_words(sl, style_xfer_fin)
@@ -1081,10 +1084,15 @@ def finish_block(
             pic_labels = [p["label"] for p in pics_for_s]
             owned_pic_nums = {int(p["n"]) for p in pics_for_s if p.get("n") is not None}
             s_desc = next((str(p.get("desc") or "").strip() for p in pics_for_s if p.get("desc")), "")
-            s_desc = re.sub(r"^\s*Anchor\s*:\s*", "", s_desc, flags=re.I).strip()
+            s_desc = _refs.clean_subject_scan_desc(s_desc)
             if style_xfer_fin:
                 s_desc = _dir.strip_source_medium_words(s_desc, style_xfer_fin)
             eth_s = _refs.extract_ethnicity_phrase(s_desc, brief=brief)
+            all_nude_s = bool({"nude_both_partners", "nude_all_cast_subjects_s1_s9"} & set(ward_ids_fin))
+            split_s = bool(wmode_fin == "split" and len(ward_ids_fin) >= s_n)
+            wardrobe_overridden_s = bool((anal_nude and s_n in (1, 2)) or (ward_ids_fin and (s_n == 1 or all_nude_s or split_s)) or (sex_scene_fin and s_n == 2))
+            if wardrobe_overridden_s and s_desc:
+                s_desc = _refs.extract_identity_anchor_summary(s_desc, brief=brief, cap=140)
             cname = s_meta.get("char_name") or s_meta.get("name") or ""
             cname_str = f" {cname}," if cname else ""
             m_sub_line = re.search(rf"^\s*<Subject {s_n}>[^\n]*$", sdefs, re.M)
@@ -1097,7 +1105,7 @@ def finish_block(
             if not has_sub_line or missing_pics or cross_subj or wrong_pic or scene_leak:
                 p_join = ", ".join(pic_labels) if pic_labels else "the reference"
                 who_phrase = f"the {eth_s}" if eth_s else "the person"
-                desc_tail = f" ({s_desc})" if s_desc else ""
+                desc_tail = f" ({s_desc})" if (s_desc and s_desc.lower() != (eth_s or "").lower()) else ""
                 line_def = f"<Subject {s_n}> is{cname_str} {who_phrase} in {p_join}{desc_tail}."
                 if has_sub_line:
                     sdefs = re.sub(rf"^\s*<Subject {s_n}>[^\n]*$", lambda _m, ld=line_def: ld, sdefs, count=1, flags=re.M)
@@ -1118,7 +1126,9 @@ def finish_block(
                         new_l = re.sub(rf"(<Subject {s_n}>[^\n.]*)", lambda m, e=eth_s: f"{m.group(1)}, an {e}", old_l, count=1)
                     sdefs = sdefs.replace(old_l, new_l, 1)
         for p in lab.get("pictures") or []:
-            if p.get("subject") is None and not _refs.is_studio_backdrop_text(p.get("desc") or "") and not re.search(rf"^\s*{re.escape(p['label'])}(?=\s|:|\(|$)", sdefs, re.M):
+            if p.get("is_storyboard") and not re.search(rf"^\s*{re.escape(p['label'])}(?=\s|:|\(|$)", sdefs, re.M):
+                missing_defs.append(f"{p['label']} is the sequential visual storyboard reference defining the chronological action, camera framing, lighting, and setting for the full-bleed single-camera live-action sequence.")
+            elif p.get("subject") is None and not _refs.is_studio_backdrop_text(p.get("desc") or "") and not re.search(rf"^\s*{re.escape(p['label'])}(?=\s|:|\(|$)", sdefs, re.M):
                 missing_defs.append(f"{p['label']} is the scene setting ({p.get('desc') or 'the scene environment reference'}).")
         for a in lab.get("audios") or []:
             if not re.search(rf"^\s*{re.escape(a['label'])}(?=\s|:|\(|$)", sdefs, re.M):

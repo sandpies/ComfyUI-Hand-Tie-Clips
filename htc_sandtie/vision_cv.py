@@ -76,6 +76,14 @@ ROLE_PROMPTS = {
         "Describe ONLY the physical pose, stance, weight distribution, spine/hip tilt, arm/hand placement, head angle/gaze, and implied motion across frames in under 45 words. "
         "Disregard the subject's identity, garments, and background, and never use negative words (no, not, never, without)."
     ),
+    "storyboard": (
+        "This image is a multi-panel sequential storyboard or contact-sheet grid meant to drive a single-pass video. "
+        "Start with \"Storyboard: \" and state in order: "
+        "1) grid layout and panel count (e.g. 2x3 6-panel or 4x4 16-panel); "
+        "2) the recurring subject(s) (racial/ethnic profile, gender, hair, key outfit) and shared location/lighting aesthetic (e.g. direct-flash nightclub, daytime SUV backseat); "
+        "3) a concise chronological panel-by-panel progression left-to-right, top-to-bottom naming each panel's framing, pose, expression, and key action (incorporating any visible panel timestamps or captions). "
+        "Never use negative words (no, not, never, without). Stay under 220 words."
+    ),
     "frame": (
         "This picture is the opening frame of a video. Open with the exact visual medium, camera height/angle (eye-level, low-angle, high-angle, horizon roll if tilted), and rendering style (e.g. live-action cinematic, "
         "2D cel-shaded anime, 3D CGI render), then state each person's racial/ethnic profile, gender, actual skin tone/marks, and specific facial/eye/brow geometry and build alongside their exact hair color/style "
@@ -113,6 +121,8 @@ def build_caption_prompt(role: str, n_images: int = 1) -> str:
 
 def caption_max_tokens(role: str) -> int:
     key = role if role in ROLE_PROMPTS else canonical_caption_role(role)
+    if key == "storyboard":
+        return 640
     return 440 if key in ("subject", "auto", "frame") else 280
 
 MADE_OF_LABELS = (
@@ -1373,3 +1383,251 @@ async def extract_video_to_plan(
     if res["beats"]:
         _save_cache(cache_key, res)
     return res
+
+
+STORYBOARD_PLAN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {"type": "string"},
+        "setting_summary": {"type": "string"},
+        "panels": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "n": {"type": "integer"},
+                    "shot": {"type": "string"},
+                    "ts_label": {"type": "string"},
+                    "caption": {"type": "string"},
+                    "prompt": {"type": "string"},
+                },
+                "required": ["n", "shot", "ts_label", "caption", "prompt"],
+            },
+        },
+    },
+    "required": ["panels"],
+}
+
+
+async def plan_storyboard_panels(
+    image1_path: str,
+    brief: str,
+    complete_fn,
+    *,
+    image2_path: str = "",
+    count: int = 6,
+    duration_s: float = 20.0,
+    pacing: str = "one_take",
+    chain_room: bool = True,
+) -> dict:
+    """Vision `<image1>` (+ optional `<image2>`) and generate N sequential Qwen 2.1 / RedQW i2i panel prompts."""
+    n_panels = max(4, min(9, int(count or 6)))
+    dur = max(5.0, min(30.0, float(duration_s or 20.0)))
+    step = dur / n_panels
+    ts_slots = [f"{i * step:.1f}-{(i + 1) * step:.1f}s" for i in range(n_panels)]
+    has_img2 = bool(image2_path and os.path.isfile(image2_path))
+
+    ref_rule = (
+        "Every panel references `<image1>` (character identity) and `<image2>` (provided clean room/outfit reference — keeps the set locked with zero baked-in pose)."
+        if has_img2
+        else (
+            "Panel 1 uses `<image1>` (character identity). "
+            "Panels 2..N use `<image1>` (character identity) and `<image2>` (Panel 1 as the locked room, lighting, and wardrobe anchor)."
+            if chain_room
+            else "Every panel references `<image1>` (character identity) while keeping the exact same room, lighting, and wardrobe across all panels."
+        )
+    )
+    pace_rule = (
+        "Design a continuous 3D camera progression (smooth spatial flow from wide/entry -> medium -> close-up -> finale) so H3 can bridge all panels in ONE unbroken Steadicam take."
+        if str(pacing or "").strip().lower() in ("one_take", "single_take", "1-take")
+        else "Design distinct, punchy sequential shots left-to-right, top-to-bottom with clear framing variety (wide, medium, close-up, reaction, finale)."
+    )
+
+    import random as _rnd
+    _director_arcs = (
+        "Close-to-Wide Reveal & Orbit: open tight on an expressive close-up/detail -> pull back into mid-action -> plunge to low ground-level upward angle -> whip to over-shoulder or rear-3/4 -> surge into Dutch-tilt dynamic move -> close on elevated high-angle aftermath.",
+        "Vertical Plunge & Forced Perspective: open from elevated high-angle looking down -> drop to waist-level lateral tracking -> slam to floor-level worm's-eye looking up -> tighten to intense eye-line close-up -> snap to 90-degree side profile mid-turn -> end with bold forced-perspective reach or lean toward the lens.",
+        "360-Degree Orbiting Steadicam: open on rear-3/4 or side-profile momentum -> orbit into front-3/4 medium action -> dive into tight intimate close-up -> sweep low into a crouched/kneeling diagonal -> pull wide for peak extended/airborne motion -> finish on an off-center over-shoulder glance.",
+        "Kinetic Street / MV Grammar: open on steep low-angle worm's-eye stance -> tight foreground hand/gesture toward the lens -> crouched floorwork or knee-drop beat -> steep high-angle/overhead geometry -> crisp side-profile spin -> tight backlit closing portrait.",
+        "Asymmetric Depth & Silhouette: open on off-center environmental wide -> medium-close candid shift -> extreme close-up on expression/eyes -> dramatic Dutch-angle power move -> rear-3/4 turn with glance back -> intimate close-up resolution.",
+    )
+    chosen_arc = _rnd.choice(_director_arcs)
+
+    sys_txt = (
+        f"You are the SandTie Storyboard Forge Planner for Qwen 2.1 / RedQW i2i -> MiniMax H3 Ref2VA.\n"
+        f"Plan EXACTLY {n_panels} chronological storyboard panels covering {dur:.0f} seconds "
+        f"(exact `ts_label` values: {', '.join(ts_slots)}).\n"
+        f"User story brief: {str(brief or '').strip() or 'Cinematic character showcase progression.'}\n"
+        f"Reference wiring rule: {ref_rule}\n"
+        f"Pacing rule: {pace_rule}\n"
+        f"Directorial camera arc for THIS board (invent fresh, brief-specific shot titles — never reuse generic 'Wide Entry' / 'Hero Finale' cliches): {chosen_arc}\n"
+        f"For each panel output:\n"
+        f"- `n`: 1..{n_panels}\n"
+        f"- `shot`: crisp 2-4 word brief-specific shot title\n"
+        f"- `ts_label`: exact timestamp string from the list above (e.g. '{ts_slots[0]}', no panel-number prefix)\n"
+        f"- `caption`: 1 short visual sentence (under 14 words) suitable for a panel footer caption\n"
+        f"- `prompt`: complete, affirmative Qwen 2.1 i2i image prompt (45-80 words) citing `<image1>`"
+        f"{' and `<image2>` on Panels 2..' + str(n_panels) if chain_room else (' and `<image2>`' if has_img2 else '')}, "
+        f"explicit camera distance/angle, subject pose, expression, gaze, wardrobe, room, and lighting. "
+        f"CRITICAL Qwen coherence, anti-clone & dynamic staging rules:\n"
+        f"1. SHARED WORLD LOCK: First establish `setting_summary` with the exact location, time-of-day, weather, key lighting palette, and subject wardrobe; "
+        f"repeat those exact shared environment, lighting, weather, and wardrobe cues in EVERY panel 1..{n_panels} so time-of-day and set stay 100% locked across the whole sheet.\n"
+        f"2. ONE SOLO SUBJECT PER FRAME: EVERY panel is ONE single candid film still of ONE single person in ONE frozen mid-action moment "
+        f"(unless the brief explicitly requests multiple people) — open with the NEW camera angle/distance first, then 'full-bleed single photograph of a single solo subject from `<image1>`' and describe one exact frozen pose filling the entire frame edge-to-edge, "
+        f"never multi-pose sequences, turnarounds, collage insets, motion-trail clones, or split frames; "
+        f"mention `<image2>` at most ONCE lightly at the end for location/lighting mood (e.g. 'set in the location from `<image2>`') — NEVER write 'locked to `<image2>`' or 'matching `<image2>`' twice (that forces Qwen-Image-Edit to copy `<image2>`'s pose/layout verbatim).\n"
+        f"3. RADICAL POSE & CAMERA VARIETY (ZERO REPEATED STANCES): Vary BOTH vertical body level (e.g. crouched/low drop, floor/kneeling, leaning toward lens, twisting side-profile, rear-3/4 turn, tight portrait) AND camera height/angle (worm's-eye, Dutch tilt, high-angle/overhead, over-shoulder, tight close-up, wide off-center). "
+        f"Every panel 1..{n_panels} MUST have a completely distinct body silhouette, facing direction, and camera distance/angle — never two similar standing wide/medium shots.\n"
+        f"4. FRESH FINALE: Panel {n_panels} MUST end on a distinct angle and decisive climax or intimate aftermath pose — "
+        f"NEVER return to Panel 1's framing, pose, or stance.\n"
+        f"5. SAFE HEADROOM: Explicitly place the subject's full head and face cleanly inside the upper third of the frame with generous headroom above the crown on every wide, medium, and close-up shot. "
+        f"Zero negative words (no, not, never, without) inside each panel's `prompt`.\n"
+        f"Reply ONLY with a valid JSON object: {{\"title\": \"...\", \"setting_summary\": \"...\", \"panels\": [{{\"n\": 1, \"shot\": \"...\", \"ts_label\": \"...\", \"caption\": \"...\", \"prompt\": \"...\"}}]}}."
+    )
+
+    content = [{"type": "text", "text": "=== <image1> (Primary Character Reference) ==="}]
+    if image1_path and os.path.isfile(image1_path):
+        content.append({"type": "image_url", "image_url": {"url": encode_image_mp(image1_path, mp=1.2)}})
+    if has_img2:
+        content.append({"type": "text", "text": "=== <image2> (Optional Room / Outfit Reference) ==="})
+        content.append({"type": "image_url", "image_url": {"url": encode_image_mp(image2_path, mp=1.2)}})
+    content.append({"type": "text", "text": sys_txt})
+
+    obj, raw = await _extract_json_with_repair(
+        complete_fn,
+        {"role": "user", "content": content},
+        STORYBOARD_PLAN_SCHEMA,
+        max_tokens=2800,
+    )
+    if not (isinstance(obj, dict) and isinstance(obj.get("panels"), list) and obj["panels"]):
+        # Accept bare JSON array `[ { "n": 1, ... } ]` (fenced or raw) if the VLM omitted the outer wrapper.
+        txt = re.sub(r"<think>.*?</think>", "", str(raw or ""), flags=re.S | re.I).strip()
+        txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.I).strip()
+        a0, a1 = txt.find("["), txt.rfind("]")
+        if a0 >= 0 and a1 > a0:
+            try:
+                arr = json.loads(txt[a0 : a1 + 1])
+                if isinstance(arr, list) and arr and isinstance(arr[0], dict):
+                    obj = {"title": "Storyboard", "setting_summary": "", "panels": arr}
+            except Exception:
+                pass
+    if not isinstance(obj, dict) or not isinstance(obj.get("panels"), list) or not obj["panels"]:
+        snippet = re.sub(r"\s+", " ", str(raw or "")).strip()[:180]
+        raise ValueError(f"Vision model did not return storyboard panels JSON. ({snippet or 'empty reply'})")
+
+    panels_out = []
+    for i in range(n_panels):
+        src = obj["panels"][i] if i < len(obj["panels"]) and isinstance(obj["panels"][i], dict) else {}
+        panels_out.append({
+            "n": i + 1,
+            "shot": str(src.get("shot") or f"Shot {i + 1}").strip(),
+            "ts_label": re.sub(r"^\d+/\d+\s+", "", str(src.get("ts_label") or ts_slots[i]).strip()) or ts_slots[i],
+            "caption": str(src.get("caption") or "").strip(),
+            "prompt": str(src.get("prompt") or "").strip(),
+        })
+
+    return {
+        "ok": True,
+        "title": str(obj.get("title") or "Storyboard").strip(),
+        "setting_summary": str(obj.get("setting_summary") or "").strip(),
+        "count": n_panels,
+        "duration_s": dur,
+        "pacing": pacing,
+        "panels": panels_out,
+    }
+
+
+def stitch_storyboard_sheet(
+    image_paths: list[str],
+    out_path: str,
+    *,
+    cols: int = 3,
+    rows: int = 2,
+    ts_labels: list[str] | None = None,
+    captions: list[str] | None = None,
+    burn_stamps: bool = True,
+    gutter: int = 10,
+    cell_max_w: int = 720,
+) -> dict:
+    """Stitch N panel images into a clean dark-gutter storyboard sheet with optional 1/N timestamp badges and captions."""
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+
+    valid = [p for p in (image_paths or []) if p and os.path.isfile(p)]
+    if not valid:
+        raise ValueError("No valid panel images to stitch.")
+
+    n = len(valid)
+    c = max(1, int(cols or (2 if n <= 4 else 3)))
+    r = max(1, int(rows or ((n + c - 1) // c)))
+
+    imgs = []
+    for p in valid[: c * r]:
+        with Image.open(p) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            imgs.append(im)
+
+    # Normalize every panel to panel 0's aspect, capped at cell_max_w.
+    w0, h0 = imgs[0].size
+    cell_w = min(cell_max_w, max(256, w0))
+    cell_h = max(192, int(round(cell_w * (h0 / max(1, w0)))))
+
+    g = max(0, int(gutter))
+    canvas_w = c * cell_w + (c + 1) * g
+    canvas_h = r * cell_h + (r + 1) * g
+    sheet = Image.new("RGB", (canvas_w, canvas_h), (12, 12, 14))
+
+    def _load_font(sz: int):
+        for fp in ("C:/Windows/Fonts/segoeuib.ttf", "C:/Windows/Fonts/arialbd.ttf", "DejaVuSans-Bold.ttf"):
+            try:
+                return ImageFont.truetype(fp, sz)
+            except Exception:
+                continue
+        return ImageFont.load_default()
+
+    font_badge = _load_font(max(14, int(cell_h * 0.042)))
+    font_cap = _load_font(max(13, int(cell_h * 0.036)))
+
+    for idx, im in enumerate(imgs):
+        fitted = ImageOps.fit(im, (cell_w, cell_h), method=Image.Resampling.LANCZOS)
+        if burn_stamps:
+            rgba = fitted.convert("RGBA")
+            ov = Image.new("RGBA", (cell_w, cell_h), (0, 0, 0, 0))
+            draw = ImageDraw.Draw(ov)
+            ts = (ts_labels[idx] if (ts_labels and idx < len(ts_labels)) else "").strip()
+            badge_txt = f"{idx + 1}/{len(imgs)}" + (f"  {ts}" if ts else "")
+            bx = 10
+            by = 10
+            bb = draw.textbbox((bx, by), badge_txt, font=font_badge)
+            draw.rounded_rectangle(
+                [bb[0] - 6, bb[1] - 4, bb[2] + 8, bb[3] + 5],
+                radius=5,
+                fill=(0, 0, 0, 175),
+            )
+            draw.text((bx, by), badge_txt, fill=(248, 248, 250, 255), font=font_badge)
+
+            cap = (captions[idx] if (captions and idx < len(captions)) else "").strip()
+            if cap:
+                bar_h = max(28, int(cell_h * 0.13))
+                draw.rectangle([0, cell_h - bar_h, cell_w, cell_h], fill=(0, 0, 0, 170))
+                max_chars = max(24, int(cell_w / max(7, font_cap.size * 0.56)))
+                if len(cap) > max_chars:
+                    cap = cap[: max_chars - 1].rstrip() + "…"
+                draw.text((10, cell_h - bar_h + max(5, (bar_h - font_cap.size) // 2 - 2)), cap, fill=(242, 242, 246, 255), font=font_cap)
+            fitted = Image.alpha_composite(rgba, ov).convert("RGB")
+
+        gx = g + (idx % c) * (cell_w + g)
+        gy = g + (idx // c) * (cell_h + g)
+        sheet.paste(fitted, (gx, gy))
+
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    sheet.save(out_path, format="PNG")
+    return {
+        "ok": True,
+        "path": out_path,
+        "width": canvas_w,
+        "height": canvas_h,
+        "cols": c,
+        "rows": r,
+        "panel_count": len(imgs),
+        "burn_stamps": bool(burn_stamps),
+    }

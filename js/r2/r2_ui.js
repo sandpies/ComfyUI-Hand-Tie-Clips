@@ -28,6 +28,7 @@ import { createScriptPane } from "./r2_script.js";
 import { createStage } from "./r2_stage.js";
 import { createStudioPane } from "./r2_studio.js";
 import { createRefModPane } from "./r2_refmod.js";
+import { createStoryboardPane } from "./r2_storyboard.js";
 import { createExtendPane, extendFile, extendErrors, extendPillText } from "./r2_extend.js";
 
 const TAB_PROP = "h3_r2_tab";
@@ -44,6 +45,7 @@ const TABS = [
     { id: "refs", label: "Refs", icon: "\u25a6" },
     { id: "studio", label: "Studio", icon: "\u2727" },
     { id: "refmod", label: "RefMod", icon: "\u2b21" },
+    { id: "storyboard", label: "Storyboard", icon: "\ud83c\udf9e" },
     { id: "timeline", label: "Timeline", icon: "\u25b6" },
     { id: "media", label: "Media", icon: "\u266b" },
     { id: "write", label: "Write", icon: "\u2726" },
@@ -56,7 +58,7 @@ const TABS = [
 const EXPANDED_H = 1140;
 const COLLAPSED_H = 460;
 const WIDTH = 1820;
-const WIDE_TABS = new Set(["studio", "refmod", "write", "swap", "extend", "standard", "run"]);
+const WIDE_TABS = new Set(["studio", "refmod", "storyboard", "write", "swap", "extend", "standard", "run"]);
 
 function ensureStyles() {
     if (!document.getElementById("h3rc-style")) {
@@ -400,6 +402,15 @@ export function mountR2(node) {
     });
     paneEls.refmod.appendChild(refModPane.root);
 
+    const storyboardPane = createStoryboardPane(node, {
+        onChange: () => {
+            refreshAll();
+        },
+        onOpenWrite: () => setTab("write"),
+        onOpenRun: () => setTab("run"),
+    });
+    paneEls.storyboard.appendChild(storyboardPane.root);
+
     const media = createMediaStrip(node, {
         onChange: () => {
             syncCounts();
@@ -605,6 +616,7 @@ export function mountR2(node) {
         if (id === "studio") studio.render();
         if (id === "refs") { syncRefPlanIfChanged(); refRail.render(); }
         if (id === "refmod") { refModPane.render(); }
+        if (id === "storyboard") { storyboardPane.render(); }
         if (id === "media") media.render();
         if (id === "write") { writer.root.open = true; writer.refreshIfLoaded?.(); }
         if (id === "swap") { swap.root.open = true; swap.render?.(); }

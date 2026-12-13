@@ -710,6 +710,34 @@
       "group": "00 · Classic Genre Cinema",
       "rule": "authentic 16mm handheld documentary film aesthetic with organic coarse grain, responsive observational framing, and raw available-light honesty",
       "domain": "general"
+    },
+    {
+      "id": "style_kinetic_editorial_typography_reel",
+      "label": "⚡ Kinetic Editorial Typography Strobe Reel",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "high-impact 1.0-1.5s beat-locked editorial strobe reel in a crisp cream, jet-black, and crimson palette with giant bold condensed sans-serif typography z-layered alternately behind shoulders and across the foreground face, cycling through full-bleed close-ups, pure black cutouts, magazine poster video insets, vertical split-screen double-exposure ghost trails with scanline-blurred vertical type, red-black triptychs, forced-perspective lens reaches, and pure black 35mm-scratch title cards synced 1:1 to vocal hits",
+      "domain": "general"
+    },
+    {
+      "id": "style_optical_mask_whip_pan",
+      "label": "🔭 Persistent Optical Mask & Whip-Pan Field Reel",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "persistent matte black binocular eyepiece vignette framing the entire clip with crisp thin red field-note HUD telemetry along the left and right edges, kinetic horizontal whip-pan blur transitions with mechanical lens focus clicks between locations, and diegetic architectural signage and reflective-lens typography embedded directly in the live environment",
+      "domain": "general"
+    },
+    {
+      "id": "style_print_to_3d_popup_card",
+      "label": "📦 Print-to-3D Pop-Out Hang-Tag Card",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "physical print-to-3D pop-out showcase suspended on pure matte black where a rolled poster unfurls flat into a die-cut blister hang-tag card revealing giant bold red backdrop lettering behind a stylized 3D subject bursting physically out past the 2D card border with forced-perspective hand reach toward the lens",
+      "domain": "general"
+    },
+    {
+      "id": "style_interactive_ui_to_world",
+      "label": "🎮 Interactive UI / Arcade Menu → Live World",
+      "group": "00 · Viral & Experimental Looks",
+      "rule": "live interactive UI and arcade menu presentation with an animated cursor hovering, toggling dark-to-light themes or equipment slots with crisp selection clicks, and transitioning through a beat-synced spotlight loading bar straight into a live 3D third-person world complete with corner minimap and HUD overlays",
+      "domain": "general"
     }
   ]
 }

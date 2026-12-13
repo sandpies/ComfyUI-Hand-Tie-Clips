@@ -670,7 +670,12 @@ def register():
         except Exception as exc:  # noqa: BLE001
             return web.json_response({"ok": False, "error": f"VLM captioning failed: {exc}"})
 
+        from .htc_sandtie import refs as _sandtie_refs
         caption = _vcv._clean_desc(raw, 860, strip_studio=strip_studio)
+        if strip_studio and not caption.lower().startswith(("set:", "prop:")):
+            caption = _sandtie_refs.clean_subject_scan_desc(caption) or caption
+        else:
+            caption = re.sub(r"^(?:Anchor|Set|Prop):\s*", "", caption, flags=re.I).strip()
         caption = _refmod._clean_desc_text(caption.strip(" \"'"))
         if not caption:
             return web.json_response({"ok": False, "error": "VLM returned an empty caption."})

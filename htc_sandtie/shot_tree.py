@@ -1600,7 +1600,12 @@ def build_shot_tree(
         and bool(re.search(r"\b(?:piledriver|mating[- ]press|cowgirl|reverse[- ]cowgirl|astride|straddl\w*|standing_wall|wall[- ]?pin|back[- ]?embrace|stacked_cowgirl|sitting_lap|rear[- ]?naked[- ]?choke)\b", _axis_rule_blob, re.I))
     )
     if len(subs) >= 2:
-        if _is_front_stacked:
+        if pov_val in ("male", "female", "on"):
+            axis_str = (
+                f"TRUE-POV 24-28MM DEPTH AXIS: {_sub_lbl(subs[0])} centered directly ahead in front of the wide subjective eye-level lens (never screen-left/screen-right side-by-side); "
+                f"{_sub_lbl(subs[1])} IS the first-person viewer behind the lens with subtle breathing head-bob and head/face completely out of frame—foreshortened forearms/hands enter strictly from the lower-left (7 o'clock) and lower-right (5 o'clock) bottom frame border"
+            )
+        elif _is_front_stacked:
             axis_str = (
                 f"TWO SEPARATE BODIES IN DEPTH: {_sub_lbl(subs[1])} stands taller slightly behind-right (head cleanly higher above crown of {_sub_lbl(subs[0])}, torso/legs visible), "
                 f"while {_sub_lbl(subs[0])} hangs LOWER in foreground center-left facing forward toward camera (separate head height & subtle left-right depth stagger)"
