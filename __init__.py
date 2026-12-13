@@ -108,6 +108,15 @@ try:
 except Exception as _exc:  # noqa: BLE001
     print(f"[HandTieClips] vocab route not registered: {_exc!r}", flush=True)
 
+# Downloads tab / RUN drawer / htc_fetch.py share one manifest. Never blocks loading.
+try:
+    from . import downloads as _downloads
+    if _downloads.register():
+        _n = len(_downloads.load_manifest()["entries"])
+        print(f"[HandTieClips] downloads: manifest {_n} files, route /htc/downloads", flush=True)
+except Exception as _exc:  # noqa: BLE001
+    print(f"[HandTieClips] downloads route not registered: {_exc!r}", flush=True)
+
 WEB_DIRECTORY = "./js"
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]

@@ -29,6 +29,7 @@ import { createStage } from "./r2_stage.js";
 import { createStudioPane } from "./r2_studio.js";
 import { createRefModPane } from "./r2_refmod.js";
 import { createStoryboardPane } from "./r2_storyboard.js";
+import { createDownloadsPane } from "./r2_downloads.js";
 import { createExtendPane, extendFile, extendErrors, extendPillText } from "./r2_extend.js";
 
 const TAB_PROP = "h3_r2_tab";
@@ -53,12 +54,13 @@ const TABS = [
     { id: "extend", label: "Extend", icon: "\u21a6" },
     { id: "standard", label: "Standard", icon: "\u25a4" },
     { id: "run", label: "Run", icon: "\u2699" },
+    { id: "downloads", label: "Downloads", icon: "\u2913" },
 ];
 
 const EXPANDED_H = 1140;
 const COLLAPSED_H = 460;
 const WIDTH = 1820;
-const WIDE_TABS = new Set(["studio", "refmod", "storyboard", "write", "swap", "extend", "standard", "run"]);
+const WIDE_TABS = new Set(["studio", "refmod", "storyboard", "write", "swap", "extend", "standard", "run", "downloads"]);
 
 function ensureStyles() {
     if (!document.getElementById("h3rc-style")) {
@@ -411,6 +413,12 @@ export function mountR2(node) {
     });
     paneEls.storyboard.appendChild(storyboardPane.root);
 
+    // Downloads tab; its drawer sits over the panes and opens on its own only when a setting
+    // on this node needs a file that is missing (nothing downloads without a click).
+    const downloadsPane = createDownloadsPane(node, { host: main });
+    paneEls.downloads.appendChild(downloadsPane.root);
+    const dlTimer = setInterval(() => { downloadsPane.check(tab).catch(() => {}); }, 2500);
+
     const media = createMediaStrip(node, {
         onChange: () => {
             syncCounts();
@@ -621,6 +629,8 @@ export function mountR2(node) {
         if (id === "refs") { syncRefPlanIfChanged(); refRail.render(); }
         if (id === "refmod") { refModPane.render(); }
         if (id === "storyboard") { storyboardPane.render(); }
+        if (id === "downloads") downloadsPane.render();
+        downloadsPane.check(id).catch(() => {});
         if (id === "media") media.render();
         if (id === "write") { writer.root.open = true; writer.refreshIfLoaded?.(); }
         if (id === "swap") { swap.root.open = true; swap.render?.(); }
@@ -949,6 +959,7 @@ export function mountR2(node) {
         try { media.destroy?.(); } catch (_) { /* */ }
         try { swap.destroy?.(); } catch (_) { /* */ }
         try { extendPane.destroy?.(); } catch (_) { /* */ }
+        try { clearInterval(dlTimer); downloadsPane.destroy(); } catch (_) { /* */ }
         try { portal.remove(); portalBackdrop.remove(); } catch (_) { /* */ }
         return prevRemoved?.apply(this, args);
     };

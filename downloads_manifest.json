@@ -1,0 +1,655 @@
+{
+ "version": 1,
+ "groups": [
+  {
+   "id": "sandpies",
+   "title": "sandpies picks",
+   "blurb": "The author's own DiT merges and the default upsample re-draw. One DiT is enough.",
+   "links": [
+    {
+     "label": "All CleanTie / HandTie / SilkTie / InkTie / MotionTie files and LoRAs",
+     "url": "https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/tree/main"
+    }
+   ]
+  },
+  {
+   "id": "base",
+   "title": "Base chain",
+   "blurb": "Always needed. Every hop runs on these four files."
+  },
+  {
+   "id": "finishing",
+   "title": "Finishing · Upsample",
+   "blurb": "RUN tab: size-up, re-draw (regen2k / ic) and live preview."
+  },
+  {
+   "id": "swap",
+   "title": "SWAP tab",
+   "blurb": "One-hop person swap or scene edit. SAM 3.1 only for Track People / Paint Shot Pins."
+  },
+  {
+   "id": "forge",
+   "title": "Image Forge (default engine)",
+   "blurb": "Sheet → Single Shot, Studio asset images, SWAP stills. One engine is enough; this is the lightest."
+  },
+  {
+   "id": "studio",
+   "title": "Studio · songs",
+   "blurb": "Song generation and song → sheet."
+  },
+  {
+   "id": "audio",
+   "title": "Audio · lip-sync & measuring",
+   "blurb": "Vocal split and Whisper. These live in the torch / Hugging Face caches, not models/."
+  }
+ ],
+ "entries": [
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": true,
+   "satisfied_by": [],
+   "when": [],
+   "note": "Recommended DiT: replaces the base ref2va DiT.",
+   "id": "handtie_refplus",
+   "groups": [
+    "sandpies"
+   ],
+   "title": "HandTie RefPlus anatomy (turbo, int8)",
+   "repo": "sandpies/cleantie-v2Sing-hybrid",
+   "path": "diffusion_models/handtie_refplus_anatomy_turbo_int8_minmaxxed.safetensors",
+   "folder": "diffusion_models",
+   "file": "handtie_refplus_anatomy_turbo_int8_minmaxxed.safetensors",
+   "size": 22598138488,
+   "sha256": "46d038f0dc8617604928e3913c6147a1ddf31a3134fbc27005b7a4823ce5d394"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": true,
+   "satisfied_by": [],
+   "when": [],
+   "note": "Recommended DiT: replaces the base ref2va DiT.",
+   "id": "handtie",
+   "groups": [
+    "sandpies"
+   ],
+   "title": "HandTie v2Sing anatomy (turbo, int8)",
+   "repo": "sandpies/cleantie-v2Sing-hybrid",
+   "path": "diffusion_models/handtie_v2Sing_hybrid_anatomy_turbo_int8_minmaxxed.safetensors",
+   "folder": "diffusion_models",
+   "file": "handtie_v2Sing_hybrid_anatomy_turbo_int8_minmaxxed.safetensors",
+   "size": 22510853656,
+   "sha256": "da33d26ae80e8d4147cec21ac9f6b2db2b498a2a94f476c57908637599f745be"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [],
+   "note": "Clean base merge, no anatomy tuning.",
+   "id": "cleantie",
+   "groups": [
+    "sandpies"
+   ],
+   "title": "CleanTie v2Sing base (turbo, int8)",
+   "repo": "sandpies/cleantie-v2Sing-hybrid",
+   "path": "diffusion_models/cleantie_v2Sing_hybrid_base_turbo_int8_minmaxxed.safetensors",
+   "folder": "diffusion_models",
+   "file": "cleantie_v2Sing_hybrid_base_turbo_int8_minmaxxed.safetensors",
+   "size": 22510853184,
+   "sha256": "294db5decd7c4f1faeb073cbf8780875d7ff3cf9f32d08af78159a61cda0a745"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": false,
+   "satisfied_by": [
+    "minimax_h3_ref2va*",
+    "handtie_*",
+    "cleantie_*",
+    "silktie_*",
+    "heavyref_*",
+    "inktie_*",
+    "motiontie_*"
+   ],
+   "when": [],
+   "note": "",
+   "id": "dit",
+   "groups": [
+    "base"
+   ],
+   "title": "DiT (ref2va int8)",
+   "repo": "Comfy-Org/MiniMax-H3",
+   "path": "diffusion_models/minimax_h3_ref2va_int8_convrot.safetensors",
+   "folder": "diffusion_models",
+   "file": "minimax_h3_ref2va_int8_convrot.safetensors",
+   "size": 34038894550,
+   "sha256": "9eef934046a0671bc8a5daf87100705e1478419c574cfde70c50fbe6885f76a9"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": false,
+   "satisfied_by": [
+    "qwen3vl_32b_minimax_h3*"
+   ],
+   "when": [],
+   "note": "",
+   "id": "te",
+   "groups": [
+    "base"
+   ],
+   "title": "Text encoder (Qwen3-VL 32B)",
+   "repo": "Comfy-Org/MiniMax-H3",
+   "path": "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+   "folder": "text_encoders",
+   "file": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors",
+   "size": 27141342152,
+   "sha256": "bc2ced0fbea64757fa9acddccfc0b3f4819d1dcf1da6c124d690d368be283923"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": false,
+   "satisfied_by": [
+    "minimax_h3_video_vae*",
+    "minimax_h3_lynnreal_light_vae*"
+   ],
+   "when": [],
+   "note": "",
+   "id": "vvae",
+   "groups": [
+    "base"
+   ],
+   "title": "Video VAE",
+   "repo": "Comfy-Org/MiniMax-H3",
+   "path": "vae/minimax_h3_video_vae_fp16.safetensors",
+   "folder": "vae",
+   "file": "minimax_h3_video_vae_fp16.safetensors",
+   "size": 5207808496,
+   "sha256": "7c1f131492e7eddacaac9069a61b81bdd39de5cc96561e677c5eab1cdce5e522"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": false,
+   "satisfied_by": [
+    "minimax_h3_audio_vae*"
+   ],
+   "when": [],
+   "note": "",
+   "id": "avae",
+   "groups": [
+    "base"
+   ],
+   "title": "Audio VAE",
+   "repo": "Comfy-Org/MiniMax-H3",
+   "path": "vae/minimax_h3_audio_vae_fp32.safetensors",
+   "folder": "vae",
+   "file": "minimax_h3_audio_vae_fp32.safetensors",
+   "size": 605254808,
+   "sha256": "8e505d95dd1561d47abd43d4238fd40d9bb1ae9e147ed0a4cba778d76ae4db48"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": false,
+   "satisfied_by": [
+    "minimax_h3_latent_upscaler_*"
+   ],
+   "when": [
+    [
+     {
+      "w": "upsample",
+      "eq": "on"
+     },
+     {
+      "w": "upsample_model",
+      "prefix": "minimax_h3_latent_upscaler_3d"
+     }
+    ]
+   ],
+   "note": "",
+   "id": "ups3d",
+   "groups": [
+    "finishing"
+   ],
+   "title": "Size-up 3D latent upscaler",
+   "repo": "LBH-123-AI/Minimax_h3_latent_Upscaler",
+   "path": "minimax_h3_latent_upscaler_3d_conv_v1/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
+   "folder": "latent_upscale_models",
+   "file": "minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
+   "size": 690592992,
+   "sha256": "4f57821f5837f32f7142b67d815606dbd7550f194e5c769f7d6c3f83b146a5e6"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [
+    [
+     {
+      "w": "upsample",
+      "eq": "on"
+     },
+     {
+      "w": "upsample_model",
+      "prefix": "minimax_h3_latent_upscaler_2d"
+     }
+    ]
+   ],
+   "note": "",
+   "id": "ups2d",
+   "groups": [
+    "finishing"
+   ],
+   "title": "Size-up 2D latent upscaler (sharpness 1-6)",
+   "repo": "LBH-123-AI/Minimax_h3_latent_Upscaler",
+   "path": "minimax_h3_latent_upscaler_2d_conv_v1/minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors",
+   "folder": "latent_upscale_models",
+   "file": "minimax_h3_latent_upscaler_2d_conv_v1_bf16.safetensors",
+   "size": 364309288,
+   "sha256": "f35307b93a19415acf1ec544148592f2a9c76c67421db5ee41fdfbe6360ecf44"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": true,
+   "satisfied_by": [],
+   "when": [
+    [
+     {
+      "w": "upsample",
+      "eq": "on"
+     },
+     {
+      "w": "upsample_redraw",
+      "prefix": "open_h3_regenerate_2k"
+     }
+    ]
+   ],
+   "note": "",
+   "id": "regen2k",
+   "groups": [
+    "sandpies",
+    "finishing"
+   ],
+   "title": "Re-draw regen2k (default)",
+   "repo": "sandpies/ComfyUI-H3-Video-Upsampler",
+   "path": "lora/open_h3_regenerate_2k_r256pp_bf16.safetensors",
+   "folder": "loras",
+   "file": "open_h3_regenerate_2k_r256pp_bf16.safetensors",
+   "size": 3768299744,
+   "sha256": "4f393d57c3cc5a262353c05743c1de029f2dbb0d42eb56c9f253bb7e84377cd2"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [
+    [
+     {
+      "w": "upsample",
+      "eq": "on"
+     },
+     {
+      "w": "upsample_redraw",
+      "eq": "ic"
+     }
+    ]
+   ],
+   "note": "",
+   "id": "ic_lora",
+   "groups": [
+    "finishing"
+   ],
+   "title": "Re-draw ic: IC LoRA",
+   "repo": "Kijai/MiniMax-H3-experimental",
+   "path": "loras/minimax_h3_open_regenerate_2k_ic_lora_avg_rank_21_bf16.safetensors",
+   "folder": "loras",
+   "file": "minimax_h3_open_regenerate_2k_ic_lora_avg_rank_21_bf16.safetensors",
+   "size": 199951344,
+   "sha256": "96f7cbe37883a15c3986821d768d28e565ad966ceba35b02c46140daae5c81c2"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [
+    [
+     {
+      "w": "upsample",
+      "eq": "on"
+     },
+     {
+      "w": "upsample_redraw",
+      "eq": "ic"
+     }
+    ]
+   ],
+   "note": "",
+   "id": "hyperflow",
+   "groups": [
+    "finishing"
+   ],
+   "title": "Re-draw ic: HyperFlow 8-step",
+   "repo": "videorebirth/hyperflow",
+   "path": "minimax_h3_hyperflow_8step_v1.0.safetensors",
+   "folder": "loras",
+   "file": "minimax_h3_hyperflow_8step_v1.0.safetensors",
+   "size": 2795328008,
+   "sha256": "9297f4505bfdef59c3014d11274411809c19b0abfe26161cab2b425a696df447"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [],
+   "note": "",
+   "id": "lms",
+   "groups": [
+    "finishing"
+   ],
+   "title": "Re-draw ic: LMS (optional extra)",
+   "repo": "Alissonerdx/Minimax-H3-ComfyUI",
+   "path": "loras/minimax_h3_lms_v1.0_r64.safetensors",
+   "folder": "loras",
+   "file": "minimax_h3_lms_v1.0_r64.safetensors",
+   "size": 1239664536,
+   "sha256": "16f3195bc6bffa431c0598dc2031e520ba058b4fcbc9f104db9e3fdfdeacf60c"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [],
+   "note": "",
+   "id": "taeh3",
+   "groups": [
+    "finishing"
+   ],
+   "title": "Live preview (needs ComfyUI-KJNodes)",
+   "repo": "Kijai/MiniMax-H3-TAE",
+   "path": "vae_approx/taeh3.safetensors",
+   "folder": "vae_approx",
+   "file": "taeh3.safetensors",
+   "size": 9791388,
+   "sha256": "f0f60fa072089997f817402098c2fd90777cb2660dd79cf5df42fc1e3e08e527"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [
+    [
+     {
+      "tab": "swap"
+     }
+    ]
+   ],
+   "note": "",
+   "id": "viggle_swap",
+   "groups": [
+    "swap"
+   ],
+   "title": "Viggle Remake: person / head swap",
+   "repo": "Viggle/Viggle-Remake",
+   "path": "comfyui/viggle_remake_swap_comfyui.safetensors",
+   "folder": "loras",
+   "file": "viggle_remake_swap_comfyui.safetensors",
+   "size": 3773044920,
+   "sha256": "9967f1cd71a81d9263d1148e3eebb951e24579d9388b9ae671b966ca1f0a1c3b"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [
+    [
+     {
+      "tab": "swap"
+     }
+    ]
+   ],
+   "note": "",
+   "id": "viggle_edit",
+   "groups": [
+    "swap"
+   ],
+   "title": "Viggle Remake: scene edit",
+   "repo": "Viggle/Viggle-Remake",
+   "path": "comfyui/viggle_remake_edit_comfyui.safetensors",
+   "folder": "loras",
+   "file": "viggle_remake_edit_comfyui.safetensors",
+   "size": 3773044920,
+   "sha256": "98709d3f1c1a7a8b524d373868b245138e658e2e44ab47bc61ffb40b3dd545f9"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [],
+   "note": "",
+   "id": "sam31",
+   "groups": [
+    "swap"
+   ],
+   "title": "SAM 3.1 tracking (Track People / Paint Shot Pins)",
+   "repo": "Comfy-Org/sam3.1",
+   "path": "checkpoints/sam3.1_multiplex_fp16.safetensors",
+   "folder": "checkpoints",
+   "file": "sam3.1_multiplex_fp16.safetensors",
+   "size": 1745546848,
+   "sha256": "9ba99c92703c2e8b4f47de2d34a539bb8e18923049e238b780d70dbe6368eb03"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [],
+   "note": "",
+   "id": "qwen_img",
+   "groups": [
+    "forge"
+   ],
+   "title": "Qwen Image 2.1 model",
+   "repo": "Comfy-Org/Qwen-Image-2.1",
+   "path": "diffusion_models/qwen_image_2.1_int8_convrot.safetensors",
+   "folder": "diffusion_models",
+   "file": "qwen_image_2.1_int8_convrot.safetensors",
+   "size": 7256783064,
+   "sha256": "cb74113cb03faecd79611b01fd7fd642f0aa60d6f0b95086abee214d75eaa57d"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [],
+   "note": "",
+   "id": "qwen_te",
+   "groups": [
+    "forge"
+   ],
+   "title": "Qwen3-VL 8B text encoder",
+   "repo": "Comfy-Org/Qwen-Image-2.1",
+   "path": "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+   "folder": "text_encoders",
+   "file": "qwen3vl_8b_int8_convrot.safetensors",
+   "size": 9350798360,
+   "sha256": "8bfd0f6e12abf2d2d697ecc888e5e90b0d6741d6708f05799f53afa560452e8f"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [],
+   "note": "",
+   "id": "qwen_vae",
+   "groups": [
+    "forge"
+   ],
+   "title": "Qwen Image 2.1 VAE",
+   "repo": "Comfy-Org/Qwen-Image-2.1",
+   "path": "vae/qwen_image_2.1_vae_bf16.safetensors",
+   "folder": "vae",
+   "file": "qwen_image_2.1_vae_bf16.safetensors",
+   "size": 675509688,
+   "sha256": "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9"
+  },
+  {
+   "kind": "hf",
+   "optional": false,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [],
+   "note": "",
+   "id": "qwen_turbo",
+   "groups": [
+    "forge"
+   ],
+   "title": "Viggle Turbo 6-step LoRA",
+   "repo": "Viggle/Qwen-Image-2.1-viggle-turbo",
+   "path": "Qwen-Image-2.1-viggle-turbo-v0.3-6step-lora-r128.safetensors",
+   "folder": "loras",
+   "file": "Qwen-Image-2.1-viggle-turbo-v0.3-6step-lora-r128.safetensors",
+   "size": 679604800,
+   "sha256": "0c98591700346f9777051d4e6fa29aa94519abec0d85b1f1f672a2a3db8c94b3"
+  },
+  {
+   "kind": "civitai",
+   "optional": true,
+   "recommended": true,
+   "satisfied_by": [
+    "*redqw21*unlocked*"
+   ],
+   "when": [],
+   "note": "Civitai: needs a free API key (civitai.com/user/account). Forge picks it up as the unlocked model",
+   "id": "redqw_unlocked",
+   "groups": [
+    "forge"
+   ],
+   "title": "RedQW2.1 Unlocked v2 (uncensored Qwen Image, int8)",
+   "version": 3370753,
+   "file_id": 3258922,
+   "folder": "diffusion_models",
+   "file": "REDQW21-UNLOCKED-v2-INT8C-ComfyMCP-builtwithqwen.safetensors",
+   "repo": "civitai.red/models/452459?modelVersionId=3370753",
+   "page": "https://civitai.red/models/452459?modelVersionId=3370753",
+   "path": "https://civitai.com/api/download/models/3370753?fileId=3258922",
+   "size": 7256795720,
+   "sha256": "30532b445eabd4b84b108168b6b3fe720535ef400f6bf9d68bd551817d3531a3"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [],
+   "note": "",
+   "id": "yue2",
+   "groups": [
+    "studio"
+   ],
+   "title": "YuE2 song generation",
+   "repo": "Comfy-Org/YuE2",
+   "path": "checkpoints/yue2_3b_int8_convrot.safetensors",
+   "folder": "checkpoints",
+   "file": "yue2_3b_int8_convrot.safetensors",
+   "size": 3960938800,
+   "sha256": "96fe199377309001ed8cd26a944baeee8cc31a20ba7c36d1d3c0a7e1f4149db6"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [],
+   "note": "",
+   "id": "sheetsage",
+   "groups": [
+    "studio"
+   ],
+   "title": "SheetSage2 song → ABC",
+   "repo": "Comfy-Org/YuE2",
+   "path": "audio_encoders/sheetsage2_bf16.safetensors",
+   "folder": "audio_encoders",
+   "file": "sheetsage2_bf16.safetensors",
+   "size": 1386868122,
+   "sha256": "5fd960ce3df281e3f3a889d174584d88f96247711480cf96377b12d7e8b6adc5"
+  },
+  {
+   "kind": "hf_cache",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [
+    "openai/whisper-base",
+    "openai/whisper-tiny",
+    "openai/whisper-medium",
+    "openai/whisper-large-v3-turbo"
+   ],
+   "when": [
+    [
+     {
+      "w": "dialogue_lock",
+      "ne": "off"
+     },
+     {
+      "w": "dialogue_audio_file",
+      "empty": true
+     }
+    ]
+   ],
+   "note": "",
+   "id": "whisper",
+   "groups": [
+    "audio"
+   ],
+   "title": "Whisper small (lyrics, dialogue_lock)",
+   "repo": "openai/whisper-small",
+   "path": "",
+   "folder": "hf_cache",
+   "file": "openai/whisper-small",
+   "size": null,
+   "sha256": null
+  },
+  {
+   "kind": "torch_hub",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [
+    [
+     {
+      "w": "dialogue_audio_file",
+      "prefix": "auto:vocals"
+     }
+    ]
+   ],
+   "note": "",
+   "id": "hdemucs",
+   "groups": [
+    "audio"
+   ],
+   "title": "HDemucs vocal separator",
+   "repo": "torchaudio",
+   "path": "HDEMUCS_HIGH_MUSDB_PLUS",
+   "file": "hdemucs_high_trained.pt",
+   "folder": "torch_hub",
+   "size": null,
+   "sha256": null
+  }
+ ]
+}
