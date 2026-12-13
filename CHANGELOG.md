@@ -34,6 +34,18 @@ The newest is first.
 - **SandTie: True-POV and less reference bleed**, a shared Clip Inspector (scrub, cut marks,
   editable beats) in Scribe, Standard and SWAP, and a tidier Standard tab (brief on top,
   one-line Reference Bible bar, wired references alone can start a plan).
+- **H3 Token LoRA + HTC Sparse Attention now run together.** With `chunked_qkv` on (every
+  preset), the Token LoRA node stopped at the first step ("got 4096 copied rows ... places are
+  unknown"): ComfyUI samples in inference mode, where a row slice no longer says where it came
+  from. The sparse node now tells the Token LoRA node which row each piece starts at.
+- **HTC Sparse Attention: Spark-Attn, and a shorter node.** Two new presets,
+  `turbo_spark_balanced` (8-step turbo) and `native_spark_balanced` (base H3), plus a `spark`
+  method under `manual`. Spark-Attn (arXiv 2611.24256) regroups the video's tokens so each
+  attention block holds similar ones before picking which blocks to keep, using the kernel in
+  Comfy Kitchen 0.2.43+. Text, reference and audio tokens are never regrouped, and H3 Token LoRA
+  works with it unchanged. On an 8-step turbo stack it matched `turbo_sla_balanced` in speed and
+  look (768p A/B), so SLA stays the default; Spark is there for base-model and longer runs. The node now shows only the preset; every manual setting moved behind
+  right-click > Show Advanced (the settings button in the new node view).
 - **Tooltips.** H3 Token LoRA's panel rows had no hover help: the LoRA A/B/C file rows, the
   foot controls, Add LoRA, and every setting of added slots D, E, ... Each now has one, naming
   its own slot letter. The SAM3 people tracker,

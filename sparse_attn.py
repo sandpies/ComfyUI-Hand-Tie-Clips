@@ -40,13 +40,15 @@ PRESETS = (
     "turbo_sla_balanced",
     "turbo_sla_quality",
     "turbo_sla_fast",
+    "turbo_spark_balanced",
+    "native_spark_balanced",
     "native_sol_balanced",
     "native_sol_fast",
     "vsa_10",
     "dense_low_vram",
     "manual",
 )
-METHODS = ("sla", "sol-attn", "vsa", "dense")
+METHODS = ("sla", "sol-attn", "vsa", "dense", "spark")
 SINK_MODES = ("exact_prefix_rows", "exact_kv_and_rows", "exact_kv", "off")
 DENSE_BACKENDS = ("comfy_kitchen_int8", "pytorch", "auto")
 
@@ -90,6 +92,40 @@ PRESET_CONFIGS: dict[str, dict] = {
         "sink_mode": "exact_prefix_rows",
         "dense_first_steps": 1,
         "dense_first_percent": 0.0,
+        "dense_last_steps": 1,
+        "dense_layers": "0",
+        "chunked_qkv": True,
+        "dense_head_chunks": 1,
+        "disable_fp16_accum": True,
+    },
+    # Spark-Attn (arXiv 2611.24256; comfy-kitchen key_order_from, the kernel core's spark-attn
+    # method uses): each head's video rows are regrouped so a 64-token block holds similar keys,
+    # a fixed share of blocks is kept exact and the rest reach every query row as one summary.
+    # Rows are regrouped inside the kernel, so Token LoRA and V-span scaling see the usual order.
+    "turbo_spark_balanced": {
+        "method": "spark",
+        "keep_percent": 30.0,
+        "keep_percent_end": -1.0,
+        "tail": True,
+        "extra_tokens": 0,
+        "sink_mode": "exact_prefix_rows",
+        "dense_first_steps": 1,
+        "dense_first_percent": 0.0,
+        "dense_last_steps": 1,
+        "dense_layers": "0",
+        "chunked_qkv": True,
+        "dense_head_chunks": 1,
+        "disable_fp16_accum": True,
+    },
+    "native_spark_balanced": {
+        "method": "spark",
+        "keep_percent": 20.0,
+        "keep_percent_end": -1.0,
+        "tail": True,
+        "extra_tokens": 0,
+        "sink_mode": "exact_prefix_rows",
+        "dense_first_steps": 0,
+        "dense_first_percent": 0.20,
         "dense_last_steps": 1,
         "dense_layers": "0",
         "chunked_qkv": True,
@@ -224,7 +260,7 @@ def _lerp(a: float, b: float, t: float) -> float:
     return float(a) + (float(b) - float(a)) * float(t)
 
 
-def compute_sinks(transformer_options: dict, tokens: int, sink_mode: str) -> tuple[tuple[int, int], tuple[int, int]] | None:
+def compute_sinks(transformer_options: dict, tokens: int, sink_mode: str, spark: bool = False) -> tuple[tuple[int, int], tuple[int, int]] | None:
     """Compute `(sink_kv_blocks, sink_query_blocks)` protecting prefix / audio rows."""
     if sink_mode == "off":
         return (0, 0), (0, 0)
@@ -236,11 +272,12 @@ def compute_sinks(transformer_options: dict, tokens: int, sink_mode: str) -> tup
         return (0, 0), (0, 0)
     pref_end = (video[0] + BLOCK_SIZE - 1) // BLOCK_SIZE
     pref_range = (0, pref_end)
-    if sink_mode == "exact_prefix_rows":
+    if sink_mode == "exact_prefix_rows" or (spark and sink_mode != "exact_kv"):
+        # spark: every conditioning row runs dense; only the video rows are regrouped
         return pref_range, pref_range
     if sink_mode == "exact_kv":
         return pref_range, (0, 0)
-    # exact_kv_and_rows
+    # exact_kv_and_rows (spark returned above)
     audio = next(((a, b) for a, b, kind in layout.segments if kind == "audio"), None)
     if audio is None:
         return pref_range, pref_range
@@ -342,6 +379,7 @@ class SparseAttnPatch:
         self.preset = str(preset)
         self.method = str(method)
         self.vsa = (self.method == "vsa")
+        self.spark = (self.method == "spark")
         self.keep_ratio = float(keep_percent) / 100.0
         self.keep_ratio_end = (float(keep_percent_end) / 100.0) if float(keep_percent_end) >= 0.5 else None
         self.tau = float(tau)
@@ -401,7 +439,7 @@ class SparseAttnPatch:
     def current_params(self, transformer_options: dict) -> tuple[float, float]:
         step0, n_steps = resolve_step(transformer_options)
         t = schedule_progress(step0, n_steps)
-        if self.method == "sla" and self.keep_ratio_end is not None:
+        if self.method in ("sla", "spark") and self.keep_ratio_end is not None:
             topk = _lerp(self.keep_ratio, self.keep_ratio_end, t)
         else:
             topk = self.keep_ratio if self.method != "sol-attn" else 0.0
@@ -593,6 +631,35 @@ def _run_dense_fallback(patch: SparseAttnPatch, prev_override, func, q, k, v, he
     return base_dense(q, k, v, heads, **kwargs)
 
 
+def _spark_order(patch: SparseAttnPatch, sink, tokens: int) -> dict:
+    """`{"key_order_from": row}` under method spark: the rows from the end of the exact
+    conditioning prefix on are regrouped by key similarity (core spark-attn's start row).
+    Empty for every other method, and when the prefix leaves no video rows to regroup."""
+    if not patch.spark:
+        return {}
+    start = int(sink[1]) * BLOCK_SIZE
+    if start % BLOCK_SIZE or start >= int(tokens):
+        return {}
+    return {"key_order_from": start}
+
+
+def kitchen_has_spark() -> bool:
+    """comfy-kitchen >= 0.2.43 takes `key_order_from` on sol_attn (Spark-Attn grouping)."""
+    import inspect  # noqa: PLC0415
+    try:
+        import comfy_kitchen as ck  # noqa: PLC0415
+        if "key_order_from" in inspect.signature(ck.sol_attn).parameters:
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    try:  # another pack may have wrapped ck.sol_attn in a (*args, **kwargs) shim
+        from importlib.metadata import version  # noqa: PLC0415
+        parts = [int(x) for x in version("comfy-kitchen").split(".")[:3] if x.isdigit()]
+        return tuple(parts) >= (0, 2, 43)
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def make_attention_override(patch: SparseAttnPatch, previous):
     from comfy.ldm.modules.attention import AttentionTensorContainer  # noqa: PLC0415
     import comfy_kitchen as ck  # noqa: PLC0415
@@ -628,7 +695,7 @@ def make_attention_override(patch: SparseAttnPatch, previous):
             del inputs, qs, ks, vs
             return _run_dense_fallback(patch, previous, func, q, k, v, heads, all_kw, reason=inelig)
 
-        sinks = compute_sinks(transformer_options, tokens, patch.sink_mode)
+        sinks = compute_sinks(transformer_options, tokens, patch.sink_mode, patch.spark)
         if sinks is None:
             del inputs, qs, ks, vs
             return _run_dense_fallback(patch, previous, func, q, k, v, heads, all_kw, reason="no minimax_h3_layout")
@@ -647,11 +714,13 @@ def make_attention_override(patch: SparseAttnPatch, previous):
         in_dtype = qs.dtype
         if in_dtype == torch.float32:
             qs, ks, vs = (t.to(torch.bfloat16) for t in (qs, ks, vs))
+        order_kw = _spark_order(patch, sink, tokens)
         out = ck.sol_attn(
             qs.contiguous(), ks.contiguous(), vs.contiguous(),
             tau=tau, scale=kwargs.get("scale"),
             sink_blocks=list(sink), sink_q=list(sink_q),
-            topk_ratio=topk, tail=patch.tail, token_aug=patch.extra_tokens,
+            topk_ratio=topk, tail=patch.tail,
+            token_aug=(0 if order_kw else patch.extra_tokens), **order_kw,
         ).to(in_dtype)
         patch._sparse_calls += 1
         patch._log_once(("sparse", tokens, round(topk, 3), round(tau, 2)),
@@ -686,7 +755,7 @@ def _h3_chunked_eligible(attn, x, rope_freqs, transformer_options: dict, patch: 
     if reason is not None:
         patch._log_once(("chunk_dense", block_index, reason), f"block {block_index} dense ({reason})")
         return False
-    sinks = compute_sinks(transformer_options, n_tokens, patch.sink_mode)
+    sinks = compute_sinks(transformer_options, n_tokens, patch.sink_mode, patch.spark)
     if sinks is None and not patch.vsa:
         return False
     if patch.vsa:
@@ -766,9 +835,9 @@ def _h3_chunked_sparse_attention(attn, x, rope_freqs, transformer_options: dict,
             extra["coarse_gate"] = x.new_empty(n, heads * head_dim).view(1, n, heads, head_dim)
         topk, tau = patch.keep_ratio, 0.0
     else:
-        sink, sink_q = compute_sinks(transformer_options, n_tokens, patch.sink_mode) or ((0, 0), (0, 0))
+        sink, sink_q = compute_sinks(transformer_options, n_tokens, patch.sink_mode, patch.spark) or ((0, 0), (0, 0))
         topk, tau = patch.current_params(transformer_options)
-        extra = {"tail": patch.tail}
+        extra = {"tail": patch.tail, **_spark_order(patch, sink, n_tokens)}
 
     v_spans = transformer_options.get("_htc_ref_video_v_spans")
     inner_dim = heads * head_dim
@@ -779,7 +848,13 @@ def _h3_chunked_sparse_attention(attn, x, rope_freqs, transformer_options: dict,
     def chunks():
         for i in range(0, n, PRODUCER_CHUNK):
             if plan is None:
-                qkv = attn.qkv_proj(x[i:i + PRODUCER_CHUNK])
+                # ComfyUI samples under inference_mode, where a row slice keeps
+                # no _base: say where the chunk starts (HTCTokenLoRA reads it).
+                attn.qkv_proj._htc_row_start = i
+                try:
+                    qkv = attn.qkv_proj(x[i:i + PRODUCER_CHUNK])
+                finally:
+                    attn.qkv_proj._htc_row_start = None
                 if v_spans:
                     qkv = _scale_qkv_v_spans(qkv, i, v_spans, inner_dim)
                 yield qkv
@@ -803,7 +878,7 @@ def _h3_chunked_sparse_attention(attn, x, rope_freqs, transformer_options: dict,
         kmean=None if first else pooled[0],
         vscale=None if first else pooled[1],
         tau=tau, topk_ratio=topk,
-        token_aug=(0 if patch.vsa else patch.extra_tokens),
+        token_aug=(0 if patch.vsa or "key_order_from" in extra else patch.extra_tokens),
         sink_blocks=list(sink), sink_q=list(sink_q),
         rope_eps=attn.q_norm.eps, **extra,
     )
@@ -926,6 +1001,10 @@ def apply_sparse_attention(
     if eff_method != "dense" and not ck.sol_attn_is_available():
         raise RuntimeError(f"{TAG}: Comfy Kitchen sol_attn kernel is unavailable on this device.")
 
+    if eff_method == "spark" and not kitchen_has_spark():
+        raise RuntimeError(f"{TAG}: the spark method needs comfy-kitchen >= 0.2.43 (sol_attn key_order_from). "
+                           "Update comfy-kitchen, or pick an SLA preset.")
+
     dm = model.get_model_object("diffusion_model")
     is_h3 = isinstance(dm, MiniMaxH3Model)
     if eff_method == "vsa" and not is_h3:
@@ -964,7 +1043,8 @@ def apply_sparse_attention(
         tau=cfg["tau"],
         tau_end=cfg["tau_end"],
         tail=cfg["tail"],
-        extra_tokens=(0 if eff_method == "vsa" else cfg["extra_tokens"]),
+        # spark: the per-row summary of the unselected blocks takes the extra tokens' place
+        extra_tokens=(0 if eff_method in ("vsa", "spark") else cfg["extra_tokens"]),
         sink_mode=cfg["sink_mode"],
         dense_first_steps=cfg["dense_first_steps"],
         dense_first_percent=cfg["dense_first_percent"],
@@ -1184,24 +1264,29 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                         "turbo_sla_balanced = best 4-8 step Turbo speed/quality balance (20% keep + step 0/last dense); "
                         "turbo_sla_quality = higher 30% keep + first 25% steps dense; "
                         "turbo_sla_fast = lighter 14%->20% keep for max speed; "
+                        "turbo_spark_balanced = Spark-Attn for 4-8 step Turbo: video rows regrouped by key similarity, 30% of blocks exact, the rest summarised per row (needs comfy-kitchen 0.2.43+); "
+                        "native_spark_balanced = Spark-Attn for base H3 (20% exact blocks, first 20% of steps dense); "
                         "native_sol_balanced / quality = training-free sparse attention for base (non-Turbo) H3 checkpoints; "
                         "vsa_10 = FastH3 3D block sparse (10% keep); "
                         "dense_low_vram = exact dense attention split into 4 head chunks; "
-                        "manual = use all individual sliders below.",
+                        "manual = use the individual settings (right-click the node > Show Advanced).",
                 ),
                 io.Combo.Input(
                     'method',
                     options=list(METHODS),
                     optional=True,
+                    advanced=True,
                     default="sla",
                     tooltip="Manual only. Sparse attention algorithm: "
                         "sla = token-level importance keep + pooled tail compensation; "
                         "vsa = 3D spatial-temporal cube sparse (VSA); "
-                        "dense = exact dense attention.",
+                        "dense = exact dense attention; "
+                        "spark = Spark-Attn: top-k over blocks of similar keys, unselected blocks summarised per query row (extra_tokens ignored).",
                 ),
                 io.Float.Input(
                     'keep_percent',
                     optional=True,
+                    advanced=True,
                     default=20.0,
                     min=0.5,
                     max=95.0,
@@ -1211,6 +1296,7 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.Float.Input(
                     'keep_percent_end',
                     optional=True,
+                    advanced=True,
                     default=-1.0,
                     min=-1.0,
                     max=95.0,
@@ -1220,6 +1306,7 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.Float.Input(
                     'tau',
                     optional=True,
+                    advanced=True,
                     default=1.35,
                     min=0.0,
                     max=4.0,
@@ -1229,6 +1316,7 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.Float.Input(
                     'tau_end',
                     optional=True,
+                    advanced=True,
                     default=-1.0,
                     min=-1.0,
                     max=4.0,
@@ -1238,12 +1326,14 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.Boolean.Input(
                     'tail',
                     optional=True,
+                    advanced=True,
                     default=True,
                     tooltip="Manual only. Add pooled summary of unselected tail tokens so distant context is never silently dropped.",
                 ),
                 io.Int.Input(
                     'extra_tokens',
                     optional=True,
+                    advanced=True,
                     default=0,
                     min=0,
                     max=256,
@@ -1254,6 +1344,7 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                     'sink_mode',
                     options=list(SINK_MODES),
                     optional=True,
+                    advanced=True,
                     default=SINK_MODES[0],
                     tooltip="Which conditioning prefix rows always receive exact dense attention: "
                         "exact_prefix_rows (protect text/ref/audio sinks), exact_kv, exact_kv_and_rows, or off.",
@@ -1261,6 +1352,7 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.Int.Input(
                     'dense_first_steps',
                     optional=True,
+                    advanced=True,
                     default=1,
                     min=0,
                     max=32,
@@ -1270,6 +1362,7 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.Float.Input(
                     'dense_first_percent',
                     optional=True,
+                    advanced=True,
                     default=0.0,
                     min=0.0,
                     max=1.0,
@@ -1279,6 +1372,7 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.Int.Input(
                     'dense_last_steps',
                     optional=True,
+                    advanced=True,
                     default=1,
                     min=0,
                     max=16,
@@ -1288,6 +1382,7 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.String.Input(
                     'dense_layers',
                     optional=True,
+                    advanced=True,
                     default="0",
                     multiline=False,
                     tooltip="Manual only. Comma/range list of block indices forced to dense attention (e.g. '0' or '0-2,49').",
@@ -1295,6 +1390,7 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.Int.Input(
                     'min_tokens',
                     optional=True,
+                    advanced=True,
                     default=12288,
                     min=0,
                     max=1 << 20,
@@ -1304,12 +1400,14 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.Boolean.Input(
                     'chunked_qkv',
                     optional=True,
+                    advanced=True,
                     default=True,
                     tooltip="Manual only. Stream QKV projection in 4096-row chunks directly into sol_attn_chunked (saves substantial VRAM).",
                 ),
                 io.Int.Input(
                     'dense_head_chunks',
                     optional=True,
+                    advanced=True,
                     default=1,
                     min=1,
                     max=8,
@@ -1320,18 +1418,21 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                     'dense_backend',
                     options=list(DENSE_BACKENDS),
                     optional=True,
+                    advanced=True,
                     default=DENSE_BACKENDS[0],
                     tooltip="Manual only. Backend used on dense steps (comfy_kitchen_int8, comfy_kitchen, or torch_sdpa).",
                 ),
                 io.Boolean.Input(
                     'disable_fp16_accum',
                     optional=True,
+                    advanced=True,
                     default=True,
                     tooltip="Disable reduced-precision fp16/bf16 matmul accumulation during H3 steps for cleaner color & seam accuracy.",
                 ),
                 io.Float.Input(
                     'start_percent',
                     optional=True,
+                    advanced=True,
                     default=0.0,
                     min=0.0,
                     max=1.0,
@@ -1341,6 +1442,7 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.Float.Input(
                     'end_percent',
                     optional=True,
+                    advanced=True,
                     default=1.0,
                     min=0.0,
                     max=1.0,
@@ -1350,6 +1452,7 @@ class HTCSparseAttention(io.ComfyNode, _HTCSparseAttentionImpl):
                 io.Boolean.Input(
                     'verbose',
                     optional=True,
+                    advanced=True,
                     default=False,
                     tooltip="Log per-step sparse vs dense attention calls to the ComfyUI console.",
                 ),

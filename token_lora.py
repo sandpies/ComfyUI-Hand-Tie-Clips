@@ -307,7 +307,7 @@ class Session:
         self._pad_idx = None
 
     # rows of this call
-    def _rows(self, idx, tgt, n, x=None):
+    def _rows(self, idx, tgt, n, x=None, start_hint=None):
         key = (idx, tgt)
         c = self.cursor.get(key, 0)
         # The VSA tile order first: a permuted qkv call that happens to be
@@ -326,6 +326,14 @@ class Session:
             # after another node's chunked path gave up half-way).
             self.cursor[key] = 0
             return ("slice", 0)
+        if start_hint is not None:
+            # The caller said where this chunk starts (HTCSparseAttention's
+            # producer): under inference_mode a slice has no _base to read.
+            start = int(start_hint)
+            if start < 0 or start + n > self.seq_len:
+                raise RuntimeError(f"{TAG}: blocks.{idx}.{tgt} got {n} rows at row {start} of "
+                                   f"{self.seq_len}: another node changed how H3 feeds this layer")
+            return ("slice", start)
         start = _view_row(x, self.seq_len)
         if start is not None:
             # A row slice of the full block input: its place is exact, in
@@ -450,7 +458,7 @@ class Session:
             x = inputs[0]
             if x.ndim != 2:
                 raise RuntimeError(f"{TAG}: blocks.{idx}.{tgt} input {tuple(x.shape)} is not packed rows")
-            rows = self._rows(idx, tgt, x.shape[0], x)
+            rows = self._rows(idx, tgt, x.shape[0], x, getattr(mod, "_htc_row_start", None))
             if g_own is not None:
                 self._add_grouped(out, x, g_own, rows)
             else:
