@@ -957,8 +957,23 @@ def register_sandtie_routes(instance, web) -> None:
         count = int(body.get("count") or 6)
         duration_s = float(body.get("duration_s") or 20.0)
         pacing = str(body.get("pacing") or "one_take").strip()
-        chain_room = bool(body.get("chain_room", True))
+        chain_room = bool(body.get("chain_room", False))
+        director_arc = str(body.get("director_arc") or "auto").strip()
+        flavors = body.get("flavors") if isinstance(body.get("flavors"), dict) else {}
+        pov_mode = str(flavors.get("pov") or body.get("pov") or "").strip().lower()
         auto_wake = bool(body.get("auto_wake", True))
+
+        hint_lines = []
+        for dk, title in (("style", "Visual Style"), ("light", "Lighting"), ("place", "Place / Set"), ("wardrobe", "Wardrobe"), ("pose", "Dance / Action"), ("explicit", "Explicit Staging")):
+            val = str(flavors.get(dk) or "").strip()
+            if not val:
+                continue
+            opts = _cat.resolve_dial_opts(dk, val)
+            if opts:
+                rule_txt = "; ".join(str(o.get("rule") or o.get("label") or "").strip() for o in opts if o)
+                if rule_txt:
+                    hint_lines.append(f"- {title}: {rule_txt[:260]}")
+        dial_hints = "\n".join(hint_lines)
 
         if not image1:
             return web.json_response({"ok": False, "error": "Pick or drop a character reference into <IMAGE1> first."})
@@ -998,6 +1013,9 @@ def register_sandtie_routes(instance, web) -> None:
                 duration_s=duration_s,
                 pacing=pacing,
                 chain_room=chain_room,
+                director_arc=director_arc,
+                dial_hints=dial_hints,
+                pov=pov_mode,
             )
             res["woke_writer"] = str(wake_msg or "").startswith("auto-started")
             return web.json_response(res)

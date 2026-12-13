@@ -1419,6 +1419,9 @@ async def plan_storyboard_panels(
     duration_s: float = 20.0,
     pacing: str = "one_take",
     chain_room: bool = True,
+    director_arc: str = "auto",
+    dial_hints: str = "",
+    pov: str = "",
 ) -> dict:
     """Vision `<image1>` (+ optional `<image2>`) and generate N sequential Qwen 2.1 / RedQW i2i panel prompts."""
     n_panels = max(4, min(9, int(count or 6)))
@@ -1444,20 +1447,39 @@ async def plan_storyboard_panels(
     )
 
     import random as _rnd
-    _director_arcs = (
-        "Close-to-Wide Reveal & Orbit: open tight on an expressive close-up/detail -> pull back into mid-action -> plunge to low ground-level upward angle -> whip to over-shoulder or rear-3/4 -> surge into Dutch-tilt dynamic move -> close on elevated high-angle aftermath.",
-        "Vertical Plunge & Forced Perspective: open from elevated high-angle looking down -> drop to waist-level lateral tracking -> slam to floor-level worm's-eye looking up -> tighten to intense eye-line close-up -> snap to 90-degree side profile mid-turn -> end with bold forced-perspective reach or lean toward the lens.",
-        "360-Degree Orbiting Steadicam: open on rear-3/4 or side-profile momentum -> orbit into front-3/4 medium action -> dive into tight intimate close-up -> sweep low into a crouched/kneeling diagonal -> pull wide for peak extended/airborne motion -> finish on an off-center over-shoulder glance.",
-        "Kinetic Street / MV Grammar: open on steep low-angle worm's-eye stance -> tight foreground hand/gesture toward the lens -> crouched floorwork or knee-drop beat -> steep high-angle/overhead geometry -> crisp side-profile spin -> tight backlit closing portrait.",
-        "Asymmetric Depth & Silhouette: open on off-center environmental wide -> medium-close candid shift -> extreme close-up on expression/eyes -> dramatic Dutch-angle power move -> rear-3/4 turn with glance back -> intimate close-up resolution.",
+    _arc_map = {
+        "close_to_wide": "Close-to-Wide Reveal & Orbit: open tight on an expressive close-up/detail -> pull back into mid-action -> plunge to low ground-level upward angle -> whip to over-shoulder or rear-3/4 -> surge into Dutch-tilt dynamic move -> close on elevated high-angle aftermath.",
+        "vertical_plunge": "Vertical Plunge & Forced Perspective: open from elevated high-angle looking down -> drop to waist-level lateral tracking -> slam to floor-level worm's-eye looking up -> tighten to intense eye-line close-up -> snap to 90-degree side profile mid-turn -> end with bold forced-perspective reach or lean toward the lens.",
+        "orbit_360": "360-Degree Orbiting Steadicam: open on rear-3/4 or side-profile momentum -> orbit into front-3/4 medium action -> dive into tight intimate close-up -> sweep low into a crouched/kneeling diagonal -> pull wide for peak extended/airborne motion -> finish on an off-center over-shoulder glance.",
+        "kinetic_mv": "Kinetic Street / MV Grammar: open on steep low-angle worm's-eye stance -> tight foreground hand/gesture toward the lens -> crouched floorwork or knee-drop beat -> steep high-angle/overhead geometry -> crisp side-profile spin -> tight backlit closing portrait.",
+        "asymmetric_depth": "Asymmetric Depth & Silhouette: open on off-center environmental wide -> medium-close candid shift -> extreme close-up on expression/eyes -> dramatic Dutch-angle power move -> rear-3/4 turn with glance back -> intimate close-up resolution.",
+        "intimate_escalation": "Intimate Escalation: open on warm medium-wide doorway/room entry -> close in to waist-up eye-lock lean -> drop to low upward gaze as subject moves closer -> tight cheek/lip close-up with playful expression -> soft over-shoulder or side-reclined turn -> warm intimate close resolution.",
+        "true_pov": "True-POV First-Person Progression: EVERY panel is shot from the viewer's own 24-28mm subjective eye-level lens looking directly at `<image1>` — progress from doorway/approach eye-contact -> stepping closer into medium-close -> reaching hand toward the lens -> intimate tight close-up direct-to-lens gaze -> looking down/up angle shift -> warm close-up finale (optional foreshortened viewer forearms entering only from bottom-left 7 o'clock / bottom-right 5 o'clock border).",
+    }
+    pov_key = str(pov or "").strip().lower()
+    is_pov_sb = pov_key in ("male", "female", "on")
+    arc_key = str(director_arc or "auto").strip().lower()
+    if arc_key in _arc_map:
+        chosen_arc = _arc_map[arc_key]
+    elif is_pov_sb:
+        chosen_arc = _arc_map["true_pov"]
+    else:
+        chosen_arc = _rnd.choice([_arc_map[k] for k in ("close_to_wide", "vertical_plunge", "orbit_360", "kinetic_mv", "asymmetric_depth")])
+
+    dial_block = f"Selected Scribe look & staging dials (apply consistently across ALL panels 1..{n_panels}):\n{dial_hints.strip()}\n" if str(dial_hints or "").strip() else ""
+    pov_block = (
+        f"TRUE-POV SUBJECTIVE FRAMING ({'male' if pov_key == 'male' else ('female' if pov_key == 'female' else 'first-person')} viewer): "
+        "Frame EVERY panel strictly through the viewer's own 24-28mm subjective eye-level eyes looking directly at `<image1>` centered ahead with direct-to-lens eye contact (never third-person side-by-side).\n"
+        if is_pov_sb else ""
     )
-    chosen_arc = _rnd.choice(_director_arcs)
 
     sys_txt = (
         f"You are the SandTie Storyboard Forge Planner for Qwen 2.1 / RedQW i2i -> MiniMax H3 Ref2VA.\n"
         f"Plan EXACTLY {n_panels} chronological storyboard panels covering {dur:.0f} seconds "
         f"(exact `ts_label` values: {', '.join(ts_slots)}).\n"
         f"User story brief: {str(brief or '').strip() or 'Cinematic character showcase progression.'}\n"
+        f"{dial_block}"
+        f"{pov_block}"
         f"Reference wiring rule: {ref_rule}\n"
         f"Pacing rule: {pace_rule}\n"
         f"Directorial camera arc for THIS board (invent fresh, brief-specific shot titles — never reuse generic 'Wide Entry' / 'Hero Finale' cliches): {chosen_arc}\n"

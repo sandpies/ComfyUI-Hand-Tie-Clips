@@ -16,9 +16,21 @@ import { readRefs, writeRefs, writePrompt } from "./r2_store.js";
 
 const PROP_KEY = "h3_storyboard_forge";
 const CAPS_URL = "/h3_ref_chain/mv/capabilities";
+const OPTIONS_URL = "/h3_ref_chain/sandtie/options";
 const PLAN_URL = "/h3_ref_chain/sandtie/storyboard_plan";
 const STITCH_URL = "/h3_ref_chain/sandtie/storyboard_stitch";
 const WRITE_URL = "/h3_ref_chain/sandtie/write";
+
+const DIRECTOR_ARCS = [
+    ["auto", "Arc: Random (Auto)"],
+    ["close_to_wide", "Arc: Close → Wide Reveal"],
+    ["vertical_plunge", "Arc: Vertical Plunge"],
+    ["orbit_360", "Arc: 360° Steadicam Orbit"],
+    ["kinetic_mv", "Arc: Kinetic Street / MV"],
+    ["asymmetric_depth", "Arc: Asymmetric Depth"],
+    ["intimate_escalation", "Arc: Intimate Escalation"],
+    ["true_pov", "Arc: True-POV Subjective"],
+];
 
 const ASPECTS = [
     ["16:9", "16:9 Landscape"],
@@ -58,11 +70,13 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
         count: Number(saved.count) || 6,
         dur: Number(saved.dur) || 20,
         pacing: saved.pacing || "one_take",
+        director_arc: saved.director_arc || "auto",
         profile: saved.profile || "qwen_viggle_6step",
         aspect: saved.aspect || "4:3",
         mp: Number(saved.mp) || 1.5,
         chain_room: Boolean(saved.chain_room),
         burn_stamps: saved.burn_stamps !== false,
+        dials: (saved.dials && typeof saved.dials === "object") ? { ...saved.dials } : {},
         panels: Array.isArray(saved.panels) ? saved.panels.map((p) => ({ ...p, painting: false })) : [],
         selected: Number(saved.selected) || 0,
         stitched_file: saved.stitched_file || "",
@@ -84,6 +98,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
     let busy = false;
     let stopFlag = false;
     let capsLoaded = false;
+    let optsLoaded = false;
 
     function setBanner(targetEl, msg, level = "") {
         targetEl.style.display = msg ? "" : "none";
@@ -171,7 +186,15 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
     aspSel.value = state.aspect || "4:3";
     aspSel.addEventListener("change", () => { state.aspect = aspSel.value; saveState(); });
 
-    cfgGrid.append(gridSel, durSel, paceSel, aspSel);
+    const arcSel = el("select", "h3e-select");
+    arcSel.style.gridColumn = "1 / -1";
+    for (const [v, lbl] of DIRECTOR_ARCS) {
+        const o = el("option", null, lbl); o.value = v; arcSel.appendChild(o);
+    }
+    arcSel.value = state.director_arc || "auto";
+    arcSel.addEventListener("change", () => { state.director_arc = arcSel.value; saveState(); });
+
+    cfgGrid.append(gridSel, durSel, paceSel, aspSel, arcSel);
 
     const engRow = el("div");
     engRow.style.cssText = "display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px;";
@@ -227,7 +250,50 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
     stitchPrevImg.style.cssText = "width:100%;max-height:190px;object-fit:contain;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:#0b0b0d;";
     stitchPrev.append(stitchPrevLbl, stitchPrevImg);
 
-    left.append(pickRow, briefLbl, briefInp, cfgGrid, engRow, chainLbl, stampLbl, existWrap, stitchPrev);
+    const dialSels = {};
+    function makeDialSelect(key, placeholder) {
+        const sel = el("select", "h3e-select");
+        const o0 = el("option", null, placeholder);
+        o0.value = "";
+        sel.appendChild(o0);
+        sel.value = state.dials[key] || "";
+        sel.addEventListener("change", () => {
+            state.dials[key] = sel.value || "";
+            saveState();
+        });
+        dialSels[key] = { sel, placeholder };
+        return sel;
+    }
+
+    const lookWrap = el("div");
+    lookWrap.style.cssText = "display:flex;flex-direction:column;gap:5px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.1);";
+    const lookHead = el("div");
+    lookHead.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px;";
+    lookHead.appendChild(el("div", "h3e-hint", "Board Look & Staging (Step 1 + Step 4)"));
+    const resetDialsBtn = button("Reset", "Clear all storyboard Scribe dials", () => {
+        state.dials = {};
+        for (const k of Object.keys(dialSels)) dialSels[k].sel.value = "";
+        soundSel.value = "auto";
+        talkSel.value = "silent";
+        povSel.value = "off";
+        motionSel.value = "brisk";
+        saveState();
+    }, "h3e-btn");
+    resetDialsBtn.style.cssText = "padding:1px 7px;font-size:10.5px;";
+    lookHead.appendChild(resetDialsBtn);
+    const lookGrid = el("div");
+    lookGrid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:5px;";
+    lookGrid.append(
+        makeDialSelect("style", "Style · Auto"),
+        makeDialSelect("light", "Light · Auto"),
+        makeDialSelect("place", "Place · Auto"),
+        makeDialSelect("wardrobe", "Wardrobe · Auto"),
+        makeDialSelect("pose", "Dance / Pose · Auto"),
+        makeDialSelect("explicit", "Explicit · Off"),
+    );
+    lookWrap.append(lookHead, lookGrid);
+
+    left.append(pickRow, briefLbl, briefInp, cfgGrid, engRow, chainLbl, stampLbl, existWrap, stitchPrev, lookWrap);
 
     /* -- RIGHT COLUMN: Actions, Status, Live Panel Grid, Editor ----------- */
     const right = el("div");
@@ -300,7 +366,43 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
     h3PromptBox.addEventListener("input", () => { state.h3_prompt = h3PromptBox.value; saveState(); });
     h3Wrap.append(h3Head, h3PromptBox);
 
-    right.append(actRow, statusEl, gridEl, editWrap, h3Wrap);
+    /* Bottom H3 Motion, Audio & POV Bar (drives Step 4 + POV on Step 1) */
+    const h3Bar = el("div");
+    h3Bar.style.cssText = "display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.15fr) repeat(4,minmax(82px,0.75fr));gap:6px;padding:7px 10px;border:1px solid var(--h3-border-soft,rgba(255,255,255,0.12));border-radius:8px;background:rgba(0,0,0,0.22);align-items:center;";
+    const musicSel = makeDialSelect("music", "Music · Auto");
+    const ambSel = makeDialSelect("ambience", "Ambience · Auto");
+
+    const soundSel = el("select", "h3e-select");
+    for (const [v, lbl] of [["auto", "Sound: Auto"], ["foley", "Sound: Foley"], ["bgm", "Sound: BGM"], ["quiet", "Sound: Quiet"]]) {
+        const o = el("option", null, lbl); o.value = v; soundSel.appendChild(o);
+    }
+    soundSel.value = state.dials.sound_mode || "auto";
+    soundSel.addEventListener("change", () => { state.dials.sound_mode = soundSel.value; saveState(); });
+
+    const talkSel = el("select", "h3e-select");
+    for (const [v, lbl] of [["silent", "Talk: Silent"], ["auto", "Talk: Auto"], ["quotes", "Talk: Quotes"]]) {
+        const o = el("option", null, lbl); o.value = v; talkSel.appendChild(o);
+    }
+    talkSel.value = state.dials.talk_mode || "silent";
+    talkSel.addEventListener("change", () => { state.dials.talk_mode = talkSel.value; saveState(); });
+
+    const povSel = el("select", "h3e-select");
+    for (const [v, lbl] of [["off", "POV: Off"], ["male", "POV: Male"], ["female", "POV: Female"]]) {
+        const o = el("option", null, lbl); o.value = v; povSel.appendChild(o);
+    }
+    povSel.value = state.dials.pov || "off";
+    povSel.addEventListener("change", () => { state.dials.pov = povSel.value; saveState(); });
+
+    const motionSel = el("select", "h3e-select");
+    for (const [v, lbl] of [["slow", "Tempo: Slow"], ["natural", "Tempo: Nat"], ["brisk", "Tempo: Brisk"], ["max", "Tempo: Max"]]) {
+        const o = el("option", null, lbl); o.value = v; motionSel.appendChild(o);
+    }
+    motionSel.value = state.dials.motion || "brisk";
+    motionSel.addEventListener("change", () => { state.dials.motion = motionSel.value; saveState(); });
+
+    h3Bar.append(musicSel, ambSel, soundSel, talkSel, povSel, motionSel);
+
+    right.append(actRow, statusEl, gridEl, editWrap, h3Wrap, h3Bar);
 
     async function loadCaps() {
         if (capsLoaded || typeof fetch !== "function") return;
@@ -320,6 +422,41 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
             state.profile = curOk ? state.profile : (list.find((p) => p.ready)?.id || j.default_image_profile || list[0].id);
             profSel.value = state.profile;
         } catch (_) { /* keep fallback */ }
+    }
+
+    async function loadScribeOptions() {
+        if (optsLoaded || typeof fetch !== "function") return;
+        optsLoaded = true;
+        try {
+            const r = await fetch(OPTIONS_URL);
+            const j = await r.json();
+            const cat = j?.catalog || {};
+            for (const [key, { sel, placeholder }] of Object.entries(dialSels)) {
+                const opts = Array.isArray(cat[key]) ? cat[key] : [];
+                if (!opts.length) continue;
+                const savedVal = state.dials[key] || "";
+                sel.textContent = "";
+                const o0 = el("option", null, placeholder);
+                o0.value = "";
+                sel.appendChild(o0);
+                const groups = new Map();
+                for (const opt of opts) {
+                    const g = String(opt.group || "").trim();
+                    if (!groups.has(g)) groups.set(g, []);
+                    groups.get(g).push(opt);
+                }
+                for (const [gName, gOpts] of groups.entries()) {
+                    const container = gName ? document.createElement("optgroup") : sel;
+                    if (gName) { container.label = gName; sel.appendChild(container); }
+                    for (const opt of gOpts) {
+                        const o = el("option", null, opt.label || opt.id);
+                        o.value = opt.id;
+                        container.appendChild(o);
+                    }
+                }
+                sel.value = savedVal;
+            }
+        } catch (_) { /* keep empty fallback */ }
     }
 
     function hydrateSheetFromRefs() {
@@ -436,7 +573,17 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
                     count: Number(state.count || 6),
                     duration_s: Number(state.dur || 20),
                     pacing: state.pacing || "one_take",
-                    chain_room: state.chain_room !== false,
+                    director_arc: state.director_arc || "auto",
+                    chain_room: Boolean(state.chain_room),
+                    flavors: {
+                        style: state.dials.style || "",
+                        light: state.dials.light || "",
+                        place: state.dials.place || "",
+                        wardrobe: state.dials.wardrobe || "",
+                        pose: state.dials.pose || "",
+                        explicit: state.dials.explicit || "",
+                        pov: state.dials.pov && state.dials.pov !== "off" ? state.dials.pov : "",
+                    },
                 }),
             });
             const j = await r.json();
@@ -655,6 +802,18 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
                         double_knot: true,
                         kinetic_flow: true,
                         auto_wake: true,
+                        ...(state.dials.style ? { style: state.dials.style } : {}),
+                        ...(state.dials.light ? { light: state.dials.light } : {}),
+                        ...(state.dials.place ? { place: state.dials.place } : {}),
+                        ...(state.dials.wardrobe ? { wardrobe: state.dials.wardrobe } : {}),
+                        ...(state.dials.pose ? { pose: state.dials.pose } : {}),
+                        ...(state.dials.explicit ? { explicit: state.dials.explicit } : {}),
+                        ...(state.dials.music ? { music: state.dials.music } : {}),
+                        ...(state.dials.ambience ? { ambience: state.dials.ambience } : {}),
+                        ...(state.dials.sound_mode && state.dials.sound_mode !== "auto" ? { sound_mode: state.dials.sound_mode } : {}),
+                        talk_mode: state.dials.talk_mode || "silent",
+                        ...(state.dials.pov && state.dials.pov !== "off" ? { pov: state.dials.pov } : {}),
+                        motion: state.dials.motion || "brisk",
                     },
                 }),
             });
@@ -681,6 +840,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
 
     function render() {
         loadCaps();
+        loadScribeOptions();
         p1Pick.render();
         p2Pick.render();
         existPick.render();

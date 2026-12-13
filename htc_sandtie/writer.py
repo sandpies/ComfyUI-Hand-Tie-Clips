@@ -523,6 +523,66 @@ def build_flavor_facts(
             facts.append("MULTI-STYLE SEQUENCE: " + " -> ".join(f"{o['label']} ({', '.join(ts for _, ts in bl)}): {_fin.sanitize_additive_rule(o.get('rule',''))}" for o, bl in alloc))
         else:
             facts.append("VISUAL STYLE: " + " + ".join(_fin.sanitize_additive_rule(o.get("rule") or o["label"]) for o in style_opts))
+        _kinetic_exec = {
+            "style_kinetic_editorial_typography_reel": (
+                "KINETIC EDITORIAL TYPOGRAPHY EXECUTION (ALL SHOTS — NEVER STOP AFTER SHOT 1): "
+                "1) DISTRIBUTE EVENLY ACROSS EVERY `[Shot 1]..[Shot N]`: Spread the user's requested poses, angles, AND quoted text titles EVENLY across ALL shots from `[Shot 1]` through the final `[Shot N]` "
+                "(e.g. for 4 shots with 4 poses/phrases: Pose 1 + Title 1 in `[Shot 1]`, Pose 2 + Title 2 in `[Shot 2]`, Pose 3 + Title 3 in `[Shot 3]`, Pose 4 + Title 4 in `[Shot 4]` — NEVER cram all poses or all text into `[Shot 1]` and leave later shots plain). "
+                "2) FOREGROUND READABLE TYPOGRAPHY BY DEFAULT: Place giant bold condensed sans-serif quoted text cleanly in the READABLE FOREGROUND across the frame (unless `<scene_brief>` explicitly asks for behind-subject text). "
+                "3) VARIED GRAPHIC-EDIT HITS IN EVERY SHOT: Give EVERY shot `[Shot 1]..[Shot N]` its own distinct kinetic graphic-editing flourish — mixing creatively across three-row horizontal black/crimson/black stacked close-up triptychs, crimson scanline double-exposure ghost trails, pure jet-black strobe cutout flashes, magazine poster video insets, monochrome xerox halftone strobe hits, vertical mirror-slice split panels, RGB chromatic split pulses, forced-perspective lens reaches, and 35mm film-burn title cards (prioritizing any specific FX dials the user picked). "
+                "4) Respect any user-specified backdrop/palette in `<scene_brief>` (e.g. bright white flash studio) while keeping high-contrast editorial graphic energy across 100% of the runtime."
+            ),
+            "style_optical_mask_whip_pan": (
+                "OPTICAL MASK & WHIP-PAN EXECUTION (ALL SHOTS): Keep the matte-black binocular eyepiece vignette and crisp thin red left/right HUD telemetry persistently framing EVERY shot `[Shot 1]..[Shot N]` from frame 0 to the final frame. "
+                "Distribute the user's beats evenly across all shots, bridging each shift via fast horizontal whip-pan motion blur paired with crisp mechanical lens focus clicks in `overall_soundscape:`, embedding diegetic signage and lens-reflection typography directly into the live scene."
+            ),
+            "style_print_to_3d_popup_card": (
+                "PRINT-TO-3D POP-OUT EXECUTION (FULL CLIP): Stage on pure matte black as one continuous kinetic reveal spanning the full duration — open with a rolled graphic poster unfurling flat into a die-cut blister hang-tag card with giant bold red backdrop lettering, "
+                "then animate the stylized 3D subject physically breaking forward out past the 2D card border with a dramatic forced-perspective reach toward the lens and subtle floating shadow depth through the closing frame."
+            ),
+            "style_interactive_ui_to_world": (
+                "INTERACTIVE UI-TO-WORLD EXECUTION (ALL SHOTS): Open inside a crisp live arcade/app menu screen as an animated pointer cursor hovers and clicks theme toggles or loadout slots with tactile UI clicks in `overall_soundscape:`, "
+                "then trigger a beat-synced spotlight loading bar that expands directly into a continuous 3D third-person live world complete with persistent corner minimap and clean HUD telemetry across all remaining shots."
+            ),
+            "style_game_arcade_fighter_vs": (
+                "ARCADE FIGHTER VS-TO-ARENA EXECUTION (1-TAKE OR CONTINUOUS FLOW): "
+                "1) Open inside a neon fighting-game character-select screen ('SELECT YOUR FIGHTER') with animated P1 cyan and P2 crimson cursors locking in the cast with rising stat bars and a crackling 'VS' splash banner. "
+                "2) Sweep through a rapid loading bar directly into side-view 3D arena combat with top P1/P2 health bars, '99' timer, bottom super meters, hit-combo popups, comic hit-sparks, and draining health chunks. "
+                "3) Climax with a glowing 'SUPER MAX!' finisher into a slow-orbit impact freeze and bold golden 'K.O.!' banner, backed by tactile arcade menu clicks, hit impacts, and a K.O. gong in `overall_soundscape:`."
+            ),
+            "style_game_spyro_collectathon_3d": (
+                "RETRO 3D FANTASY COLLECTATHON EXECUTION: "
+                "1) Open on a lush twilight floating-island 3D title screen with beveled golden adventure logo and floating stone menu buttons clicked by a sparkling golden cursor. "
+                "2) Leap straight through a swirling turquoise-and-gold stone realm portal into live third-person 3D platformer gameplay framed by a top-left gem counter, top-right life icon, and bottom-left compass minimap. "
+                "3) Stage joyful collectathon action — smashing wooden gem chests with magnetic rainbow gem pickups, launching off spiral whirlwind pads, gliding across floating-island chasms, hitting a glowing cyan Supercharge Arrow Ramp, and finishing on a golden 'REALM CLEARED' banner with musical harp/gem chimes in `overall_soundscape:`."
+            ),
+            "style_game_gta_openworld_heist": (
+                "GTA OPEN-WORLD HEIST EXECUTION: "
+                "1) Open inside a sleek dark translucent heist lobby screen over a golden-hour palm-lined coastal avenue as a crisp white cursor clicks '[LAUNCH MISSION]'. "
+                "2) Plunge downward through the iconic three-step aerial satellite sky-zoom straight behind `<Subject 1>`'s shoulders into live third-person open-world gameplay with a bottom-left rectangular GPS minimap (yellow route line + health/armor bars), top-right green cash readout, and flashing wanted stars. "
+                "3) Include a translucent bottom-right character-switch wheel whip-swooping to `<Subject 2>` (when 2+ cast exist) ALREADY seated behind the steering wheel of an open-top convertible muscle car so ONLY `<Subject 1>` vaults cleanly into the empty right-hand passenger seat (never both opening doors simultaneously, which causes body cloning), then glide behind the rear bumper into a roaring high-speed sunset drift past police cruisers and a bold golden 'MISSION PASSED' banner with console clicks, sky-zoom booms, V8 roar, and sirens in `overall_soundscape:`."
+            ),
+            "style_game_split_fiction_coop": (
+                "SPLIT-FICTION CO-OP SPLIT-SCREEN 3DCG EXECUTION: "
+                "1) Render the cast in crisp Unreal-Engine-5 stylized 3DCG inside a dual-world split lobby divided by a glowing cyan-and-gold vertical seam as synced P1 cyan and P2 gold cursors click '[START CHAPTER]'. "
+                "2) Transition into live third-person vertical split-screen co-op gameplay — left screen in a neon cyan cyber-sci-fi world (`<Subject 1>`), right screen in a sunlit golden-violet fantasy world (`<Subject 2>`) — with corner ability HUD badges and cross-screen puzzle switches where one player's action opens a bridge or portal on the other player's screen. "
+                "3) Climax by having both heroes sprint into the glowing center seam, shattering the vertical divider in cyan-and-gold sparks into ONE unified full-screen co-op leap and mid-air high-five with 'CO-OP SYNC · 100%' HUD."
+            ),
+        }
+        for _so in style_opts:
+            _sid = str(_so.get("id") or "")
+            _kdir = _kinetic_exec.get(_sid)
+            if _kdir:
+                facts.append(_kdir)
+            elif _sid.startswith("style_game_"):
+                facts.append(
+                    "INTERACTIVE GAME UI-TO-GAMEPLAY EXECUTION (15-20s CONTINUOUS FLOW): "
+                    "1) MENU OPENING (0-4s): Open inside the exact live title, lobby, character-select, or inventory UI described in `VISUAL STYLE:` with an animated cursor hovering and clicking to equip/launch. "
+                    "2) SIGNATURE TRANSITION (4-6.5s): Sweep seamlessly through the genre's iconic loading bar, portal, fog-gate, sky-drop, or card reveal directly into live gameplay (never hard-cut abruptly). "
+                    "3) AUTHENTIC PERSISTENT HUD & ACTION (6.5-17s): Keep crisp genre-accurate HUD overlays (minimap, health/stamina/mana/ammo bars, combo/score/rank counters, or split-screen) locked cleanly to frame edges while choreographing full-speed iconic gameplay action for `<Subject 1>` (and `<Subject 2>` when present). "
+                    "4) ZERO SIMULTANEOUS BOARDING OR TELEPORTS: When using a vehicle, kart, mount, or drop-pod with 2+ characters, keep the driver/pilot already anchored in their seat so at most ONE character boards per beat (never two people entering opposite doors at the same time — that causes subject cloning), and bridge every angle shift with continuous camera motion. "
+                    "5) VICTORY SPLASH (17-20s): Finish on the genre's bold triumphant completion banner with synced tactile UI clicks, chimes, and gameplay foley in `overall_soundscape:`."
+                )
     if col_opts:
         facts.append("COLOUR GRADE: " + " + ".join(_fin.sanitize_additive_rule(o.get("rule") or o["label"]) for o in col_opts))
     if era_opts:

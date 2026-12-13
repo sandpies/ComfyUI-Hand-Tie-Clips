@@ -715,7 +715,7 @@
       "id": "style_kinetic_editorial_typography_reel",
       "label": "⚡ Kinetic Editorial Typography Strobe Reel",
       "group": "00 · Viral & Experimental Looks",
-      "rule": "high-impact 1.0-1.5s beat-locked editorial strobe reel in a crisp cream, jet-black, and crimson palette with giant bold condensed sans-serif typography z-layered alternately behind shoulders and across the foreground face, cycling through full-bleed close-ups, pure black cutouts, magazine poster video insets, vertical split-screen double-exposure ghost trails with scanline-blurred vertical type, red-black triptychs, forced-perspective lens reaches, and pure black 35mm-scratch title cards synced 1:1 to vocal hits",
+      "rule": "high-impact beat-locked editorial strobe reel in a crisp white, cream, jet-black, and crimson palette with giant bold condensed sans-serif typography layered clearly in the readable foreground, cycling creatively across full-bleed close-ups, three-row horizontal black-crimson-black stacked close-up triptychs, crimson scanline double-exposure ghost trails, pure jet-black strobe cutouts, magazine poster video insets, xerox halftone strobe hits, vertical mirror-slice panels, forced-perspective lens reaches, and 35mm-scratch title cards synced to musical hits",
       "domain": "general"
     },
     {
@@ -737,6 +737,258 @@
       "label": "🎮 Interactive UI / Arcade Menu → Live World",
       "group": "00 · Viral & Experimental Looks",
       "rule": "live interactive UI and arcade menu presentation with an animated cursor hovering, toggling dark-to-light themes or equipment slots with crisp selection clicks, and transitioning through a beat-synced spotlight loading bar straight into a live 3D third-person world complete with corner minimap and HUD overlays",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_arcade_fighter_vs",
+      "label": "🥊 Game UI: Arcade Fighter Select → 3D Arena Brawl & K.O.",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "vibrant 3D arcade fighting-game showcase opening inside a neon character-select UI with animated P1 and P2 cursors, rising stat bars, and a crackling VS splash screen before dropping straight into side-view 3D arena combat with top health bars, 99 countdown timer, hit-combo popups, comic impact sparks, super-meter finisher, and golden K.O. banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_spyro_collectathon_3d",
+      "label": "💎 Game UI: Retro 3D Fantasy Collectathon Portal & Gem HUD",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "lush storybook Spyro-inspired 3D fantasy platformer showcase opening on a floating-island title screen where a sparkling cursor launches through a swirling stone realm portal into live third-person collectathon gameplay complete with top-left gem counter, life badge, compass minimap, shattered treasure chests, spiral whirlwind pads, and glowing cyan supercharge arrow ramps",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_gta_openworld_heist",
+      "label": "🚗 Game UI: GTA Heist Lobby → Satellite Drop-In & Wanted HUD",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "cinematic open-world crime-action video game presentation opening inside a sleek dark translucent heist lobby menu before plunging through an iconic three-step aerial satellite sky-zoom straight into live third-person sunset boulevard gameplay complete with bottom-left rectangular GPS minimap, health and armor bars, top-right green cash counter, flashing wanted stars, bottom-right character-switch wheel, high-speed getaway chase, and golden MISSION PASSED banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_split_fiction_coop",
+      "label": "⚡ Game UI: Split-Screen Co-Op Dual-World → Unified Merge (3DCG)",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "high-craft stylized 3DCG Unreal-Engine-5 co-op action-adventure game presentation opening on a dual-world split lobby with synced P1 cyan and P2 gold cursors, diving into dynamic vertical split-screen gameplay across contrasting sci-fi and fantasy realms with cross-screen puzzle triggers and ability HUD badges before the glowing center seam shatters into one unified full-screen co-op climax",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_elden_ring_boss",
+      "label": "⚔️ Game UI: Soulsborne Fog-Gate Boss Arena & GREAT ENEMY FELLED",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "dark-fantasy Soulsborne action RPG showcase opening at a glowing golden Site of Grace equipment menu as a crisp cursor equips a gleaming blade and steps through a shimmering golden mist fog-gate into a cavernous gothic boss arena with top-left red HP, blue FP, and green Stamina bars, a wide bottom crimson boss health bar, crisp dodge-roll i-frames, blazing weapon-art slash, and a sweeping golden serif GREAT ENEMY FELLED banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_persona5_stylish_rpg",
+      "label": "🃏 Game UI: Stylish Phantom Turn-Based Menu & All-Out Attack",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "hyper-stylized crimson, jet-black, and crisp white comic-punk JRPG showcase opening with jagged slanted command menus (ATTACK, SKILL, GUARD, ITEM) snapping dynamically around the hero as a bold cursor locks a persona skill, exploding through comic halftone cut-in eye strips into a synchronized All-Out Attack splash screen with bold ransom-note lettering and explosive red-and-black victory pose",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_cyberpunk2077_netrunner",
+      "label": "🦾 Game UI: Kiroshi Netrunner Scanner, Quickhack & Smart-HUD",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "first-person neon cyberpunk RPG showcase opening inside a sleek crimson-and-cyan cyberware loadout screen before booting up a glowing Kiroshi optical visor HUD with corner minimap, angled crimson health bar, live target scan wireframe brackets, and quickhack upload progress wheel pulsing as electric arcs surge across rain-soaked megacity streets",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_zelda_botw_openworld",
+      "label": "🌿 Game UI: Cel-Shaded Open-World Paraglider, Stamina Wheel & Shrine",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "sunlit cel-shaded open-world adventure showcase opening inside a crisp translucent slate inventory grid as a cursor equips a wooden glider and ancient sword, stepping off a windy emerald cliffside into live third-person flight with top-left red heart containers, a glowing green circular stamina wheel beside the hero, bottom-right circular minimap, shimmering turquoise ancient shrine tower, and sweeping discovery title card",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_mario_kart_arcade_racer",
+      "label": "🏎️ Game UI: Arcade Kart Select, Item Roulette & Rainbow Drift HUD",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "vibrant colorful 3D arcade kart-racing showcase opening on a rotating kart-and-wheel garage select screen before launching off a 3-2-1-GO starting grid into a glowing neon skyway track with top-left spinning rainbow item roulette box, bottom-right 1ST place badge and LAP 3/3 counter, crackling blue-to-orange mini-turbo drift sparks, and checkered FINISH banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_jet_set_radio_skate",
+      "label": "🛹 Game UI: Cel-Shaded Street-Skate Trick Combo & Graffiti HUD",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "stylized cel-shaded comic-anime street-skate showcase opening inside a vibrant turntable deck-select menu before dropping through a neon spotlight loading bar into third-person downhill skate gameplay with bottom-left circular neon minimap, top-right trick multiplier counter, glowing floating trick score popups, sparking steel handrail grinds, and a bold COMBO LANDED banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_fortnite_battle_royale",
+      "label": "🪂 Game UI: Battle Royale Locker, Sky-Drop Glider & Victory Royale",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "bright stylized 3D battle-royale showcase opening inside an animated locker-and-emote lobby where a cursor clicks READY, diving out of a flying battle-bus into a high-altitude skydive and glider swoop onto a vibrant island with bottom-center green health and blue shield bars, bottom-right five-slot weapon hotbar, top-right minimap and remaining-players counter, rapid ramp build, and a gleaming blue-and-gold VICTORY ROYALE banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_valorant_tactical_fps",
+      "label": "🎯 Game UI: Tactical Hero FPS Agent Select, Ability Bar & ACE Banner",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "sleek crisp tactical hero-shooter showcase opening on a bold agent-select roster with dramatic character lock-in animation and buy-phase weapon grid before snapping into first-person competitive arena gameplay with crisp center crosshair, bottom ability icons and ammo readout, top-center round timer, neon tactical utility flash, and a sleek crimson-and-white ACE emblem",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_cod_warzone_tactical",
+      "label": "🪖 Game UI: Modern Military FPS Loadout Drop, Tac-Visor & Exfil HUD",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "gritty photorealistic tactical shooter showcase opening inside a gunsmith loadout menu as a cursor clicks DEPLOY, transitioning through a helicopter rope-drop into high-intensity combat with top-left square tactical minimap, bottom-left armor plate pips, bottom-right weapon silhouette and ammo counter, crisp hit-marker ticks, smoke flare extraction, and a bold MISSION COMPLETE banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_minecraft_voxel_craft",
+      "label": "⛏️ Game UI: Voxel Block-World 3x3 Craft Grid, Hotbar & Biome Explorer",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "charming crisp sunlit voxel block-world showcase opening on a 3x3 crafting-table UI grid as a cursor drags glowing diamond blocks into a gleaming pickaxe, closing straight into live voxel biome exploration framed by classic bottom-center pixel heart icons, hunger icons, experience bar, and nine-slot item hotbar across towering blocky waterfalls and glowing torchlit caverns",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_genshin_gacha_rpg",
+      "label": "✨ Game UI: Anime Action RPG Wish-Pull, Party-Swap & Elemental Burst",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "lush cel-shaded anime open-world action RPG showcase opening with a blazing golden five-star meteor wish-pull reveal and sleek character-profile screen before swooping into vibrant fantasy plains gameplay with top-left circular minimap, right-side four-character party swap icons, bottom-right glowing elemental skill and burst cooldown orbs, dramatic cinematic elemental burst close-up, and sparkling victory chime",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_tekken_3d_fighter",
+      "label": "🥋 Game UI: 3D Martial Arts Fighter Stage-Break & Rage Art Slow-Mo",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "cinematic photoreal 3D martial-arts fighting game showcase opening on a dramatic VS stare-down screen before launching into sidestepping 3D balcony arena combat framed by sleek top health bars and glowing crimson Rage aura, culminating in a dramatic slow-motion Rage Art uppercut that shatters the stone balcony floor into a lower arena level with bold K.O. announcement",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_need_for_speed_drift",
+      "label": "🔥 Game UI: Midnight Street Racer Garage, Nitrous Gauge & Drift HUD",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "neon-drenched midnight street-racing showcase opening inside an underground tuner garage customization UI as a cursor toggles underglow neon and metallic paint before launching onto rain-slicked downtown highways with a glowing bottom-right digital RPM tachometer and cyan nitrous bar, top-left neon street minimap, flaming exhaust backfires, stylized graffiti drift trails, and a bold ESCAPED banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_resident_evil_horror",
+      "label": "🔦 Game UI: Survival Horror Attache-Case Inventory & Laser-Sight HUD",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "tense cinematic survival-horror third-person showcase opening inside a crisp grid-based attache-case inventory screen as a cursor rearranges a green herb and tactical pistol, snapping into tight over-the-shoulder flashlight exploration down a misty rain-streaked corridor with a bottom-right ECG heartbeat health monitor, ammo readout, steady crimson laser sight beam, and eerie ambient tension",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_metal_gear_stealth",
+      "label": "📦 Game UI: Tactical Espionage Codec Call, Radar Cone & Alert HUD",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "cinematic tactical stealth-espionage showcase opening inside a sleek green phosphor-lit radio codec call screen with animated portrait waveforms before dropping into moody rain-lit helipad infiltration with a top-right glowing Soliton vision-cone radar, bottom-left weapon-box quick-select, sudden bright red exclamation mark alert flash, slick cardboard-box decoy dodge, and crisp MISSION ACCOMPLISHED readout",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_red_dead_western",
+      "label": "🤠 Game UI: Wild West Dead-Eye Target-Tagging & Frontier Bounty HUD",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "sun-baked cinematic Western open-world showcase opening on a sepia-tinted parchment bounty-poster menu before sweeping into golden desert canyon horseback and street-duel gameplay with a bottom-left circular compass radar and white health-stamina-deadeye cores, dramatic amber slow-motion Dead-Eye target painting with crisp red X markers, rapid revolver draw, and classic red-and-black BOUNTY CLAIMED banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_monster_hunter_hunt",
+      "label": "🐉 Game UI: Giant Monster Hunt Smithy, Sharpness Gauge & Aerial Mount",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "epic action-hunting RPG showcase opening at a blazing camp smithy weapon-select screen before leaping into lush volcanic-jungle gameplay with top-left long green health bar, yellow stamina bar, and glowing white blade-sharpness icon, bottom-left scoutfly minimap, glowing golden scoutfly trails, dramatic wirebug aerial vault slash, and triumphant QUEST COMPLETE stamp",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_animal_crossing_cozy",
+      "label": "🏝️ Game UI: Cozy Island Life Phone Menu, Dialogue Bubble & Tool Ring",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "charming pastel sunlit 3D cozy island-life showcase opening inside a cute rounded smartphone app menu with colorful icons as a cursor taps a fishing-rod tool ring, strolling smoothly across blooming cherry-blossom hills with a bottom-left clock and date badge, rounded cream speech-bubble dialogue box with playful character name tag, and a sparkling celebratory catch fanfare",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_pokemon_monster_battle",
+      "label": "⚡ Game UI: Monster-Tamer Turn-Based Battle Menu & Capture Throw",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "bright stylized 3D monster-tamer RPG showcase opening with a dynamic stadium versus intro and crisp rounded bottom-right command box (FIGHT, BAG, TEAM, RUN) as a cursor selects a glowing electric signature move, firing dazzling energy beams across sunlit stadium grass while angled corner HP and level bars animate smoothly and a spinning red-and-white capture orb snaps shut in golden stars",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_overwatch_hero_shooter",
+      "label": "🛡️ Game UI: Hero Shooter Select, Ultimate 100% & Play-of-the-Game",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "polished vibrant futuristic hero-shooter showcase opening on a sleek angled hero-select roster with bold italic typography and dramatic hero highlight pose before launching into high-speed payload street combat with a glowing bottom-center blue circular Ultimate Charge meter hitting 100%, bottom-right ability cooldown boxes, glowing cyan-and-gold ultimate burst, and a sweeping PLAY OF THE GAME highlight intro",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_helldivers_orbital_drop",
+      "label": "🚀 Game UI: Co-Op Orbital Hellpod Drop, Stratagem Arrows & Exfil",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "cinematic sci-fi co-op shooter showcase opening inside an orbital starship bridge drop-pod bay as heroes lock into flaming hellpods and slam meteor-style onto an alien desert battlefield with top-left glowing directional stratagem arrow-code inputs, bottom-left squad health bars, blazing crimson orbital laser beacon strike from the sky, and roaring shuttle extraction",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_hades_isometric_rogue",
+      "label": "🔥 Game UI: Isometric Mythic Roguelike Boon Cards & Dash-Strike Arena",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "rich hand-painted cel-shaded isometric mythic roguelike showcase opening on three ornate gilded Olympian Boon choice cards with glowing lightning-and-flame portraits as a cursor selects a radiant dash boon, snapping straight into crisp diagonal isometric underworld chamber combat with bottom-left ornate red health bar, glowing dash-strike lightning trails, shattering stone pillars, and bold CHAMBER CLEARED banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_devil_may_cry_stylish",
+      "label": "🗡️ Game UI: Stylish Hack-and-Slash SSS Style-Rank Meter & Air Juggle",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "hyper-kinetic gothic action hack-and-slash showcase opening on a sleek crimson weapon-customize screen before bursting into rain-swept cathedral combat with a massive right-side blazing Style-Rank gauge climbing rapidly from A to S to flaming SSS SMOKIN SEXY STYLE, rapid mid-air sword-and-pistol juggles, neon slash ribbons, slow-motion final cleave, and dramatic rank-S clear screen",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_ddr_rhythm_arcade",
+      "label": "🎵 Game UI: Neon Arcade Rhythm Dance Stage & PERFECT! Arrow HUD",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "electric neon arcade rhythm-dance showcase opening on a glowing song-select carousel with BPM readout and difficulty stars before launching onto a pulsing LED dance stage framed by crisp scrolling neon directional arrow lanes along the side, glowing rainbow PERFECT! and 128 COMBO popups firing on every foot stomp, top groove-meter bar, and a dazzling FULL COMBO celebration splash",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_baldur_crpg_dice",
+      "label": "🎲 Game UI: Fantasy CRPG Dialogue Wheel, 3D D20 Critical-20 & Hotbar",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "lush cinematic dark-fantasy CRPG showcase opening on an ornate gilded dialogue choice wheel before rolling a gleaming 3D twenty-sided crystal die dead-center that tumbles and lands cleanly on a blazing golden NATURAL 20 CRITICAL SUCCESS, sweeping straight into tactical candlelit tavern and dungeon combat framed by an ornate bottom spell-and-action hotbar and character portrait medallions",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_fifa_sports_broadcast",
+      "label": "⚽ Game UI: Pro Sports Stadium Broadcast HUD, Power-Bar & Goal Replay",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "hyper-real floodlit stadium sports-game showcase opening on a sleek team-kit and formation select screen before swooping into live broadcast-angle pitch gameplay with a crisp top-left scoreboard and match clock, glowing player indicator triangle and green shot-power bar beneath the hero's cleats, bottom-center tactical pitch radar, blistering top-corner volley strike, and dramatic slow-motion GOAL! replay banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_subway_runner_916",
+      "label": "🏃 Vertical Game UI: Endless City Runner 3-Lane Dash & Hoverboard (9:16)",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "vibrant vertical 9:16 mobile endless-runner game showcase opening on a bright TAP TO PLAY street-rail title screen before launching into behind-the-back three-lane sprint gameplay with top-right live score multiplier and coin counter, glowing golden coin trails magnetically zipping into the runner, sleek neon hoverboard jump over oncoming trains, and bold NEW HIGH SCORE banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_mobile_gacha_summon_916",
+      "label": "🌟 Vertical Game UI: Mobile Gacha Rainbow SSR Pull & Ultimate (9:16)",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "glittering vertical 9:16 anime mobile gacha showcase opening on a golden summon banner screen as a fingertip taps 10X SUMMON, exploding into a blazing rainbow SSR meteor pull and full-portrait five-star character splash card before transitioning smoothly into a vertical portrait combat ultimate animation with glowing skill cut-ins and sparkling SSR badges",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_vertical_shmup_arcade_916",
+      "label": "👾 Vertical Game UI: Retro Bullet-Hell Arcade Cabinet & Boss Bar (9:16)",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "electric vertical 9:16 retro-modern arcade shoot-em-up showcase opening on a glowing INSERT COIN and 1P START neon title screen before launching into crisp top-down vertical scrolling sky-city action with top score and HI-SCORE counters, crimson boss health bar, dazzling geometric neon plasma wave patterns, overdrive beam surge, and bold STAGE CLEAR banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_mobile_rhythm_tiles_916",
+      "label": "🎹 Vertical Game UI: Mobile 4-Lane Rhythm Tap Stage & FEVER HUD (9:16)",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "dazzling vertical 9:16 mobile idol-rhythm showcase opening on a sleek portrait track-select card before launching onto a neon concert stage framed by four glowing translucent falling-note tap lanes across the lower third, bright PERFECT! and 150 COMBO popups bursting on every beat, top rainbow FEVER gauge igniting stage spotlights, and a gleaming FULL COMBO S-RANK splash",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_mobile_fashion_dressup_916",
+      "label": "👗 Vertical Game UI: Mobile Dress-Up Studio Wheel & Runway Score (9:16)",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "glossy vertical 9:16 stylized fashion-game showcase opening inside a chic pastel dressing-room UI with right-side outfit and accessory cards tapped by a sparkling pointer cursor, triggering a dazzling magic-sparkle spin reveal straight onto a glowing runway catwalk framed by floating heart-vote counters, flashbulbs, and a golden S-RANK STYLE SCORE banner",
+      "domain": "general"
+    },
+    {
+      "id": "style_game_mobile_card_clash_916",
+      "label": "🃏 Vertical Game UI: Mobile Arena Card-Drop Summon & 3-Crown Win (9:16)",
+      "group": "01 · Interactive Game UI & HUD Worlds",
+      "rule": "punchy vertical 9:16 mobile arena-battler showcase opening with a quick MATCH FOUND banner straight into elevated vertical castle-bridge combat framed by a glowing bottom purple elixir bar and four-card unit hand as a cursor drags a glowing champion card onto the arena, summoning the hero in a shockwave flash to smash the rival tower into a golden 3-CROWN VICTORY splash",
       "domain": "general"
     }
   ]

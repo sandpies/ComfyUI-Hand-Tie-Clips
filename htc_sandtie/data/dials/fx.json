@@ -717,6 +717,76 @@
       "group": "Optical",
       "rule": "delicate rainbow crystal-prism light refraction and subtle chromatic edge dispersion kissing frame corners",
       "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_3row_triptych",
+      "label": "🎞️ Kinetic FX: 3-Row Horizontal Black/Crimson Stacked Triptych",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "beat-synced three-row horizontal stacked close-up triptych split into top jet-black backdrop, center vibrant crimson-red backdrop, and bottom jet-black backdrop framing synchronized close-up expressions",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_scanline_ghost_trail",
+      "label": "👻 Kinetic FX: Red Scanline Double-Exposure Ghost Trail",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "crimson-tinted horizontal scanline-blurred double-exposure ghost trail echoing off the subject during rapid turns and pose hits",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_pure_black_cutout_flash",
+      "label": "⬛ Kinetic FX: Pure Jet-Black Strobe Cutout Flash",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "rhythmic high-contrast flash cuts isolating the crisp subject silhouette against a pure jet-black studio cutout backdrop with bold crimson or white graphic contrast",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_magazine_poster_inset",
+      "label": "📰 Kinetic FX: Magazine Cover / Poster Video Inset Frame",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "editorial magazine-cover layout framing the live video inside crisp graphic poster margins with bold masthead lettering and issue-date corner stamps",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_xerox_halftone_flash",
+      "label": "🖨️ Kinetic FX: High-Contrast Xerox / Halftone Strobe Hit",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "brief beat-locked monochrome photocopy xerox and coarse crimson-ink halftone dot strobe frames flashing on percussion hits",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_rgb_prism_split",
+      "label": "🌈 Kinetic FX: RGB Chromatic Glitch Split & Echo",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "aggressive crimson, cyan, and electric-blue RGB channel separation pulses and horizontal chromatic echo trails snapping on beat drops",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_35mm_sprocket_burn",
+      "label": "🎞️ Kinetic FX: 35mm Film-Burn & Sprocket Flash Cuts",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "fiery orange-amber 35mm celluloid light-leak film burns, exposed gate sprocket borders, and scratched leader flash frames bridging cuts",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_foreground_type_slam",
+      "label": "🔤 Kinetic FX: Giant Foreground Condensed Typography Slam",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "giant bold condensed sans-serif typography slamming cleanly in the crisp readable foreground over the subject synced to musical transients",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_mirror_slice_panels",
+      "label": "🪞 Kinetic FX: Vertical Mirror-Slice Split Panels",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "kinetic vertical multi-panel mirror-slice split frames multiplying the subject's pose across crisp graphic columns on beat accents",
+      "domain": "general"
+    },
+    {
+      "id": "fx_kinetic_forced_perspective_reach",
+      "label": "✋ Kinetic FX: Forced-Perspective Lens Reach / Poke",
+      "group": "00 · Kinetic & Editorial Motion FX",
+      "rule": "exaggerated wide-angle forced-perspective hand reach or fingertip poke thrusting directly into the extreme foreground glass of the lens",
+      "domain": "general"
     }
   ]
 }
