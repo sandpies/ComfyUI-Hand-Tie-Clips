@@ -739,7 +739,9 @@ def _detect_song_engines() -> list[dict[str, Any]]:
 
 def _detect_h3_vaes() -> dict[str, str]:
     vaes = _safe_list("vae")
+    # lovartai H3-VAE-MT decoders (same latent space) first when installed.
     video = _pick_first(vaes, (
+        "minimax_h3_video_vae_mt_fp16.safetensors",
         "minimax_h3_video_vae_fp16.safetensors",
         "minimax_h3_video_vae_int8_convrot.safetensors",
         "minimax_h3_sol_vae_fp16.safetensors",
@@ -747,6 +749,7 @@ def _detect_h3_vaes() -> dict[str, str]:
         "minimax_h3_video_vae",
     ))
     audio = _pick_first(vaes, (
+        "minimax_h3_audio_vae_mt_fp32.safetensors",
         "minimax_h3_audio_vae_fp32.safetensors",
         "minimax_h3_audio_vae",
     ))

@@ -194,6 +194,44 @@
   },
   {
    "kind": "hf",
+   "optional": true,
+   "recommended": true,
+   "satisfied_by": [],
+   "when": [],
+   "note": "Same encoder/latent space, decoder tuned to hold quality over repeated decodes. Drop-in for the Video VAE.",
+   "id": "vvae_mt",
+   "groups": [
+    "base"
+   ],
+   "title": "Video VAE MT (lovartai, decoder fine-tune)",
+   "repo": "lovartai/H3-VAE-MT",
+   "path": "comfy/minimax_h3_video_vae_mt_fp16.safetensors",
+   "folder": "vae",
+   "file": "minimax_h3_video_vae_mt_fp16.safetensors",
+   "size": 5207808528,
+   "sha256": "025977a74aef117795f030388b0cafd07e7dd1356d39310d6f17c803c17184ce"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": true,
+   "satisfied_by": [],
+   "when": [],
+   "note": "Same encoder/latent space, decoder tuned to hold quality over repeated decodes. Drop-in for the Audio VAE.",
+   "id": "avae_mt",
+   "groups": [
+    "base"
+   ],
+   "title": "Audio VAE MT (lovartai, decoder fine-tune)",
+   "repo": "lovartai/H3-VAE-MT",
+   "path": "comfy/minimax_h3_audio_vae_mt_fp32.safetensors",
+   "folder": "vae",
+   "file": "minimax_h3_audio_vae_mt_fp32.safetensors",
+   "size": 605254832,
+   "sha256": "22a1f06888a65e11d215c7999f3594c03760a67d0b3941c990fc726b09ada7c8"
+  },
+  {
+   "kind": "hf",
    "optional": false,
    "recommended": false,
    "satisfied_by": [

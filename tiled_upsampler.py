@@ -42,6 +42,11 @@ import time
 
 import torch
 import torch.nn as nn
+
+try:  # the chain's per-run timing table; absent when loaded outside the package
+    from . import stage_timer as _st
+except ImportError:  # pragma: no cover
+    _st = None
 import torch.nn.functional as F
 from comfy_api.latest import io
 
@@ -2983,13 +2988,18 @@ def upsample_chain(model, sampler, vae, hops, megapixels, master=None,
             # 22-44 GB float32 tensor in RAM at once, writing each slice directly
             # into the disk-backed `frames` memmap.
             del out
+            _n_sl = (tv_seg + 29) // 30
             for k0 in range(0, tv_seg, 30):
                 k1 = min(tv_seg, k0 + 30)
                 k_in_start = max(0, k0 - 5) if k0 > 0 else 0
                 k_in_end = min(tv_seg, k1 + 2) if k1 < tv_seg else tv_seg
                 sub_z = vid[:, :, k_in_start:k_in_end].contiguous()
+                _ts = time.perf_counter()
                 part = decode(sub_z).float().cpu()
                 del sub_z
+                print(f"[{TAG}] decode slice {k0 // 30 + 1}/{_n_sl} "
+                      f"(frames {at}-{min(want, at + frames_in(k1) - frames_in(k0)) - 1} "
+                      f"of {want}): {time.perf_counter() - _ts:.1f} s", flush=True)
                 drop_head = 17 if k0 > 0 else 0
                 keep_len = frames_in(k1) - frames_in(k0)
                 part = part[drop_head:drop_head + keep_len]
@@ -3020,11 +3030,16 @@ def upsample_chain(model, sampler, vae, hops, megapixels, master=None,
             del part
             at += n
         runs += 1
+        _t2 = time.perf_counter()
         print(f"[{TAG}] run {runs}/{len(_segs)} (hop {seg[0]['hop']}"
               + (f"-{seg[-1]['hop']}" if len(seg) > 1 else "")
               + f"): upsample {_t1 - _t0:.1f} s, decode"
               + (" + level match" if master is not None else "")
-              + f" {time.perf_counter() - _t1:.1f} s", flush=True)
+              + f" {_t2 - _t1:.1f} s", flush=True)
+        if _st is not None:
+            _st.record("2nd pass: latent upscale + re-draw", _t1 - _t0)
+            _st.record("2nd pass: VAE decode"
+                       + (" + level match" if master is not None else ""), _t2 - _t1)
     if at != want:
         raise ValueError(f"the upsampled film is {at} frames, "
                          f"the chain delivered {want}")

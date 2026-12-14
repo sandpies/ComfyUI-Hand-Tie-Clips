@@ -30,6 +30,7 @@ Gated Hugging Face repos (Viggle) need their licence accepted on the model page 
 | Text encoder | [`qwen3vl_32b_minimax_h3_int8_convrot`](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors) | `text_encoders` |
 | Video VAE | [`minimax_h3_video_vae_fp16`](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_video_vae_fp16.safetensors) or [`minimax_h3_lynnreal_light_vae_int8_convrot`](https://huggingface.co/Kijai/MiniMax-H3-experimental/blob/main/minimax_h3_lynnreal_light_vae_int8_convrot.safetensors) | `vae` |
 | Audio VAE | [`minimax_h3_audio_vae_fp32`](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_audio_vae_fp32.safetensors) | `vae` |
+| VAE MT (optional, recommended) | [`minimax_h3_video_vae_mt_fp16` + `minimax_h3_audio_vae_mt_fp32`](https://huggingface.co/lovartai/H3-VAE-MT/tree/main/comfy) (lovartai H3-VAE-MT: same encoders, fine-tuned decoders; pick them in place of the stock VAEs) | `vae` |
 
 `HTC Sparse Attention`, `H3 Token LoRA` and the AdaLN fix are built into this pack. Sparse Attention runs on Comfy Kitchen (`comfy_kitchen`), which comes with a current ComfyUI; update ComfyUI if the node reports it missing.
 

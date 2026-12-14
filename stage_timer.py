@@ -71,6 +71,19 @@ def stage(label):
             rec["top"] += dt
 
 
+def record(label, seconds):
+    """Book an already-measured span (code that times itself) into the current
+    run, as `stage` would have. A no-op when no run is being timed."""
+    rec = _rec()
+    if rec is None:
+        return
+    dt = max(0.0, float(seconds))
+    tot, n = rec["stages"].get(label, (0.0, 0))
+    rec["stages"][label] = (tot + dt, n + 1)
+    if rec["depth"] == 0:
+        rec["top"] += dt
+
+
 def timed(label):
     """Decorator form of `stage`."""
     def deco(fn):
