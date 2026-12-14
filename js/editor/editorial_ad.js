@@ -8,8 +8,26 @@
  * via /h3_ref_chain/sandtie/editorial_cook.
  */
 import { widgetByName, el, button, widgetOptions } from "./widget_utils.js";
-import { parseRefPlan, refPlanToJson } from "./ref_rail.js";
 import { files as listMediaFiles, extKind, onFilesChanged, viewUrl, refresh as refreshMediaFiles } from "./media_picker.js";
+
+function parseRefPlanSafe(raw) {
+    try {
+        const doc = typeof raw === "string" ? JSON.parse(raw || "{}") : (raw || {});
+        if (doc && typeof doc === "object") {
+            return {
+                refs: Array.isArray(doc.refs) ? doc.refs : [],
+                subjects: (doc.subjects && typeof doc.subjects === "object") ? doc.subjects : {},
+            };
+        }
+    } catch (_) {}
+    return { refs: [], subjects: {} };
+}
+
+function refPlanToJsonSafe(plan) {
+    const refs = Array.isArray(plan?.refs) ? plan.refs : [];
+    const subjects = (plan?.subjects && typeof plan.subjects === "object") ? plan.subjects : {};
+    return JSON.stringify({ refs, subjects }, null, 2);
+}
 
 const STATE_PROP = "h3_editorial_ad_state";
 const MODE_PROP = "h3_editor_mode";
@@ -577,7 +595,15 @@ function defaultState() {
     };
 }
 
-export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMedia } = {}) {
+export function createEditorialAdTab(node, {
+    onWritten,
+    onRefsChanged,
+    onOpenMedia,
+    standalone = false,
+    readRefPlanJson,
+    writeRefPlanJson,
+    onAcceptPrompt,
+} = {}) {
     const root = el("div", "h3ed-root");
 
     let state = defaultState();
@@ -631,10 +657,8 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
 
     /* -- Ref Plan (real ComfyUI node ref_plan sync) ----------------------- */
     function readRefRows() {
-        const raw = String(widgetByName(node, "ref_plan")?.value || "");
-        const parsed = parseRefPlan(raw);
-        if (parsed && Array.isArray(parsed.refs)) return parsed;
-        return { refs: [], subjects: {} };
+        const raw = readRefPlanJson ? String(readRefPlanJson() || "") : String(widgetByName(node, "ref_plan")?.value || "");
+        return parseRefPlanSafe(raw);
     }
 
     function writeRefSlot(slotIdx, item) {
@@ -662,8 +686,9 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
             refs[slotIdx] = row;
         }
         const cleanRefs = refs.filter((r) => r && (r.file || r.legacy_slot));
-        const nextJson = refPlanToJson({ refs: cleanRefs, subjects: plan.subjects || {} });
-        commitWidget(node, widgetByName(node, "ref_plan"), nextJson);
+        const nextJson = refPlanToJsonSafe({ refs: cleanRefs, subjects: plan.subjects || {} });
+        if (writeRefPlanJson) writeRefPlanJson(nextJson);
+        else commitWidget(node, widgetByName(node, "ref_plan"), nextJson);
         onRefsChanged?.();
         renderRefSlots();
         renderPrompt();
@@ -1297,10 +1322,15 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         renderAudioStrip();
     }
 
-    onFilesChanged?.((list) => syncAudioFileList(list));
-    try {
-        Promise.resolve(listMediaFiles?.()).then(syncAudioFileList).catch(() => {});
-    } catch (_) {}
+    if (!standalone) {
+        onFilesChanged?.((list) => syncAudioFileList(list));
+        try {
+            Promise.resolve(listMediaFiles?.()).then(syncAudioFileList).catch(() => {});
+        } catch (_) {}
+    } else {
+        audioCard.hidden = true;
+        hopSel.hidden = true;
+    }
 
     /* -- ROW 2: 4-Color Visual System Swatch Deck ------------------------- */
     const palCard = el("div", "h3ed-card");
@@ -1471,8 +1501,16 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         navigator.clipboard?.writeText(promptBox.value);
         say("Copied assembled H3 prompt to clipboard.", "ok");
     }, "h3e-btn");
-    const acceptSimpleBtn = button("✓ Accept → Simple (1 Hop)", "Write this prompt into Simple mode (chains = 1) and sync duration & aspect", acceptToSimple, "h3e-btn h3ed-btn-primary");
+    const acceptSimpleBtn = button(
+        standalone ? "✓ Apply to PromptRig" : "✓ Accept → Simple (1 Hop)",
+        standalone
+            ? "Write this prompt into SandTie PromptRig output and sync duration & aspect"
+            : "Write this prompt into Simple mode (chains = 1) and sync duration & aspect",
+        acceptToSimple,
+        "h3e-btn h3ed-btn-primary",
+    );
     const sendCampaignBtn = button("→ Send Campaign to Script", "Write all campaign hops into SCRIPT (Shots mode) with hard_cut joins", sendCampaignToScript, "h3e-btn");
+    if (standalone) sendCampaignBtn.hidden = true;
     outRight.append(copyBtn, acceptSimpleBtn, sendCampaignBtn);
     outHead.append(outLeft, outRight);
 
@@ -1931,7 +1969,12 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
     function syncAspectAndDuration() {
         const aspW = widgetByName(node, "aspect") || widgetByName(node, "aspect_ratio");
         if (aspW) {
-            const aspVal = matchWidgetOption(aspW, [state.aspect]);
+            const aspAliases = {
+                "3:4": ["3:4", "3:4 portrait"],
+                "9:16": ["9:16", "9:16 portrait"],
+                "16:9": ["16:9", "16:9 landscape"],
+            };
+            const aspVal = matchWidgetOption(aspW, aspAliases[state.aspect] || [state.aspect]);
             if (aspVal !== null) commitWidget(node, aspW, aspVal);
         }
         const durW = widgetByName(node, "duration");
@@ -1951,6 +1994,12 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
 
     function acceptToSimple() {
         const text = assembleHopPrompt(state.activeHop);
+        syncAspectAndDuration();
+        if (standalone || onAcceptPrompt) {
+            onAcceptPrompt?.(text, { aspect: state.aspect, duration: state.duration });
+            say(`Applied Editorial spot to PromptRig (${state.aspect}, ${state.duration}s). Ready to Queue!`, "ok");
+            return;
+        }
         node.properties ??= {};
         const planW = widgetByName(node, "shot_plan");
         if (planW && String(planW.value || "").trim()) {
@@ -1958,7 +2007,6 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
             commitWidget(node, planW, "");
         }
         clearStaleSwap();
-        syncAspectAndDuration();
         node.properties[MODE_PROP] = "simple";
         commitWidget(node, widgetByName(node, "prompt"), text);
         commitWidget(node, widgetByName(node, "chains"), "1");

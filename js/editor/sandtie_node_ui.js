@@ -7,6 +7,7 @@ import {
     patchRigState,
     readRigState,
 } from "./sandtie_ui.js";
+import { createEditorialAdTab } from "./editorial_ad.js";
 
 const NODE_TYPES = new Set(["SandTiePromptRig"]);
 const STYLE_ID = "h3st-node-style";
@@ -104,12 +105,13 @@ function attachRig(node) {
     top.append(title, badge);
 
     const btnRow = el("div", "h3st-row");
-    const openStudioBtn = button("⬒ Open SandTie Studio", "Open SandTie Scribe dials & Reference Bible studio", () => openModal(), "h3e-btn h3e-btn-accent");
+    const openStudioBtn = button("⬒ Open SandTie Studio", "Open SandTie Scribe dials & Reference Bible studio", () => openModal("scribe"), "h3e-btn h3e-btn-accent");
+    const openEdBtn = button("✦ Editorial", "Open Editorial Ad Studio (50 verified FX & 20s Supercombos)", () => openModal("editorial"), "h3e-btn");
     const tieBtn = button("▶ Tie", "Run instant CPU or LLM tie directly", () => quickTie(false));
     const cpuBtn = button("◩ CPU", "Instant 0-VRAM deterministic H3 tie", () => quickTie(true));
     const refsPill = el("span", "h3st-pill", "Bible: 0 · Canvas: 0");
     refsPill.style.marginLeft = "auto";
-    btnRow.append(openStudioBtn, tieBtn, cpuBtn, refsPill);
+    btnRow.append(openStudioBtn, openEdBtn, tieBtn, cpuBtn, refsPill);
 
     const preview = el("pre", "h3st-node-preview");
 
@@ -180,7 +182,7 @@ function attachRig(node) {
         }
     }
 
-    function openModal() {
+    function openModal(initialTab = "scribe") {
         const backdrop = el("div", "h3st-modal-backdrop h3e-root");
         isolateEvents(backdrop);
         const box = el("div", "h3st-modal-box");
@@ -189,23 +191,64 @@ function attachRig(node) {
         hdr.style.paddingBottom = "8px";
         hdr.style.borderBottom = "1px solid var(--h3-border)";
         const hdrLeft = el("div", "h3st-row");
-        hdrLeft.append(el("strong", null, "⌖ SandTie PromptRig — H3 Studio & Reference Bible"), el("span", "h3st-pill h3st-pill-accent", "MiniMax H3"));
+        hdrLeft.append(el("strong", null, "⌖ SandTie PromptRig"), el("span", "h3st-pill h3st-pill-accent", "MiniMax H3"));
+
+        const tabScribeBtn = button("⌖ Scribe & Bible", "SandTie Scribe dials & Reference Bible", () => showTab("scribe"), "h3e-btn");
+        const tabEdBtn = button("✦ Editorial Ad Studio", "50 verified H3 FX, 12 Spot Presets & 8 20s Supercombos", () => showTab("editorial"), "h3e-btn");
+        hdrLeft.append(tabScribeBtn, tabEdBtn);
+
         const closeBtn = button("✓ Done & Sync Node", "Sync outputs and close studio", () => {
             refreshPreview();
             backdrop.remove();
         }, "h3e-btn h3e-btn-accent");
         hdr.append(hdrLeft, closeBtn);
-        const mount = el("div");
-        box.append(hdr, mount);
+
+        const scribeMount = el("div");
+        const edMount = el("div");
+        box.append(hdr, scribeMount, edMount);
         backdrop.appendChild(box);
         document.body.appendChild(backdrop);
 
-        mountSandTieStandalone(node, mount, {
-            onSyncOutputs: () => {
-                refreshPreview();
-                backdrop.remove();
-            },
-        });
+        let scribeMounted = false;
+        let edApi = null;
+
+        function showTab(which) {
+            const isEd = which === "editorial";
+            scribeMount.hidden = isEd;
+            edMount.hidden = !isEd;
+            tabScribeBtn.className = `h3e-btn${!isEd ? " h3e-btn-accent" : ""}`;
+            tabEdBtn.className = `h3e-btn${isEd ? " h3e-btn-accent" : ""}`;
+            if (!isEd && !scribeMounted) {
+                scribeMounted = true;
+                mountSandTieStandalone(node, scribeMount, {
+                    onSyncOutputs: () => {
+                        refreshPreview();
+                        backdrop.remove();
+                    },
+                });
+            } else if (isEd) {
+                if (!edApi) {
+                    edApi = createEditorialAdTab(node, {
+                        standalone: true,
+                        readRefPlanJson: () => readRigState(node).ref_plan_json || "",
+                        writeRefPlanJson: (nextJson) => {
+                            patchRigState(node, { ref_plan_json: nextJson });
+                            refreshPreview();
+                        },
+                        onAcceptPrompt: (text) => {
+                            patchRigState(node, { prompt_out: text });
+                            refreshPreview();
+                            backdrop.remove();
+                        },
+                    });
+                    edMount.appendChild(edApi.root);
+                } else {
+                    edApi.render?.();
+                }
+            }
+        }
+
+        showTab(initialTab);
         backdrop.addEventListener("click", (e) => {
             if (e.target === backdrop) { refreshPreview(); backdrop.remove(); }
         });
