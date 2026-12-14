@@ -857,6 +857,24 @@ def register():
                 w = h = 0
                 if kind == "image":
                     path, w, h = _media.shrink_image(path)
+                    # Oversized images re-encode on disk, changing their bytes
+                    # and sha256. Re-check content hash post-shrink so dropping
+                    # the same large picture twice dedups against the shrunk
+                    # copy instead of spawning _1, _2, _3 clones forever.
+                    shrunk_hex = _media._hash_of(path)
+                    if shrunk_hex and shrunk_hex != hexed:
+                        dup = _media.find_by_hash(
+                            dest, shrunk_hex, exclude=_os.path.basename(path))
+                        if dup:
+                            try:
+                                _os.remove(path)
+                            except OSError:
+                                pass
+                            print(f"[{TAG}] {name}: shrunk copy identical to "
+                                  f"{dup}, not kept", flush=True)
+                            saved.append({"name": dup, "size": size,
+                                          "kind": kind, "deduped": True})
+                            continue
                 saved.append({"name": _os.path.basename(path), "kind": kind,
                               "width": w, "height": h, "bytes": size})
         except Exception as exc:

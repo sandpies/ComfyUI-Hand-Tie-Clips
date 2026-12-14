@@ -907,7 +907,7 @@ def _hash_of(path, _cache=None):
     return h.hexdigest()
 
 
-def find_by_hash(directory, hexed, _cache=None):
+def find_by_hash(directory, hexed, _cache=None, exclude=None):
     """The name of an existing file in `directory` with this sha256, or None.
 
     This is what stops the folder filling with copies of files already in it.
@@ -923,6 +923,8 @@ def find_by_hash(directory, hexed, _cache=None):
         return None
     cache = _HASH_CACHE if _cache is None else _cache
     for name in sorted(os.listdir(directory)):
+        if exclude and name == exclude:
+            continue
         path = os.path.join(directory, name)
         if name.startswith(".upload_") or name.endswith(".part"):
             continue          # an upload in flight is not a candidate
