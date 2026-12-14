@@ -167,16 +167,21 @@ function mountSteeringDialsNode(node) {
             return [];
         }
     }
+    let _internalCommit = false;
     function writeRack(arr) {
         if (!wRack) return;
         wRack.value = JSON.stringify(arr);
+        _internalCommit = true;
         try { wRack.callback?.(wRack.value, node.graph?.canvas, node); } catch (_) {}
+        finally { _internalCommit = false; }
         node.graph?.setDirtyCanvas?.(true, true);
     }
     function commit(w, val) {
         if (!w) return;
         w.value = val;
+        _internalCommit = true;
         try { w.callback?.(val, node.graph?.canvas, node); } catch (_) {}
+        finally { _internalCommit = false; }
         node.graph?.setDirtyCanvas?.(true, true);
     }
 
@@ -314,17 +319,35 @@ function mountSteeringDialsNode(node) {
         axY?.set(vy);
         paint();
     }
+    let activeDragCleanup = null;
     mapPad.addEventListener("pointerdown", (e) => {
         e.preventDefault();
+        e.stopPropagation();
+        activeDragCleanup?.();
         const axes = getMapAxesList();
         const axX = axes.find((a) => a.id === mapAxisX) || axes[0];
         const axY = axes.find((a) => a.id === mapAxisY) || axes[1];
         dragState = { x: e.clientX, y: e.clientY, vx: axX?.get() || 0, vy: axY?.get() || 0 };
+        try { mapPad.setPointerCapture?.(e.pointerId); } catch (_) {}
         updateMapFromPointer(e);
-        const mv = (ev) => updateMapFromPointer(ev);
-        const up = () => { dragState = null; window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
-        window.addEventListener("pointermove", mv);
-        window.addEventListener("pointerup", up);
+        const up = () => {
+            dragState = null;
+            activeDragCleanup = null;
+            try { mapPad.releasePointerCapture?.(e.pointerId); } catch (_) {}
+            window.removeEventListener("pointermove", mv, true);
+            window.removeEventListener("pointerup", up, true);
+            window.removeEventListener("pointercancel", up, true);
+            window.removeEventListener("blur", up);
+        };
+        const mv = (ev) => {
+            if (ev.buttons === 0) { up(); return; }
+            updateMapFromPointer(ev);
+        };
+        activeDragCleanup = up;
+        window.addEventListener("pointermove", mv, true);
+        window.addEventListener("pointerup", up, true);
+        window.addEventListener("pointercancel", up, true);
+        window.addEventListener("blur", up);
     });
     mapPad.addEventListener("dblclick", () => {
         const axes = getMapAxesList();
@@ -518,6 +541,18 @@ function mountSteeringDialsNode(node) {
             paint();
         }
     }).catch(() => {});
+
+    node._htcSteeringPaint = paint;
+    for (const w of [wMotion, wExpr, wEnergy, wSound, wMood, wMoodStr, wScope, wRack]) {
+        if (!w || w._htcSteeringHooked) continue;
+        w._htcSteeringHooked = true;
+        const origCb = w.callback;
+        w.callback = function (...args) {
+            const res = origCb?.apply(this, args);
+            if (!_internalCommit) paint();
+            return res;
+        };
+    }
 
     const origCfg = node.onConfigure;
     node.onConfigure = function (...args) {

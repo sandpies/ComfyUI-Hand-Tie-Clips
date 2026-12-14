@@ -3,10 +3,40 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## 4.0.0 hotfixes — 2026-11-17 to 2026-12-13
+## 4.0.0 hotfixes — 2026-11-17 to 2026-12-14
 
-Thirteen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
+Fourteen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
 The newest is first.
+
+### Hotfix 14 — 2026-12-14
+- **Editorial Ad Studio (new `✦ Editorial` tab).** Turns 1–3 photos into a 15 s or 20 s
+  beat-cut ad with giant on-screen type, written as one ready H3 prompt:
+  - **Cast:** Solo, Duo, Trio, Model + Product or Product Only, plus a brand card (title,
+    small call to action, end stamp).
+  - **Format:** `3:4`, `9:16` or `16:9`; 15 s or 20 s; 1–3 hops.
+  - **Look:** 8 four-colour palettes or your own four colours; 3–12 cuts, each picked from
+    50 layouts in 5 groups, with who appears in each cut and lip-sync per cut.
+  - **Sound and words:** 6 beats, copy tone, and the sung language (8, including bilingual
+    EN + KR and EN + JP); a syllable-sync karaoke mode.
+  - **Fill it in fast:** `⚡ Auto-Cook` has your local LLM write the words for every cut;
+    `♻ Instant Deck` swaps in a built-in set with no GPU; 12 spot presets and 8 one-click
+    20 s Supercombos (one per palette) set everything at once.
+  - **Output:** copy the prompt, accept it into `Simple` (one hop), or send a multi-hop
+    campaign to SCRIPT. On the chain node the tab also links master audio, vocals
+    separation, the soundtrack and voices both ways with MEDIA.
+  - The standalone **SandTie PromptRig (H3)** has it too: `✦ Editorial` on the card opens it,
+    and `✓ Apply to PromptRig` writes the prompt there.
+- **SandTie presets:** more render-tested camera, effect, music and style presets behind the
+  Editorial layouts.
+- **Optional fine-tuned H3 VAEs.** The H3-VAE-MT video and audio decoders (same encoders,
+  retrained decoders) are in the Downloads tab and [docs/MODELS.md](docs/MODELS.md); when
+  installed, MV Studio uses them.
+- **The upsample 2nd pass shows where its time goes.** Its latent upscale + re-draw and its
+  full-size VAE decode now have their own rows in the timing table, and the decode prints
+  progress per slice instead of sitting silent before Save Video.
+- **Steering dials:** the 2D map no longer gets stuck mid-drag, and the dials repaint when
+  Scribe or Editorial changes them.
+- **Big uploaded pictures** are no longer stored twice after shrinking.
 
 ### Hotfix 13 — 2026-12-13
 - **Downloads tab.** A new last tab in the panel lists every file each feature needs and marks
