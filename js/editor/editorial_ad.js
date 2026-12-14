@@ -140,6 +140,10 @@ const SUPERCOMBO_PRESETS = [
     { id: "super_bling", label: "★ SUPERCOMBO: BLING 20s", tone: "super_bling", paletteId: "gold_noir", beatId: "luxury_strings", vocalMode: "luxury_vo", duration: 20, brief: "20s 10-cut Cartier luxury & perfume overload: sheer curtain, foggy glass wipe, diamond prism, 1000fps molten gold, kaleidoscope, silhouette, underwater caustics, 3D pop-out" },
     { id: "super_cyber", label: "★ SUPERCOMBO: CYBER 20s", tone: "super_cyber", paletteId: "acid_zine", beatId: "uk_breakbeat", vocalMode: "rap_lipsync", duration: 20, brief: "20s 10-cut surveillance & tech hype overload: CCTV fisheye, thermal FLIR, CAD blueprint, 35mm contact sheet, risograph flash, flatbed scan, glass undershot, silent shatter" },
     { id: "super_surreal", label: "★ SUPERCOMBO: SURREAL 20s", tone: "super_surreal", paletteId: "chrome_cobalt", beatId: "funk_bass", vocalMode: "rap_lipsync", duration: 20, brief: "20s 10-cut surreal mind-bender: Tenet reverse rain, UV blacklight, laser cage, 2D cartoon mascot, origami fold, vinyl treadmill, zero-G room, midnight rain car window" },
+    { id: "super_velocity", label: "★ SUPERCOMBO: VELOCITY 20s", tone: "super_velocity", paletteId: "redline_moto", beatId: "silence_drop", vocalMode: "rap_lipsync", duration: 20, brief: "20s 10-cut motorsport hypercar speed overload: barcode scan, CAD blueprint, marquee, crowd timelapse, 90-deg bullet arc, glass undershot, chrome wipe, city billboard" },
+    { id: "super_noir", label: "★ SUPERCOMBO: NOIR 20s", tone: "super_noir", paletteId: "velvet_cinema", beatId: "luxury_strings", vocalMode: "luxury_vo", duration: 20, brief: "20s 10-cut midnight velvet cinema overload: rain car window, sheer curtain, puddle pullout, projector on skin, in-body silhouette, foggy glass wipe, infinity mirror, dual split" },
+    { id: "super_stage", label: "★ SUPERCOMBO: STAGE 20s", tone: "super_stage", paletteId: "thermal_pulse", beatId: "kpop_808", vocalMode: "syllable_karaoke", duration: 20, brief: "20s 10-cut idol comeback karaoke MV overload: FG close-up, neon finger ribbon, 4-beat strobe, triptych, 2x2 quad, finger-snap morph, laser cage, pure-white slam" },
+    { id: "super_aqua", label: "★ SUPERCOMBO: AQUA 20s", tone: "super_aqua", paletteId: "liquid_aqua", beatId: "funk_bass", vocalMode: "luxury_vo", duration: 20, brief: "20s 10-cut fresh skincare & beverage editorial overload: underwater caustics, foggy glass wipe, e-com scroll, polaroid drop, 3D print pop-up, tilted poster, 1000fps liquid ribbon, prism bling" },
 ];
 
 const FX_SPICES = [
@@ -380,6 +384,54 @@ const PRESET_DECKS = {
         { layout: "rain_car_window", title: "AFTER HOURS", bar: "Midnight glass, city glow.", delivery: "low cinematic vocal", fx: "none", lipsync: false },
         { layout: "intertitle_black", title: "NO LIMITS", bar: "", delivery: "", fx: "none", lipsync: false },
         { layout: "eyebar_finale", title: "BEYOND REAL -> DREAM 09", bar: "No limits. Replay all day.", delivery: "confident decisive vocal", fx: "none", lipsync: true },
+    ],
+    super_velocity: [
+        { layout: "barcode_scan", title: "REDLINE 09", bar: "Redline nine, cold start.", delivery: "sharp aggressive rap", fx: "none", lipsync: false },
+        { layout: "cad_blueprint", title: "AERO SPEC", bar: "Aero milled, razor trim.", delivery: "crisp staccato rap", fx: "none", lipsync: false },
+        { layout: "marquee_ticker", title: "FULL BOOST", bar: "Full boost, hold the lane.", delivery: "punchy rhythmic rap", fx: "none", lipsync: false },
+        { layout: "crowd_timelapse", title: "VELOCITY", bar: "Crowds blur while I lock.", delivery: "cool rapid rap", fx: "none", lipsync: false },
+        { layout: "bullet_arc_90", title: "LOCKED IN", bar: "Ninety degrees, dead sharp.", delivery: "fierce confident rap", fx: "none", lipsync: false },
+        { layout: "glass_undershot", title: "LAUNCH", bar: "Floor shakes, instant launch.", delivery: "explosive street rap", fx: "whip_pan", lipsync: false },
+        { layout: "chrome_wipe", title: "OVERDRIVE", bar: "Chrome flash, overdrive.", delivery: "sleek tight rap", fx: "none", lipsync: false },
+        { layout: "led_billboard", title: "TRACK KING", bar: "Skyline owns the pace.", delivery: "commanding stadium rap", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "IGNITION", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "ZERO BRAKES -> REDLINE 09", bar: "Ignition. Zero brakes.", delivery: "cold decisive rap", fx: "none", lipsync: true },
+    ],
+    super_noir: [
+        { layout: "rain_car_window", title: "MIDNIGHT", bar: "Midnight glass, city hum.", delivery: "low velvet luxury voice", fx: "none", lipsync: false },
+        { layout: "sheer_curtain", title: "BEHIND VEIL", bar: "Golden drape, step through.", delivery: "intimate soft voice", fx: "none", lipsync: false },
+        { layout: "puddle_pullout", title: "MIRROR WET", bar: "Mirror street, rise slow.", delivery: "measured nocturnal voice", fx: "none", lipsync: false },
+        { layout: "projector_skin", title: "AFTER DARK", bar: "Light on skin, after dark.", delivery: "husky poised voice", fx: "gobo_sweep", lipsync: true },
+        { layout: "silhouette_dbl", title: "DARK SMOKE", bar: "Dark smoke, burning calm.", delivery: "hypnotic low voice", fx: "none", lipsync: false },
+        { layout: "foggy_glass_wipe", title: "ONE TOUCH", bar: "Clear the mist, lock eyes.", delivery: "intimate clear voice", fx: "none", lipsync: true },
+        { layout: "infinity_mirror", title: "ENDLESS", bar: "Endless halls, zero doubt.", delivery: "commanding velvet voice", fx: "none", lipsync: false },
+        { layout: "dual_split", title: "HEAT / ICE", bar: "Heat on pulse, ice on air.", delivery: "cool staccato voice", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "NOCTURNE", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "SAY LESS -> NOIR 09", bar: "Nocturne. Say less.", delivery: "cold intimate voice", fx: "none", lipsync: true },
+    ],
+    super_stage: [
+        { layout: "fg_closeup", title: "ONE / LOOK", bar: "One look, lock on.", delivery: "crisp staccato K-pop vocal", fx: "none", lipsync: true },
+        { layout: "neon_finger_ribbon", title: "LIGHT UP", bar: "Draw neon light.", delivery: "bold rhythmic vocal", fx: "none", lipsync: true },
+        { layout: "pose_strobe_4", title: "LOCK STEP", bar: "Four steps, dead clean.", delivery: "punchy K-pop rap", fx: "none", lipsync: false },
+        { layout: "triptych_3", title: "THREE ANGLES", bar: "Three frames, full glow.", delivery: "sharp rhythmic vocal", fx: "none", lipsync: false },
+        { layout: "quad_grid", title: "ALL EYES", bar: "All eyes right here.", delivery: "fierce rhythmic vocal", fx: "none", lipsync: false },
+        { layout: "fingersnap_morph", title: "STAGE FLIP", bar: "One snap, stage flip.", delivery: "confident smooth vocal", fx: "none", lipsync: true },
+        { layout: "laser_cage", title: "LASER DROP", bar: "Cut through the haze.", delivery: "cool intense vocal", fx: "none", lipsync: false },
+        { layout: "white_slam", title: "DETONATE", bar: "Full blast, detonate.", delivery: "explosive stadium vocal", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "ENCORE", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "MAIN STAGE -> ALL EYES", bar: "Encore. Own the stage.", delivery: "decisive K-pop vocal", fx: "none", lipsync: true },
+    ],
+    super_aqua: [
+        { layout: "underwater_caustic", title: "PURE AQUA", bar: "Pure aqua, crystal glow.", delivery: "bright clean luxury voice", fx: "none", lipsync: false },
+        { layout: "foggy_glass_wipe", title: "ICE COLD", bar: "Ice cold, wipe it clean.", delivery: "crisp fresh voice", fx: "none", lipsync: true },
+        { layout: "ecom_scroll", title: "REFRESH", bar: "Switch cool, instant wake.", delivery: "upbeat commercial voiceover", fx: "none", lipsync: false },
+        { layout: "polaroid_drop", title: "SNAP COOL", bar: "Frozen frame, fresh pour.", delivery: "playful crisp voice", fx: "none", lipsync: false },
+        { layout: "print_popup", title: "3D SPLASH", bar: "Off the page, crisp splash.", delivery: "energetic editorial voice", fx: "none", lipsync: false },
+        { layout: "tilted_poster", title: "CRISP 09", bar: "Clean cut, summer edge.", delivery: "cool poised voice", fx: "none", lipsync: false },
+        { layout: "liquid_ribbon_1000fps", title: "ZERO DRAG", bar: "Liquid wave, zero drag.", delivery: "smooth luxury voice", fx: "none", lipsync: false },
+        { layout: "prism_bling", title: "GLASS GLOW", bar: "Glass glow, pure shine.", delivery: "radiant clear voice", fx: "none", lipsync: true },
+        { layout: "intertitle_black", title: "PURE DROP", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "STAY CRISP -> AQUA 09", bar: "Pure drop. Stay sharp.", delivery: "bright decisive voice", fx: "none", lipsync: true },
     ],
 };
 
@@ -952,6 +1004,10 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         ["super_bling", "★ Supercombo 20s: BLING Luxury"],
         ["super_cyber", "★ Supercombo 20s: CYBER Surveillance"],
         ["super_surreal", "★ Supercombo 20s: SURREAL Mind-Bender"],
+        ["super_velocity", "★ Supercombo 20s: VELOCITY Motorsport"],
+        ["super_noir", "★ Supercombo 20s: NOIR Midnight Cinema"],
+        ["super_stage", "★ Supercombo 20s: STAGE Idol Karaoke"],
+        ["super_aqua", "★ Supercombo 20s: AQUA Fresh Splash"],
     ].forEach(([v, l]) => {
         const o = document.createElement("option");
         o.value = v; o.textContent = l;
