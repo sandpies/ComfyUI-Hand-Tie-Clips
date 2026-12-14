@@ -3144,6 +3144,15 @@ video.h3e-trim-media {
     color: var(--h3-accent);
     background: var(--h3-accent-soft);
 }
+.h3ed-chip-super {
+    border-color: var(--h3-accent);
+    color: var(--h3-accent);
+    background: var(--h3-accent-wash);
+    font-weight: 700;
+}
+.h3ed-chip-super:hover {
+    background: var(--h3-accent-soft);
+}
 
 .h3ed-subj-pills {
     display: flex;

@@ -135,6 +135,13 @@ const SPOT_PRESETS = [
     { id: "surreal_concept", label: "Surreal Concept", tone: "surreal_concept", paletteId: "chrome_cobalt", beatId: "luxury_strings", vocalMode: "luxury_vo", brief: "Tenet reverse-time rain, UV blacklight glow, and 2D mixed-media reel" },
 ];
 
+const SUPERCOMBO_PRESETS = [
+    { id: "super_apex", label: "★ SUPERCOMBO: APEX 20s", tone: "super_apex", paletteId: "swiss_crimson", beatId: "kpop_808", vocalMode: "rap_lipsync", duration: 20, brief: "20s 10-cut flagship fashion & K-pop overload: barcode scan, iris pullout, marquee, 4-beat strobe, chrome wipe, finger-snap morph, neon ribbon, city billboard" },
+    { id: "super_bling", label: "★ SUPERCOMBO: BLING 20s", tone: "super_bling", paletteId: "gold_noir", beatId: "luxury_strings", vocalMode: "luxury_vo", duration: 20, brief: "20s 10-cut Cartier luxury & perfume overload: sheer curtain, foggy glass wipe, diamond prism, 1000fps molten gold, kaleidoscope, silhouette, underwater caustics, 3D pop-out" },
+    { id: "super_cyber", label: "★ SUPERCOMBO: CYBER 20s", tone: "super_cyber", paletteId: "acid_zine", beatId: "uk_breakbeat", vocalMode: "rap_lipsync", duration: 20, brief: "20s 10-cut surveillance & tech hype overload: CCTV fisheye, thermal FLIR, CAD blueprint, 35mm contact sheet, risograph flash, flatbed scan, glass undershot, silent shatter" },
+    { id: "super_surreal", label: "★ SUPERCOMBO: SURREAL 20s", tone: "super_surreal", paletteId: "chrome_cobalt", beatId: "funk_bass", vocalMode: "rap_lipsync", duration: 20, brief: "20s 10-cut surreal mind-bender: Tenet reverse rain, UV blacklight, laser cage, 2D cartoon mascot, origami fold, vinyl treadmill, zero-G room, midnight rain car window" },
+];
+
 const FX_SPICES = [
     { id: "none", label: "Clean Cut" },
     { id: "double_exp", label: "+ Shadow Echo" },
@@ -325,6 +332,54 @@ const PRESET_DECKS = {
         { layout: "mixed_media_2d", title: "2D WORLD", bar: "Real frame, cartoon spark.", delivery: "playful crisp voice", fx: "none", lipsync: true },
         { layout: "intertitle_black", title: "DREAM STATE", bar: "", delivery: "", fx: "none", lipsync: false },
         { layout: "eyebar_finale", title: "BEYOND REAL -> NO LIMITS", bar: "Beyond real. Zero limits.", delivery: "deep resonant voice", fx: "none", lipsync: true },
+    ],
+    super_apex: [
+        { layout: "barcode_scan", title: "DROP 09", bar: "Scanned clean, drop nine.", delivery: "cold sharp rap", fx: "none", lipsync: false },
+        { layout: "iris_pullout", title: "LOCKED IN", bar: "Zoom out fast, locked in.", delivery: "fierce rhythmic rap", fx: "none", lipsync: true },
+        { layout: "marquee_ticker", title: "NEXT ERA", bar: "Next era, own the room.", delivery: "confident tight rap", fx: "none", lipsync: false },
+        { layout: "pose_strobe_4", title: "FOUR BEATS", bar: "Four poses, zero blink.", delivery: "punchy staccato rap", fx: "none", lipsync: false },
+        { layout: "chrome_wipe", title: "LIQUID", bar: "Wipe the chrome, step sharp.", delivery: "cool sleek rap", fx: "none", lipsync: false },
+        { layout: "fingersnap_morph", title: "ONE SNAP", bar: "One snap, whole new look.", delivery: "smooth confident rap", fx: "none", lipsync: true },
+        { layout: "neon_finger_ribbon", title: "NEON TRACE", bar: "Draw the light across the frame.", delivery: "hypnotic sharp rap", fx: "none", lipsync: true },
+        { layout: "led_billboard", title: "CITYWIDE", bar: "Skyline lit, citywide.", delivery: "explosive stadium rap", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "CHECKMATE", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "BOW DOWN -> APEX 09", bar: "Checkmate. Watch it twice.", delivery: "cold decisive rap", fx: "none", lipsync: true },
+    ],
+    super_bling: [
+        { layout: "sheer_curtain", title: "UNVEIL", bar: "Behind the veil, pure gold.", delivery: "soft velvet luxury voice", fx: "none", lipsync: false },
+        { layout: "foggy_glass_wipe", title: "CLEAR VIEW", bar: "Wipe the mist, crystal clear.", delivery: "intimate poised voice", fx: "none", lipsync: true },
+        { layout: "prism_bling", title: "DIAMOND", bar: "Cut like diamond, catch the light.", delivery: "radiant luxury voice", fx: "none", lipsync: true },
+        { layout: "liquid_ribbon_1000fps", title: "MOLTEN", bar: "Molten ribbon, slow the clock.", delivery: "rich commanding voice", fx: "none", lipsync: false },
+        { layout: "kaleidoscope_6", title: "SIX FACETS", bar: "Six facets, zero flaw.", delivery: "hypnotic velvet voice", fx: "none", lipsync: false },
+        { layout: "silhouette_dbl", title: "EMBER", bar: "Warm smoke burning under skin.", delivery: "low sensual voice", fx: "none", lipsync: false },
+        { layout: "underwater_caustic", title: "LIQUID LIGHT", bar: "Liquid gold, drift in air.", delivery: "measured luxury voice", fx: "none", lipsync: false },
+        { layout: "anamorphic_popout", title: "BREAK GLASS", bar: "Step straight past the frame.", delivery: "commanding poised voice", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "PURE GOLD", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "UNFORGETTABLE -> MAISON 09", bar: "Pure gold. Leave a mark.", delivery: "cold intimate luxury voice", fx: "none", lipsync: true },
+    ],
+    super_cyber: [
+        { layout: "cctv_fisheye", title: "CAM-04", bar: "Caught on cam, own the hall.", delivery: "gritty sharp rap", fx: "none", lipsync: false },
+        { layout: "thermal_flir", title: "HEAT MAP", bar: "High heat, off the scale.", delivery: "aggressive street rap", fx: "none", lipsync: false },
+        { layout: "cad_blueprint", title: "BLUEPRINT", bar: "Blueprint sharp, zero waste.", delivery: "crisp staccato rap", fx: "none", lipsync: false },
+        { layout: "contact_sheet", title: "35MM RAW", bar: "Pick the roll, jump straight in.", delivery: "punchy rhythmic rap", fx: "none", lipsync: false },
+        { layout: "risograph_flash", title: "OFF PRESS", bar: "Halftone flash, raw ink.", delivery: "fierce street rap", fx: "none", lipsync: false },
+        { layout: "flatbed_scan", title: "SCAN 01", bar: "Glass scan, every seam.", delivery: "cool detached rap", fx: "none", lipsync: false },
+        { layout: "glass_undershot", title: "GROUND UP", bar: "Step loud from the floor up.", delivery: "heavy rhythmic rap", fx: "whip_pan", lipsync: false },
+        { layout: "mirror_shatter", title: "SHATTER", bar: "Silent shatter, walk right through.", delivery: "explosive rap", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "ON RADAR", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "NO SIGNAL -> SOLD OUT", bar: "On radar. Already gone.", delivery: "cold decisive rap", fx: "none", lipsync: true },
+    ],
+    super_surreal: [
+        { layout: "tenet_reverse", title: "REVERSE", bar: "Rain climbs up, I walk ahead.", delivery: "calm hypnotic vocal", fx: "none", lipsync: true },
+        { layout: "uv_blacklight", title: "UV GLOW", bar: "Neon paint in velvet dark.", delivery: "cool nocturnal vocal", fx: "none", lipsync: false },
+        { layout: "laser_cage", title: "LASER CUT", bar: "Laser planes slice the haze.", delivery: "crisp rhythmic vocal", fx: "none", lipsync: false },
+        { layout: "mixed_media_2d", title: "2D SPARK", bar: "Cartoon spark in a real room.", delivery: "playful bright vocal", fx: "none", lipsync: true },
+        { layout: "origami_fold", title: "UNFOLD", bar: "Fold the page, step out sharp.", delivery: "sharp editorial vocal", fx: "none", lipsync: false },
+        { layout: "vinyl_treadmill", title: "33 RPM", bar: "Spin the track, hold the groove.", delivery: "funky rhythmic vocal", fx: "none", lipsync: false },
+        { layout: "zero_g_room", title: "WEIGHTLESS", bar: "Zero weight, float in space.", delivery: "smooth poised vocal", fx: "zero_g", lipsync: false },
+        { layout: "rain_car_window", title: "AFTER HOURS", bar: "Midnight glass, city glow.", delivery: "low cinematic vocal", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "NO LIMITS", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "BEYOND REAL -> DREAM 09", bar: "No limits. Replay all day.", delivery: "confident decisive vocal", fx: "none", lipsync: true },
     ],
 };
 
@@ -824,6 +879,36 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
     });
     briefCard.appendChild(presetRow);
 
+    // 20s 10-Cut Supercombo Showcase Demos
+    const superRow = el("div", "h3ed-preset-chips");
+    superRow.append(el("span", "h3ed-mini-lbl h3ed-accent-txt", "20s Supercombos:"));
+    SUPERCOMBO_PRESETS.forEach((sp) => {
+        const chip = el("button", "h3ed-chip h3ed-chip-super");
+        chip.type = "button";
+        chip.textContent = sp.label;
+        chip.title = `Load 20s 10-cut ${sp.label} showcase (instant ready-to-render banger)`;
+        chip.onclick = () => {
+            state.brief = sp.brief;
+            state.tone = sp.tone;
+            state.beatId = sp.beatId;
+            state.vocalMode = sp.vocalMode;
+            state.duration = sp.duration || 20;
+            const p = PALETTES.find((x) => x.id === sp.paletteId);
+            if (p) {
+                state.paletteId = p.id;
+                state.customColors = { bg1: p.bg1, bg2: p.bg2, bg3: p.bg3, accent: p.accent, n1: p.n1, n2: p.n2, n3: p.n3, n4: p.n4 };
+            }
+            const deck = clone(PRESET_DECKS[sp.tone] || PRESET_DECKS.super_apex);
+            if (state.castMode === "product_only") deck.forEach((s) => { s.lipsync = false; });
+            state.hopShots[state.activeHop] = deck;
+            saveState();
+            renderAll();
+            say(`Loaded ${sp.label} (20s · ${deck.length} cuts). Ready to Accept → Simple immediately or tweak with ⚡ Auto-Cook.`, "ok");
+        };
+        superRow.appendChild(chip);
+    });
+    briefCard.appendChild(superRow);
+
     // 4-column selectors: Vocal Sync, Beat, Copy Tone, Language
     const selGrid = el("div", "h3ed-sel-grid h3ed-sel-grid-4");
     const vocalSel = el("select", "h3ed-select");
@@ -863,6 +948,10 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         ["watch_jewelry", "Commercial: Watch / Jewelry Macro"],
         ["fashion_morph", "Commercial: Zero-Cut Wardrobe Morph"],
         ["surreal_concept", "Concept: Surreal / Tenet / 2D Hybrid"],
+        ["super_apex", "★ Supercombo 20s: APEX Flagship"],
+        ["super_bling", "★ Supercombo 20s: BLING Luxury"],
+        ["super_cyber", "★ Supercombo 20s: CYBER Surveillance"],
+        ["super_surreal", "★ Supercombo 20s: SURREAL Mind-Bender"],
     ].forEach(([v, l]) => {
         const o = document.createElement("option");
         o.value = v; o.textContent = l;
