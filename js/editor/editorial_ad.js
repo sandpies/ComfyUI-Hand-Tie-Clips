@@ -299,7 +299,7 @@ function defaultState() {
         beatId: "kpop_808",
         tone: "edgy",
         guards: { unisex: true, noSynth: true, pureBgm: true, lipSync: true, intertitle: true, masterDrivesMv: true },
-        dials: { motion: 3, energy: 3, life: 3, expr: "Fierce", scope: "blocks_0_24", sound: "pure_bgm" },
+        dials: { motion: 3, energy: 3, life: 3, expr: "Fierce", scope: "blocks_0_24 (voice safe)", sound: "pure_bgm" },
         hopShots: {
             1: clone(PRESET_DECKS.edgy),
             2: clone(PRESET_DECKS.streetwear),
@@ -1089,7 +1089,7 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
 
     const steerActBox = el("div", "h3ed-dial-box h3ed-dial-sync");
     const scopeSel = el("select", "h3ed-select");
-    [["blocks_0_24", "Blocks 0–24 (Voice Safe)"], ["all_50", "All 50 Blocks"]].forEach(([v, l]) => {
+    [["blocks_0_24 (voice safe)", "Blocks 0–24 (Voice Safe)"], ["all_blocks", "All 50 Blocks"]].forEach(([v, l]) => {
         const o = document.createElement("option");
         o.value = v; o.textContent = l;
         scopeSel.appendChild(o);
@@ -1154,6 +1154,7 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
             w.value = val;
             try { w.callback?.(val, stNode.graph?.canvas, stNode); } catch (_) {}
         }
+        stNode._htcSteeringPaint?.();
         stNode.graph?.setDirtyCanvas?.(true, true);
         say(`Synced HTCSteeringDials (Motion=${motV.toFixed(1)}, Energy=${enV.toFixed(1)}, Sound=${sndV.toFixed(1)}).`, "ok");
     }

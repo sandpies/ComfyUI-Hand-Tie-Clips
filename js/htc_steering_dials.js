@@ -167,16 +167,21 @@ function mountSteeringDialsNode(node) {
             return [];
         }
     }
+    let _internalCommit = false;
     function writeRack(arr) {
         if (!wRack) return;
         wRack.value = JSON.stringify(arr);
+        _internalCommit = true;
         try { wRack.callback?.(wRack.value, node.graph?.canvas, node); } catch (_) {}
+        finally { _internalCommit = false; }
         node.graph?.setDirtyCanvas?.(true, true);
     }
     function commit(w, val) {
         if (!w) return;
         w.value = val;
+        _internalCommit = true;
         try { w.callback?.(val, node.graph?.canvas, node); } catch (_) {}
+        finally { _internalCommit = false; }
         node.graph?.setDirtyCanvas?.(true, true);
     }
 
@@ -536,6 +541,18 @@ function mountSteeringDialsNode(node) {
             paint();
         }
     }).catch(() => {});
+
+    node._htcSteeringPaint = paint;
+    for (const w of [wMotion, wExpr, wEnergy, wSound, wMood, wMoodStr, wScope, wRack]) {
+        if (!w || w._htcSteeringHooked) continue;
+        w._htcSteeringHooked = true;
+        const origCb = w.callback;
+        w.callback = function (...args) {
+            const res = origCb?.apply(this, args);
+            if (!_internalCommit) paint();
+            return res;
+        };
+    }
 
     const origCfg = node.onConfigure;
     node.onConfigure = function (...args) {

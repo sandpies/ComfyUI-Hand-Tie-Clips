@@ -1635,6 +1635,7 @@ function createSandTieCore(node, {
             w.value = val;
             try { w.callback?.(val, stNode.graph?.canvas, stNode); } catch (_) {}
         }
+        stNode._htcSteeringPaint?.();
         stNode.graph?.setDirtyCanvas?.(true, true);
         if (announce) say(`Synced Motion=${motV >= 0 ? "+" : ""}${motV.toFixed(2)}, Expr=${expV >= 0 ? "+" : ""}${expV.toFixed(2)}, Energy=${enV >= 0 ? "+" : ""}${enV.toFixed(2)}, Sound=${sndV >= 0 ? "+" : ""}${sndV.toFixed(2)} onto HTCSteeringDials.`, "hint");
         return true;
