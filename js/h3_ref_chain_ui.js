@@ -10,6 +10,7 @@ import { createRunPanel } from "./editor/run_panel.js";
 import { createWriterBar } from "./editor/writer_bar.js";
 import { createVideoSwap } from "./editor/video_swap.js";
 import { createStandardWriter } from "./editor/standard_writer.js";
+import { createEditorialAdTab } from "./editor/editorial_ad.js";
 import { createMediaStrip, MEDIA_WIDGETS } from "./editor/media_strip.js";
 import { createTimeline } from "./editor/timeline.js";
 import { mountR2 } from "./r2/r2_ui.js";
@@ -391,6 +392,21 @@ function mountEditor(node) {
         },
     });
 
+    const editorial = createEditorialAdTab(node, {
+        onWritten: () => {
+            node._h3Editor?.refresh();
+            node.graph?.setDirtyCanvas?.(true, true);
+        },
+        onRefsChanged: () => {
+            rail.render();
+            mediaStrip.render?.();
+            node.graph?.setDirtyCanvas?.(true, true);
+        },
+        onOpenMedia: () => {
+            tabs?.show?.("media");
+        },
+    });
+
     // One pane at a time, RUN pinned underneath.
     //
     // The four authoring sections used to be stacked in a single scroller, so
@@ -410,6 +426,7 @@ function mountEditor(node) {
         { id: "write", label: "Write", title: "Draft a plan with a local model", body: writer.root },
         { id: "swap", label: "Swap", title: "One-hop identity swap from clip 1", body: videoSwap.root },
         { id: "standard", label: "Standard", title: "One standard H3 prompt for a single generation (Simple mode)", body: standard.root },
+        { id: "editorial", label: "Editorial", title: "Editorial Ad Studio — 4-color Swiss graphic & commercial spot builder", body: editorial.root },
     ], {
         active: node.properties?.[ACTIVE_TAB_PROP],
         onShow: (id) => {
@@ -427,6 +444,7 @@ function mountEditor(node) {
                 standard.root.open = true;
                 standard.render?.();
             }
+            if (id === "editorial") editorial.render?.();
             if (id === "swap") {
                 videoSwap.root.open = true;
                 videoSwap.render?.();
@@ -681,6 +699,7 @@ node._h3PaintPin = paintPin;
             writer.syncHops();
             videoSwap.render?.();
             standard.render?.();
+            editorial.render?.();
             timeline.render();
             applyVisibility();   // syncs the run panel on the way through
             syncBadges();

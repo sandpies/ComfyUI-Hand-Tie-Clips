@@ -20,6 +20,7 @@ import { createRunPanel } from "../editor/run_panel.js";
 import { createWriterBar } from "../editor/writer_bar.js";
 import { createVideoSwap } from "../editor/video_swap.js";
 import { createStandardWriter } from "../editor/standard_writer.js";
+import { createEditorialAdTab } from "../editor/editorial_ad.js";
 import {
     SHOTS_HIDDEN, readPlan, readRefs, writeRefs, chainSeconds, mediaCount,
     durationOf, deliveredSeconds, cachedCount, hopKey, spriteURL, forecastText,
@@ -53,6 +54,7 @@ const TABS = [
     { id: "swap", label: "Swap", icon: "\u21c4" },
     { id: "extend", label: "Extend", icon: "\u21a6" },
     { id: "standard", label: "Standard", icon: "\u25a4" },
+    { id: "editorial", label: "Editorial", icon: "\u2726" },
     { id: "run", label: "Run", icon: "\u2699" },
     { id: "downloads", label: "Downloads", icon: "\u2913" },
 ];
@@ -60,7 +62,7 @@ const TABS = [
 const EXPANDED_H = 1140;
 const COLLAPSED_H = 460;
 const WIDTH = 1820;
-const WIDE_TABS = new Set(["studio", "refmod", "storyboard", "write", "swap", "extend", "standard", "run", "downloads"]);
+const WIDE_TABS = new Set(["studio", "refmod", "storyboard", "write", "swap", "extend", "standard", "editorial", "run", "downloads"]);
 
 function ensureStyles() {
     if (!document.getElementById("h3rc-style")) {
@@ -557,6 +559,29 @@ export function mountR2(node) {
     standard.root.open = true;
     paneEls.standard.appendChild(standard.root);
 
+    const editorial = createEditorialAdTab(node, {
+        onWritten: (_text, meta) => {
+            if (meta && Number.isFinite(meta.hopIndex) && meta.hopIndex >= 0) {
+                active = meta.hopIndex;
+                node.properties[SHOT_PROP] = active;
+            }
+            refreshAll();
+            if (meta?.mode === "shots" && Number.isFinite(meta.hopIndex)) {
+                script.setActive(active);
+                stage.show(active);
+                syncFilm();
+            }
+        },
+        onRefsChanged: () => {
+            refreshAll();
+        },
+        onOpenMedia: () => {
+            media.render();
+            setTab("media");
+        },
+    });
+    paneEls.editorial.appendChild(editorial.root);
+
     runPanel = createRunPanel(node, {
         onChange: () => {
             script.render();
@@ -851,6 +876,7 @@ export function mountR2(node) {
         swap.render?.();
         extendPane.render();
         standard.render?.();
+        editorial.render?.();
         runPanel.sync();
         hideOwned();
         syncFilm();

@@ -16,6 +16,7 @@ SANDTIE_TWEAK_ROUTE = "/h3_ref_chain/sandtie/tweak_shot"
 SANDTIE_TIGHTEN_ROUTE = "/h3_ref_chain/sandtie/tighten"
 SANDTIE_STORYBOARD_PLAN_ROUTE = "/h3_ref_chain/sandtie/storyboard_plan"
 SANDTIE_STORYBOARD_STITCH_ROUTE = "/h3_ref_chain/sandtie/storyboard_stitch"
+SANDTIE_EDITORIAL_COOK_ROUTE = "/h3_ref_chain/sandtie/editorial_cook"
 
 TAG = "HandTieClips-SandTie"
 
@@ -1094,3 +1095,149 @@ def register_sandtie_routes(instance, web) -> None:
             })
         except Exception as exc:
             return web.json_response({"ok": False, "error": str(exc)})
+
+    @instance.routes.post(SANDTIE_EDITORIAL_COOK_ROUTE)
+    async def _sandtie_editorial_cook(request):
+        import json as _json
+        import re
+
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response({"ok": False, "error": "expected JSON"}, status=400)
+        body = body if isinstance(body, dict) else {}
+
+        shot_count = max(3, min(12, int(body.get("shot_count") or 8)))
+        layouts = body.get("layouts") if isinstance(body.get("layouts"), list) else []
+        brief = str(body.get("brief") or "").strip()
+        tone = str(body.get("tone") or "edgy").strip()
+        cast_mode = str(body.get("cast_mode") or "solo").strip()
+        vocal_mode = str(body.get("vocal_mode") or "rap_lipsync").strip()
+        brand = str(body.get("brand") or "").strip()
+        cta = str(body.get("cta") or "").strip()
+        palette_name = str(body.get("palette_name") or "Swiss Crimson").strip()
+        hop_index = max(1, int(body.get("hop_index") or 1))
+        hop_count = max(1, int(body.get("hop_count") or 1))
+        auto_wake = bool(body.get("auto_wake", True))
+
+        ready, wake_msg = await ensure_writer_ready(_llm, auto_wake=auto_wake)
+        if not ready:
+            return web.json_response({"ok": False, "error": wake_msg})
+        conn = _llm.load_conn()
+        if not conn.get("model"):
+            found = await _llm.models(conn["server_url"])
+            if found:
+                conn["model"] = found[0]["id"]
+            else:
+                return web.json_response({"ok": False, "error": "no model selected — pick one in Studio/Writer settings."})
+
+        slot_spec = []
+        for idx in range(shot_count):
+            lay = str(layouts[idx] if idx < len(layouts) else "void_backtype").strip()
+            if lay == "intertitle_black":
+                slot_spec.append(f"Shot {idx+1} ({lay}): 1-2 word punchy intertitle in title; bar MUST be empty string \"\".")
+            elif lay == "eyebar_finale":
+                slot_spec.append(f"Shot {idx+1} ({lay}): title MUST use \"BACK WORDS -> FRONT SLAM\" format (2 parts separated by ->); bar is the decisive closing punchline.")
+            elif lay in ("fg_closeup", "dual_split"):
+                slot_spec.append(f"Shot {idx+1} ({lay}): title is 2 stacked words separated by \" / \" (e.g. \"COLD / BLOOD\"); bar is a crisp 4-6 word line using those exact words.")
+            else:
+                slot_spec.append(f"Shot {idx+1} ({lay}): title is 1-3 bold uppercase words; bar is a crisp 4-7 word line weaving those exact words into the rhythmic arc.")
+
+        arc_note = ""
+        if hop_count > 1:
+            act_map = {1: "Act 1 (Hook & Attitude)", 2: "Act 2 (Escalation & Visual Flex)", 3: "Act 3 (Climax & Brand Drop Finale)"}
+            arc_note = f"This is Campaign Hop {hop_index} of {hop_count}: {act_map.get(hop_index, 'Escalation')}."
+
+        silent_rule = (
+            "Vocal mode is silent_type: set bar=\"\" and delivery=\"\" on EVERY shot, and make title ultra-punchy graphic headlines."
+            if vocal_mode == "silent_type"
+            else "Make consecutive spoken bars flow with tight rhythm, internal rhyme or punchy parallel cadence, 100% thematic and coherent from Shot 1 to the finale. Match every shot's title word(s) 1:1 with its bar."
+        )
+
+        sys_prompt = (
+            "You are an elite creative director writing kinetic typography + 1:1 rhythmic vocal copy for a high-fashion Swiss editorial commercial.\n"
+            "Output ONLY valid JSON matching {\"shots\": [{\"title\": \"...\", \"bar\": \"...\", \"delivery\": \"...\"}]}.\n"
+            "Rules:\n"
+            f"- Return EXACTLY {shot_count} shot objects.\n"
+            "- Every title is concise uppercase graphic display type (1-3 words max).\n"
+            "- Keep copy 100% unisex (avoid gendered pronouns unless explicitly requested in the brief).\n"
+            "- Never mention 'synth' or hardware rigs.\n"
+            f"- {silent_rule}\n"
+            "- delivery is a 2-3 word vocal performance tag (e.g. 'cold rhythmic rap', 'crisp velvet voice', 'staccato fierce rap', 'dry commercial voiceover')."
+        )
+
+        user_prompt = (
+            f"Visual Palette: {palette_name}\n"
+            f"Cast Mode: {cast_mode}\n"
+            f"Vocal Mode: {vocal_mode}\n"
+            f"Copy Tone: {tone}\n"
+            f"Brand / Drop Tag: {brand or '(none)'} | CTA: {cta or '(none)'}\n"
+            f"User Hook / Theme Brief: {brief or '(none — invent a razor-sharp, memorable, cohesive thematic concept matching the tone)'}\n"
+            f"{arc_note}\n"
+            "Shot slots:\n" + "\n".join(slot_spec) + "\n"
+            "Return ONLY the JSON object."
+        )
+
+        schema = {
+            "type": "object",
+            "properties": {
+                "shots": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "title": {"type": "string"},
+                            "bar": {"type": "string"},
+                            "delivery": {"type": "string"},
+                        },
+                        "required": ["title", "bar", "delivery"],
+                    },
+                }
+            },
+            "required": ["shots"],
+        }
+
+        try:
+            raw = await _llm.complete(
+                conn["server_url"],
+                conn["model"],
+                [
+                    {"role": "system", "content": sys_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+                temperature=0.85,
+                max_tokens=1100,
+                schema=schema,
+            )
+            txt = str(raw or "").strip()
+            txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.I | re.S).strip()
+            m_obj = re.search(r"\{[\s\S]*\}", txt)
+            parsed = _json.loads(m_obj.group(0) if m_obj else txt)
+            raw_shots = parsed.get("shots") if isinstance(parsed, dict) else (parsed if isinstance(parsed, list) else [])
+            if not isinstance(raw_shots, list) or not raw_shots:
+                return web.json_response({"ok": False, "error": "LLM returned empty shots list."})
+
+            cleaned = []
+            for idx in range(shot_count):
+                src = raw_shots[idx] if idx < len(raw_shots) and isinstance(raw_shots[idx], dict) else {}
+                lay = str(layouts[idx] if idx < len(layouts) else "void_backtype").strip()
+                title = re.sub(r"\s+", " ", str(src.get("title") or f"CUT {idx+1}")).strip().upper()[:42]
+                is_silent = (vocal_mode == "silent_type" or lay == "intertitle_black")
+                bar = "" if is_silent else re.sub(r"\s+", " ", str(src.get("bar") or "")).strip()[:110]
+                delivery = "" if is_silent else re.sub(r"\s+", " ", str(src.get("delivery") or ("crisp commercial voiceover" if cast_mode == "product_only" else "sharp rhythmic rap"))).strip()[:40]
+                cleaned.append({"title": title, "bar": bar, "delivery": delivery})
+
+            notes = []
+            if str(wake_msg or "").startswith("auto-started"):
+                notes.append(f"{_llm.active_label()} auto-started in VRAM.")
+            print(f"[{TAG}] editorial_cook ok: {shot_count} shots ({tone}/{cast_mode}) via {conn.get('model')}")
+            return web.json_response({
+                "ok": True,
+                "shots": cleaned,
+                "model": conn.get("model") or "",
+                "notes": notes,
+            })
+        except Exception as exc:
+            return web.json_response({"ok": False, "error": f"Editorial cook failed: {exc}"})
+
+    print(f"[{TAG}] Editorial Ad Studio route ready: {SANDTIE_EDITORIAL_COOK_ROUTE}")
