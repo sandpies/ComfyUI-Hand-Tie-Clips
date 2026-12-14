@@ -1111,6 +1111,7 @@ def register_sandtie_routes(instance, web) -> None:
         layouts = body.get("layouts") if isinstance(body.get("layouts"), list) else []
         brief = str(body.get("brief") or "").strip()
         tone = str(body.get("tone") or "edgy").strip()
+        language = str(body.get("language") or "en").strip().lower()
         cast_mode = str(body.get("cast_mode") or "solo").strip()
         vocal_mode = str(body.get("vocal_mode") or "rap_lipsync").strip()
         brand = str(body.get("brand") or "").strip()
@@ -1154,6 +1155,28 @@ def register_sandtie_routes(instance, web) -> None:
             else "Make consecutive spoken bars flow with tight rhythm, internal rhyme or punchy parallel cadence, 100% thematic and coherent from Shot 1 to the finale. Match every shot's title word(s) 1:1 with its bar."
         )
 
+        lang_map = {
+            "en": "Write spoken bars in punchy natural English.",
+            "ko": "Write spoken bars in natural rhythmic Korean (한국어) — keep giant screen `title` in crisp short uppercase English/Latin words so typography renders cleanly without garble.",
+            "ja": "Write spoken bars in natural rhythmic Japanese (日本語) — keep giant screen `title` in crisp short uppercase English/Latin words so typography renders cleanly without garble.",
+            "zh": "Write spoken bars in natural rhythmic Mandarin Chinese (中文) — keep giant screen `title` in crisp short uppercase English/Latin words so typography renders cleanly without garble.",
+            "es": "Write spoken bars in punchy rhythmic Spanish (Español); keep screen `title` in short uppercase Spanish or English.",
+            "fr": "Write spoken bars in chic rhythmic French (Français); keep screen `title` in short uppercase French or English.",
+            "en_ko": "Write spoken bars in K-pop bilingual English + Korean (한국어) code-switching; keep screen `title` in crisp short uppercase English.",
+            "en_ja": "Write spoken bars in stylish bilingual English + Japanese (日本語) code-switching; keep screen `title` in crisp short uppercase English.",
+        }
+        lang_rule = lang_map.get(language, lang_map["en"])
+
+        tone_map = {
+            "perfume_ad": "Luxury perfume / fragrance commercial: sensual, nocturnal, tactile notes (glass, mist, skin, trail), hypnotic high-fashion cadence.",
+            "sneaker_drop": "Sneaker / streetwear hype launch: kinetic, aggressive drop energy, spec callouts, sole/stitch/limited-run swagger.",
+            "tech_keynote": "Flagship tech gadget / Apple-style keynote reveal: razor-sharp precision, machined metal, zero-lag speed, bold minimalist spec claims.",
+            "beverage_pour": "Craft beverage / cafe commercial: crisp ice clink, dark roast / citrus fizz, refreshing kinetic punch.",
+            "beauty_skin": "Luxury beauty / skincare campaign: luminous glass-skin radiance, clean clinical confidence, effortless glow.",
+            "watch_jewelry": "Haute horlogerie / fine jewelry macro spot: obsidian precision, timeless weight, hand-finished heritage.",
+        }
+        tone_hint = tone_map.get(tone, "")
+
         sys_prompt = (
             "You are an elite creative director writing kinetic typography + 1:1 rhythmic vocal copy for a high-fashion Swiss editorial commercial.\n"
             "Output ONLY valid JSON matching {\"shots\": [{\"title\": \"...\", \"bar\": \"...\", \"delivery\": \"...\"}]}.\n"
@@ -1162,15 +1185,17 @@ def register_sandtie_routes(instance, web) -> None:
             "- Every title is concise uppercase graphic display type (1-3 words max).\n"
             "- Keep copy 100% unisex (avoid gendered pronouns unless explicitly requested in the brief).\n"
             "- Never mention 'synth' or hardware rigs.\n"
+            f"- Language: {lang_rule}\n"
             f"- {silent_rule}\n"
-            "- delivery is a 2-3 word vocal performance tag (e.g. 'cold rhythmic rap', 'crisp velvet voice', 'staccato fierce rap', 'dry commercial voiceover')."
+            "- delivery is a 2-3 word English vocal performance tag (e.g. 'cold rhythmic rap', 'crisp velvet voice', 'staccato fierce rap', 'dry commercial voiceover')."
         )
 
         user_prompt = (
             f"Visual Palette: {palette_name}\n"
             f"Cast Mode: {cast_mode}\n"
             f"Vocal Mode: {vocal_mode}\n"
-            f"Copy Tone: {tone}\n"
+            f"Language: {language}\n"
+            f"Copy Tone: {tone}{(' — ' + tone_hint) if tone_hint else ''}\n"
             f"Brand / Drop Tag: {brand or '(none)'} | CTA: {cta or '(none)'}\n"
             f"User Hook / Theme Brief: {brief or '(none — invent a razor-sharp, memorable, cohesive thematic concept matching the tone)'}\n"
             f"{arc_note}\n"
@@ -1230,7 +1255,7 @@ def register_sandtie_routes(instance, web) -> None:
             notes = []
             if str(wake_msg or "").startswith("auto-started"):
                 notes.append(f"{_llm.active_label()} auto-started in VRAM.")
-            print(f"[{TAG}] editorial_cook ok: {shot_count} shots ({tone}/{cast_mode}) via {conn.get('model')}")
+            print(f"[{TAG}] editorial_cook ok: {shot_count} shots ({tone}/{cast_mode}/{language}) via {conn.get('model')}")
             return web.json_response({
                 "ok": True,
                 "shots": cleaned,

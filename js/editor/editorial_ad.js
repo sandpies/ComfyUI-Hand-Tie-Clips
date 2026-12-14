@@ -47,6 +47,9 @@ const LAYOUT_GROUPS = [
             { id: "triptych_3", label: "3-Panel Vertical Triptych" },
             { id: "polaroid_drop", label: "Polaroid Frame Drop" },
             { id: "ecom_scroll", label: "E-Commerce Scroll & Toggle" },
+            { id: "marquee_ticker", label: "Kinetic Marquee Ticker" },
+            { id: "contact_sheet", label: "35mm Contact-Sheet Zoom" },
+            { id: "barcode_scan", label: "Barcode Laser Scan Cut" },
         ],
     },
     {
@@ -57,13 +60,37 @@ const LAYOUT_GROUPS = [
             { id: "infinity_mirror", label: "Infinity Mirror Tunnel" },
             { id: "zero_g_room", label: "Zero-G Levitation Room" },
             { id: "projector_skin", label: "Projector Type on Skin" },
-            { id: "silhouette_dbl", label: "Silhouette Double-Exposure" },
+            { id: "silhouette_dbl", label: "In-Body Silhouette Double-Exp" },
             { id: "puddle_pullout", label: "Puddle Reflection Pullout" },
             { id: "glass_undershot", label: "Glass Floor Undershot" },
             { id: "crowd_timelapse", label: "Timelapse Crowd Blur" },
             { id: "bullet_arc_90", label: "90° Bullet-Time Arc (Safe)" },
+            { id: "pose_strobe_4", label: "4-Beat Locked Pose Strobe" },
+            { id: "risograph_flash", label: "Risograph Halftone Flash" },
+            { id: "iris_pullout", label: "Macro Iris Reflection Pullout" },
         ],
     },
+];
+
+const LANGUAGES = [
+    { id: "en", label: "English (EN)" },
+    { id: "ko", label: "Korean (한국어)" },
+    { id: "ja", label: "Japanese (日本語)" },
+    { id: "zh", label: "Chinese (中文)" },
+    { id: "es", label: "Spanish (ES)" },
+    { id: "fr", label: "French (FR)" },
+    { id: "en_ko", label: "Bilingual EN + KR" },
+    { id: "en_ja", label: "Bilingual EN + JP" },
+];
+
+const SPOT_PRESETS = [
+    { id: "kpop_mv", label: "K-Pop Editorial", tone: "kpop_mv", paletteId: "swiss_crimson", beatId: "kpop_808", brief: "high-impact editorial K-pop teaser, sharp attitude" },
+    { id: "perfume_ad", label: "Perfume Ad", tone: "perfume_ad", paletteId: "gold_noir", beatId: "luxury_strings", brief: "nocturnal luxury extrait perfume drop, dark glass and mist" },
+    { id: "sneaker_drop", label: "Sneaker Drop", tone: "sneaker_drop", paletteId: "acid_zine", beatId: "uk_breakbeat", brief: "limited-run streetwear sneaker launch, raw spec hype" },
+    { id: "tech_keynote", label: "Tech Keynote", tone: "tech_keynote", paletteId: "chrome_cobalt", beatId: "minimal_pluck", brief: "flagship machined-metal tech reveal, zero-lag speed" },
+    { id: "beverage_pour", label: "Beverage Pour", tone: "beverage_pour", paletteId: "liquid_aqua", beatId: "funk_bass", brief: "ice-cold craft beverage commercial, crisp fizz and pour" },
+    { id: "beauty_skin", label: "Beauty Glow", tone: "beauty_skin", paletteId: "velvet_cinema", beatId: "luxury_strings", brief: "luminous glass-skin skincare and beauty serum campaign" },
+    { id: "watch_jewelry", label: "Watch Macro", tone: "watch_jewelry", paletteId: "gold_noir", beatId: "minimal_pluck", brief: "obsidian Swiss timepiece and fine jewelry macro showcase" },
 ];
 
 const FX_SPICES = [
@@ -163,17 +190,71 @@ const PRESET_DECKS = {
     ],
     kpop_mv: [
         { layout: "fg_closeup", title: "ONE / LOOK", bar: "One look, lock the camera.", delivery: "fierce rhythmic rap", fx: "none", lipsync: true },
-        { layout: "void_backtype", title: "MOVE FAST", bar: "Move fast, take the floor.", delivery: "sharp confident rap", fx: "none", lipsync: true },
-        { layout: "vinyl_treadmill", title: "33 RPM", bar: "Spin the track, own the groove.", delivery: "punchy rap", fx: "none", lipsync: false },
+        { layout: "marquee_ticker", title: "NEXT ERA", bar: "Next era, take the floor.", delivery: "sharp confident rap", fx: "none", lipsync: true },
+        { layout: "pose_strobe_4", title: "LOCKED", bar: "Four beats, every pose hits.", delivery: "punchy rap", fx: "none", lipsync: false },
         { layout: "vertical_90", title: "FLASH", bar: "Strobe hits, we run the stage.", delivery: "cool rhythmic rap", fx: "double_exp", lipsync: false },
         { layout: "dual_split", title: "RED / LIGHT", bar: "Red light, spotlight, go.", delivery: "staccato fierce rap", fx: "none", lipsync: false },
         { layout: "white_slam", title: "DETONATE", bar: "Full volume, we detonate.", delivery: "explosive rap", fx: "none", lipsync: false },
         { layout: "intertitle_black", title: "HARD CUT", bar: "", delivery: "", fx: "none", lipsync: false },
         { layout: "eyebar_finale", title: "MAIN STAGE -> ALL EYES", bar: "Hard cut. All eyes here.", delivery: "cold decisive rap", fx: "none", lipsync: true },
     ],
+    perfume_ad: [
+        { layout: "barcode_scan", title: "NOIR 09", bar: "Scanned dark, poured in glass.", delivery: "low velvet voiceover", fx: "none", lipsync: false },
+        { layout: "iris_pullout", title: "PURE EXTRAIT", bar: "One drop owns the midnight.", delivery: "intimate husky voice", fx: "none", lipsync: true },
+        { layout: "silhouette_dbl", title: "EMBER", bar: "Warm smoke burning under skin.", delivery: "hypnotic soft voice", fx: "none", lipsync: false },
+        { layout: "zero_g_room", title: "WEIGHTLESS", bar: "Amber air, suspended in gold.", delivery: "measured luxury voice", fx: "zero_g", lipsync: false },
+        { layout: "intertitle_black", title: "AFTER DARK", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "UNFORGETTABLE -> NOIR 09", bar: "After dark. Leave a trail.", delivery: "cold intimate voice", fx: "none", lipsync: true },
+    ],
+    sneaker_drop: [
+        { layout: "contact_sheet", title: "DROP 01", bar: "Off the roll, straight to street.", delivery: "gritty confident rap", fx: "none", lipsync: false },
+        { layout: "pose_strobe_4", title: "HEAVY SOLE", bar: "Four angles, built to stomp.", delivery: "punchy street rap", fx: "none", lipsync: false },
+        { layout: "risograph_flash", title: "RAW SPEC", bar: "Raw print, stitched in ink.", delivery: "sharp staccato rap", fx: "none", lipsync: false },
+        { layout: "glass_undershot", title: "GROUND UP", bar: "Step loud over every frame.", delivery: "aggressive rap", fx: "whip_pan", lipsync: false },
+        { layout: "intertitle_black", title: "LIMITED", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "FINAL RUN -> SOLD OUT", bar: "Limited run. Blink and miss.", delivery: "cold decisive rap", fx: "none", lipsync: true },
+    ],
+    tech_keynote: [
+        { layout: "barcode_scan", title: "SPEC MK-IV", bar: "Precision milled, zero excess.", delivery: "crisp commercial voiceover", fx: "none", lipsync: false },
+        { layout: "marquee_ticker", title: "ZERO LAG", bar: "Faster than light, cool in hand.", delivery: "clean minimalist voiceover", fx: "none", lipsync: false },
+        { layout: "ecom_scroll", title: "TITANIUM", bar: "Switch dark, engineered sharp.", delivery: "dry authoritative voiceover", fx: "none", lipsync: false },
+        { layout: "zero_g_room", title: "PURE FORM", bar: "Weightless power, built solid.", delivery: "confident keynote voiceover", fx: "zero_g", lipsync: false },
+        { layout: "intertitle_black", title: "NEXT GEN", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "REDEFINED -> MK-IV PRO", bar: "Next gen. Ready now.", delivery: "decisive commercial voiceover", fx: "none", lipsync: false },
+    ],
+    beverage_pour: [
+        { layout: "fg_closeup", title: "COLD / CRISP", bar: "Ice cold, crack the seal.", delivery: "bright energetic voiceover", fx: "none", lipsync: false },
+        { layout: "marquee_ticker", title: "PURE FIZZ", bar: "Sharp citrus, zero compromise.", delivery: "punchy commercial voiceover", fx: "none", lipsync: false },
+        { layout: "glass_undershot", title: "FRESH POUR", bar: "Crystal pour, instant wake.", delivery: "upbeat rhythmic voiceover", fx: "whip_pan", lipsync: false },
+        { layout: "white_slam", title: "ZERO SUGAR", bar: "All hit, clean finish.", delivery: "crisp commercial voiceover", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "POUR LOUD", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "CHILL HARD -> DRINK COLD", bar: "Pour loud. Stay sharp.", delivery: "cool decisive voiceover", fx: "none", lipsync: false },
+    ],
+    beauty_skin: [
+        { layout: "iris_pullout", title: "GLASS SKIN", bar: "Pure light, bare radiance.", delivery: "soft editorial voice", fx: "none", lipsync: true },
+        { layout: "fg_closeup", title: "SILK / GLOW", bar: "One touch, luminous finish.", delivery: "calm velvet voice", fx: "gobo_sweep", lipsync: true },
+        { layout: "tilted_poster", title: "SERUM 09", bar: "Clean formula, effortless sheen.", delivery: "poised luxury voice", fx: "none", lipsync: false },
+        { layout: "zero_g_room", title: "WEIGHTLESS", bar: "Feels like air, shines like glass.", delivery: "intimate smooth voice", fx: "zero_g", lipsync: false },
+        { layout: "intertitle_black", title: "PURE GLOW", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "BARE LUXURY -> GLOW 09", bar: "Pure glow. Own your light.", delivery: "warm decisive voice", fx: "none", lipsync: true },
+    ],
+    watch_jewelry: [
+        { layout: "barcode_scan", title: "CALIBER 09", bar: "Hand finished, obsidian steel.", delivery: "deep luxury voiceover", fx: "none", lipsync: false },
+        { layout: "infinity_mirror", title: "TIMELESS", bar: "Every second cut in gold.", delivery: "measured authoritative voice", fx: "none", lipsync: false },
+        { layout: "silhouette_dbl", title: "HERITAGE", bar: "Built to outlast the noise.", delivery: "low resonant voiceover", fx: "none", lipsync: false },
+        { layout: "bullet_arc_90", title: "PRECISION", bar: "Locked weight, Swiss craft.", delivery: "dry crisp voiceover", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "EDITION 01", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "OWN TIME -> CALIBER 09", bar: "Own time. Wear legacy.", delivery: "commanding luxury voiceover", fx: "none", lipsync: false },
+    ],
 };
 
 const EXTRA_SHOT_POOL = [
+    { layout: "marquee_ticker", title: "NEXT ERA", bar: "Scroll past the static, stay locked.", delivery: "cool rhythmic rap", fx: "none", lipsync: false },
+    { layout: "pose_strobe_4", title: "LOCKED", bar: "Four sharp poses, zero blink.", delivery: "punchy rap", fx: "none", lipsync: false },
+    { layout: "contact_sheet", title: "OFF PRESS", bar: "Pick the hero frame, roll live.", delivery: "gritty confident rap", fx: "none", lipsync: false },
+    { layout: "risograph_flash", title: "RAW PRINT", bar: "Halftone flash, leave a mark.", delivery: "sharp staccato rap", fx: "none", lipsync: false },
+    { layout: "barcode_scan", title: "DROP 09", bar: "Scan the tag, unlock the drop.", delivery: "cool confident vocal", fx: "none", lipsync: false },
+    { layout: "iris_pullout", title: "VERIFIED", bar: "Zoom out clean, own the set.", delivery: "low poised vocal", fx: "none", lipsync: false },
     { layout: "vinyl_treadmill", title: "33 RPM", bar: "Spin the room, hold the groove.", delivery: "cool rhythmic rap", fx: "none", lipsync: false },
     { layout: "print_popup", title: "OFF THE PAGE", bar: "Step off the page, live in 3D.", delivery: "sharp confident rap", fx: "none", lipsync: false },
     { layout: "triptych_3", title: "THREE / ANGLES", bar: "Every angle hits the mark.", delivery: "staccato rap", fx: "none", lipsync: false },
@@ -298,6 +379,7 @@ function defaultState() {
         vocalMode: "rap_lipsync",
         beatId: "kpop_808",
         tone: "edgy",
+        language: "en",
         guards: { unisex: true, noSynth: true, pureBgm: true, lipSync: true, intertitle: true, masterDrivesMv: true },
         dials: { motion: 3, energy: 3, life: 3, expr: "Fierce", scope: "blocks_0_24 (voice safe)", sound: "pure_bgm" },
         hopShots: {
@@ -633,8 +715,36 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
     briefRow.append(briefInput, cookBtn, cookAllBtn, remixBtn, surpriseBtn);
     briefCard.appendChild(briefRow);
 
-    // 3-column selectors: Vocal Sync, Beat, Copy Tone
-    const selGrid = el("div", "h3ed-sel-grid");
+    // Quick-click Commercial & Advertorial Spot Presets (ape-proof)
+    const presetRow = el("div", "h3ed-preset-chips");
+    presetRow.append(el("span", "h3ed-mini-lbl", "Spot Presets:"));
+    SPOT_PRESETS.forEach((sp) => {
+        const chip = el("button", "h3ed-chip");
+        chip.type = "button";
+        chip.textContent = sp.label;
+        chip.title = `Load ${sp.label} palette, beat, brief & verified shot deck`;
+        chip.onclick = () => {
+            state.brief = sp.brief;
+            state.tone = sp.tone;
+            state.beatId = sp.beatId;
+            const p = PALETTES.find((x) => x.id === sp.paletteId);
+            if (p) {
+                state.paletteId = p.id;
+                state.customColors = { bg1: p.bg1, bg2: p.bg2, bg3: p.bg3, accent: p.accent, n1: p.n1, n2: p.n2, n3: p.n3, n4: p.n4 };
+            }
+            const deck = clone(PRESET_DECKS[sp.tone] || PRESET_DECKS.edgy);
+            if (state.castMode === "product_only") deck.forEach((s) => { s.lipsync = false; });
+            state.hopShots[state.activeHop] = deck;
+            saveState();
+            renderAll();
+            say(`Loaded "${sp.label}" commercial preset (${deck.length} cuts). Hit ⚡ Auto-Cook (LLM) to customize copy.`, "ok");
+        };
+        presetRow.appendChild(chip);
+    });
+    briefCard.appendChild(presetRow);
+
+    // 4-column selectors: Vocal Sync, Beat, Copy Tone, Language
+    const selGrid = el("div", "h3ed-sel-grid h3ed-sel-grid-4");
     const vocalSel = el("select", "h3ed-select");
     [
         ["rap_lipsync", "1:1 Rap VO + Close-Up Lip-Sync"],
@@ -660,10 +770,22 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         ["fragrance", "Fragrance / Beauty (Sensory)"],
         ["tech", "Industrial / Speed (Redline)"],
         ["kpop_mv", "K-Pop Editorial Teaser (Stage)"],
+        ["perfume_ad", "Commercial: Luxury Perfume"],
+        ["sneaker_drop", "Commercial: Sneaker Launch"],
+        ["tech_keynote", "Commercial: Tech Keynote"],
+        ["beverage_pour", "Commercial: Beverage / Cafe Pour"],
+        ["beauty_skin", "Commercial: Beauty / Skincare"],
+        ["watch_jewelry", "Commercial: Watch / Jewelry Macro"],
     ].forEach(([v, l]) => {
         const o = document.createElement("option");
         o.value = v; o.textContent = l;
         toneSel.appendChild(o);
+    });
+    const langSel = el("select", "h3ed-select");
+    LANGUAGES.forEach((lg) => {
+        const o = document.createElement("option");
+        o.value = lg.id; o.textContent = lg.label;
+        langSel.appendChild(o);
     });
     function labeledField(lbl, control) {
         const wrap = el("div", "h3ed-field");
@@ -674,6 +796,7 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         labeledField("Vocal & Type Sync", vocalSel),
         labeledField("Non-Synth Beat Engine", beatSel),
         labeledField("Copy Tone (Slot-Fill)", toneSel),
+        labeledField("Vocal Language (LLM)", langSel),
     );
     briefCard.appendChild(selGrid);
 
@@ -1179,6 +1302,7 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
                         layouts: shots.map((s) => s.layout),
                         brief: state.brief,
                         tone: state.tone,
+                        language: state.language || "en",
                         cast_mode: state.castMode,
                         vocal_mode: state.vocalMode,
                         brand: state.brand,
@@ -1264,6 +1388,61 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         renderPrompt();
     }
 
+    /* -- Per-Shot Subject Pool & Resolution ------------------------------- */
+    function castSubjectSpecs() {
+        if (state.castMode === "duo") {
+            return [
+                { idx: 0, short: "S1", tag: "<Subject 1>" },
+                { idx: 1, short: "S2", tag: "<Subject 2>" },
+            ];
+        }
+        if (state.castMode === "trio") {
+            return [
+                { idx: 0, short: "S1", tag: "<Subject 1>" },
+                { idx: 1, short: "S2", tag: "<Subject 2>" },
+                { idx: 2, short: "S3", tag: "<Subject 3>" },
+            ];
+        }
+        if (state.castMode === "product") {
+            return [
+                { idx: 0, short: "Model", tag: "<Subject 1>" },
+                { idx: 1, short: "Prod", tag: "<Object 1>" },
+            ];
+        }
+        if (state.castMode === "product_only") {
+            return [
+                { idx: 0, short: "P1", tag: "<Object 1>" },
+                { idx: 1, short: "P2", tag: "<Object 2>" },
+                { idx: 2, short: "P3", tag: "<Object 3>" },
+            ];
+        }
+        return [{ idx: 0, short: "S1", tag: "<Subject 1>" }];
+    }
+
+    function resolveShotIndices(shot, shotIdx) {
+        const pool = castSubjectSpecs();
+        if (pool.length <= 1) return [0];
+        if (Array.isArray(shot.subjects) && shot.subjects.length) {
+            const valid = shot.subjects.filter((n) => Number.isInteger(n) && n >= 0 && n < pool.length);
+            if (valid.length) return valid;
+        }
+        // Smart Auto default per layout
+        if (["white_slam", "quad_grid", "triptych_3", "eyebar_finale"].includes(shot.layout)) {
+            return pool.map((p) => p.idx);
+        }
+        if (shot.layout === "dual_split") {
+            return pool.length >= 2 ? [0, 1] : [0];
+        }
+        return [shotIdx % pool.length];
+    }
+
+    function joinTags(tags) {
+        if (!tags.length) return "<Subject 1>";
+        if (tags.length === 1) return tags[0];
+        if (tags.length === 2) return `${tags[0]} and ${tags[1]}`;
+        return `${tags.slice(0, -1).join(", ")}, and ${tags[tags.length - 1]}`;
+    }
+
     /* -- Prompt Assembly (Pure Additive, 6-Section H3 Contract) ----------- */
     function assembleHopPrompt(hopNum) {
         const pal = activeColors();
@@ -1276,10 +1455,26 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         const isProd = state.castMode === "product";
         const isProdOnly = state.castMode === "product_only";
         const vocalMode = state.vocalMode;
+        const pool = castSubjectSpecs();
+
+        // Track exact shot appearances for accurate retention_analysis
+        const appearances = new Map(pool.map((p) => [p.tag, []]));
+        const resolvedPerShot = shots.map((s, i) => {
+            if (s.layout === "intertitle_black" || s.layout === "barcode_scan") return [];
+            const idxs = resolveShotIndices(s, i);
+            const tags = idxs.map((n) => pool[n].tag);
+            tags.forEach((t) => appearances.get(t)?.push(`[Shot ${i + 1}]`));
+            return tags;
+        });
+
+        const allShotList = shots.map((_, i) => `[Shot ${i + 1}]`).join(", ");
+        const appStr = (tag) => {
+            const list = appearances.get(tag) || [];
+            return list.length ? list.join(", ") : allShotList;
+        };
 
         let subjDefs = "";
         let retLines = "";
-        const shotTagList = shots.map((_, i) => `[Shot ${i + 1}]`).join(", ");
 
         if (isProdOnly) {
             subjDefs = [
@@ -1288,23 +1483,23 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
                 "<Object 3> is the packaging or macro detail seen in <Picture 3>, preserving exact materials.",
             ].join("\n");
             retLines = [
-                `<Object 1> (appears in ${shotTagList}): fully_preserved - keeping exact product silhouette, finish, and colorways from <Picture 1>.`,
-                `<Object 2> (appears in ${shotTagList}): fully_preserved - keeping exact alternate angle and material fidelity from <Picture 2>.`,
+                `<Object 1> (appears in ${appStr("<Object 1>")}): fully_preserved - keeping exact product silhouette, finish, and colorways from <Picture 1>.`,
+                `<Object 2> (appears in ${appStr("<Object 2>")}): fully_preserved - keeping exact alternate angle and material fidelity from <Picture 2>.`,
             ].join("\n");
         } else {
             const sd = ["<Subject 1> is the person seen in <Picture 1>, keeping full facial identity, hair, and outfit exactly as shown."];
-            const rt = [`<Subject 1> (appears in ${shotTagList}): fully_preserved - keeping exact facial features, hair, and outfit identity from <Picture 1>.`];
+            const rt = [`<Subject 1> (appears in ${appStr("<Subject 1>")}): fully_preserved - keeping exact facial features, hair, and outfit identity from <Picture 1>.`];
             if (isDuo || isTrio) {
                 sd.push("<Subject 2> is the person seen in <Picture 2>, keeping full facial identity, hair, and outfit exactly as shown.");
-                rt.push(`<Subject 2> (appears in ${shotTagList}): fully_preserved - keeping exact facial features, hair, and outfit identity from <Picture 2>.`);
+                rt.push(`<Subject 2> (appears in ${appStr("<Subject 2>")}): fully_preserved - keeping exact facial features, hair, and outfit identity from <Picture 2>.`);
             }
             if (isTrio) {
                 sd.push("<Subject 3> is the person seen in <Picture 3>, keeping full facial identity, hair, and outfit exactly as shown.");
-                rt.push(`<Subject 3> (appears in ${shotTagList}): fully_preserved - keeping exact facial features, hair, and outfit identity from <Picture 3>.`);
+                rt.push(`<Subject 3> (appears in ${appStr("<Subject 3>")}): fully_preserved - keeping exact facial features, hair, and outfit identity from <Picture 3>.`);
             }
             if (isProd) {
                 sd.push("<Object 1> is the exact product seen in <Picture 2>, keeping full silhouette, material finish, and colorways exactly as shown.");
-                rt.push(`<Object 1> (appears in ${shotTagList}): fully_preserved - keeping exact product silhouette and finish from <Picture 2>.`);
+                rt.push(`<Object 1> (appears in ${appStr("<Object 1>")}): fully_preserved - keeping exact product silhouette and finish from <Picture 2>.`);
             }
             subjDefs = sd.join("\n");
             retLines = rt.join("\n");
@@ -1328,14 +1523,16 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         const shotLines = shots.map((s, i) => {
             const ts = times[i];
             const lead = i === 0 ? "Opens in" : `At ${ts[0]}00, hard cut to`;
-            const who = isProdOnly
-                ? ["<Object 1>", "<Object 2>", "<Object 3>"][i % 3]
-                : (isTrio ? ["<Subject 1>", "<Subject 2>", "<Subject 3>"][i % 3] : ((isDuo && i % 2 === 1) ? "<Subject 2>" : "<Subject 1>"));
-            const castGroup = isProdOnly
-                ? "<Object 1> heroed dead-center on a sleek studio pedestal"
-                : (isTrio ? "ALL THREE <Subject 1>, <Subject 2>, and <Subject 3> in a sharp editorial V-formation" : (isDuo ? "BOTH <Subject 1> and <Subject 2> side-by-side" : who));
+            const shotTags = resolvedPerShot[i].length ? resolvedPerShot[i] : [pool[0].tag];
+            const who = joinTags(shotTags);
+            const castGroup = shotTags.length > 1
+                ? (shotTags.length === 3
+                    ? `ALL THREE ${joinTags(shotTags)} in a sharp editorial V-formation`
+                    : `BOTH ${shotTags[0]} and ${shotTags[1]} side-by-side`)
+                : (isProdOnly ? `${shotTags[0]} heroed dead-center on a sleek studio pedestal` : shotTags[0]);
             const fxText = fxMap[s.fx] || "";
-            const wantsLip = !isProdOnly && state.guards.lipSync && s.lipsync;
+            const hasHuman = shotTags.some((t) => t.startsWith("<Subject"));
+            const wantsLip = hasHuman && !isProdOnly && state.guards.lipSync && s.lipsync;
             let vocalTail = "";
             if (s.layout !== "intertitle_black" && vocalMode !== "silent_type") {
                 if (s.bar) {
@@ -1349,25 +1546,50 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
                 case "intertitle_black":
                     return `[Shot ${i + 1}] At ${ts[0]}00, abrupt 1.2-second pure ${pal.n2} intertitle card with a single thin vertical ${pal.n3} film-scratch line on the right and giant ultra-condensed text reading "${s.title}" dead-center.`;
                 case "fg_closeup":
-                    return `[Shot ${i + 1}] ${lead} ${isProdOnly ? `a razor-sharp studio macro hero close-up of ${who} rotating cleanly under ${pal.n1} key light` : `an extreme tight close-up of ${who} in ${pal.n1} studio lighting with ${expr} presence`}${fxText}; giant bold ${pal.n3} foreground block letters reading "${s.title}" overlay across the frame.${vocalTail}`;
+                    return `[Shot ${i + 1}] ${lead} ${!hasHuman ? `a razor-sharp studio macro hero close-up of ${who} rotating cleanly under ${pal.n1} key light` : `an extreme tight close-up of ${who} in ${pal.n1} studio lighting with ${expr} presence`}${fxText}; giant bold ${pal.n3} foreground block letters reading "${s.title}" overlay across the frame.${vocalTail}`;
                 case "void_backtype":
                     return `[Shot ${i + 1}] ${lead} a pure ${pal.n2} studio void with giant ${pal.n1} ultra-condensed letters reading "${s.title}" standing tall behind ${who}'s crisp silhouette${fxText}.${vocalTail}`;
                 case "tilted_poster":
-                    return `[Shot ${i + 1}] ${lead} a clean ${pal.n1} Swiss editorial poster layout with tiny micro-typography in the margins; centered at a slight tilt is a crisp bordered cutout photo window of ${isProd ? "<Object 1> alongside <Subject 1>" : who} beside stacked bold letters reading "${s.title}"${fxText}.${vocalTail}`;
+                    return `[Shot ${i + 1}] ${lead} a clean ${pal.n1} Swiss editorial poster layout with tiny micro-typography in the margins; centered at a slight tilt is a crisp bordered cutout photo window of ${who} beside stacked bold letters reading "${s.title}"${fxText}.${vocalTail}`;
                 case "vertical_90":
-                    return `[Shot ${i + 1}] ${lead} a ${pal.n1} vertical split frame: on the left sits ${who} in ${isProdOnly ? "crisp floating commercial lighting" : "a sleek unisex stance"}${fxText}, while colossal 90-degree rotated vertical ${pal.n2} typography reading "${s.title}" with motion-blur streaks fills the right half.${vocalTail}`;
-                case "dual_split":
-                    return `[Shot ${i + 1}] ${lead} a symmetrical ${pal.n4} graphic frame bisected by a thick vertical ${pal.n2} stripe; twin live square windows flank the center stripe showing ${isProdOnly ? "<Object 1> on the left and <Object 2> in tight macro detail on the right" : `<Subject 1> on the left and ${isProd ? "<Object 1> in crisp studio macro lighting" : ((isDuo || isTrio) ? "<Subject 2> flashing a sharp smirk" : "<Subject 1> in a sharp three-quarter angle")} on the right`} while giant ${pal.n3} condensed text down the center slams "${s.title}".${vocalTail}`;
+                    return `[Shot ${i + 1}] ${lead} a ${pal.n1} vertical split frame: on the left sits ${who} in ${!hasHuman ? "crisp floating commercial lighting" : "a sleek unisex stance"}${fxText}, while colossal 90-degree rotated vertical ${pal.n2} typography reading "${s.title}" with motion-blur streaks fills the right half.${vocalTail}`;
+                case "dual_split": {
+                    const leftSubj = shotTags[0];
+                    const rightSubj = shotTags[1] || `${shotTags[0]} in a sharp alternate three-quarter angle`;
+                    return `[Shot ${i + 1}] ${lead} a symmetrical ${pal.n4} graphic frame bisected by a thick vertical ${pal.n2} stripe; twin live square windows flank the center stripe showing ${leftSubj} on the left and ${rightSubj} on the right while giant ${pal.n3} condensed text down the center slams "${s.title}".${vocalTail}`;
+                }
                 case "white_slam":
-                    return `[Shot ${i + 1}] ${lead} a stark ${pal.n3} studio backdrop with giant double-stacked ${pal.n2} letters reading "${s.title}" filling the background behind ${castGroup}${isProdOnly ? "" : " leaning powerfully toward the lens"}${fxText}.${vocalTail}`;
+                    return `[Shot ${i + 1}] ${lead} a stark ${pal.n3} studio backdrop with giant double-stacked ${pal.n2} letters reading "${s.title}" filling the background behind ${castGroup}${!hasHuman ? "" : " leaning powerfully toward the lens"}${fxText}.${vocalTail}`;
                 case "quad_grid":
                     return `[Shot ${i + 1}] ${lead} a razor-crisp 2x2 quad split-screen grid locked to ${pal.n1}, ${pal.n2}, and ${pal.n4}, displaying four simultaneous editorial angles of ${castGroup} snapping in sync beneath center-stamped type reading "${s.title}"${fxText}.${vocalTail}`;
-                case "triptych_3":
-                    return `[Shot ${i + 1}] ${lead} a bold 3-panel vertical editorial triptych framed in ${pal.n2}, pairing ${isTrio ? "<Subject 1> (left), <Subject 2> (center), and <Subject 3> (right)" : (isProdOnly ? "<Object 1> (left), <Object 2> (center), and <Object 3> (right)" : `three distinct tight/wide angles of ${who}`)} across ${pal.n1} and ${pal.n4} panels with stacked display type reading "${s.title}"${fxText}.${vocalTail}`;
+                case "triptych_3": {
+                    const tripText = shotTags.length === 3
+                        ? `${shotTags[0]} (left), ${shotTags[1]} (center), and ${shotTags[2]} (right)`
+                        : (shotTags.length === 2
+                            ? `${shotTags[0]} (left), ${shotTags[1]} (center), and a tight detail of ${shotTags[0]} (right)`
+                            : `three distinct tight/wide editorial angles of ${shotTags[0]}`);
+                    return `[Shot ${i + 1}] ${lead} a bold 3-panel vertical editorial triptych framed in ${pal.n2}, pairing ${tripText} across ${pal.n1} and ${pal.n4} panels with stacked display type reading "${s.title}"${fxText}.${vocalTail}`;
+                }
                 case "polaroid_drop":
                     return `[Shot ${i + 1}] ${lead} a crisp white-bordered instant Polaroid print dropping onto a ${pal.n2} studio surface as the live editorial shot of ${who} moves inside the glossy print beneath bold type reading "${s.title}"${fxText}.${vocalTail}`;
                 case "ecom_scroll":
-                    return `[Shot ${i + 1}] ${lead} a clean interactive editorial storefront UI displaying ${isProd ? "<Object 1> and <Subject 1>" : who} in a live hero card as the page scrolls smoothly and flips from ${pal.n1} light mode to ${pal.n2} dark mode under headline "${s.title}"${fxText}.${vocalTail}`;
+                    return `[Shot ${i + 1}] ${lead} a clean interactive editorial storefront UI displaying ${who} in a live hero card as the page scrolls smoothly and flips from ${pal.n1} light mode to ${pal.n2} dark mode under headline "${s.title}"${fxText}.${vocalTail}`;
+                case "marquee_ticker":
+                    return `[Shot ${i + 1}] ${lead} a stark ${pal.n2} studio frame with ${who} poised center-frame; three stacked horizontal ${pal.n4} banner strips run behind ${who} with giant bold ${pal.n3} sans-serif marquee text reading "${s.title} • ${s.title} • ${s.title}" scrolling continuously left-to-right on top and bottom strips and right-to-left on the middle strip${fxText}.${vocalTail}`;
+                case "contact_sheet":
+                    return `[Shot ${i + 1}] ${lead} a flat overhead view of a glossy ${pal.n2} 35mm photographic contact sheet with crisp film-edge numbers and perforated sprocket holes showing a 2x3 grid of still editorial frames of ${who}; a bold glowing ${pal.n4} grease-pencil circle draws swiftly around one hero frame and the camera punches seamlessly straight into it as ${who} springs into crisp live photoreal motion beneath "${s.title}"${fxText}.${vocalTail}`;
+                case "barcode_scan":
+                    return `[Shot ${i + 1}] ${lead} an extreme macro close-up of a heavy matte ${pal.n2} luxury hang-tag hanging against ${pal.n1}, printed with crisp vertical ${pal.n3} barcode lines and bold text "${s.title}"; a razor-thin glowing ${pal.n4} optical scanner laser line sweeps briskly top-to-bottom across the barcode, flashing bright ${pal.n4} to trigger the next cut${fxText}.${vocalTail}`;
+                case "pose_strobe_4":
+                    return `[Shot ${i + 1}] ${lead} a dead-still locked camera framing ${who} center-frame against a seamless ${pal.n1} cyclorama with giant faint ${pal.n2} backdrop letters reading "${s.title}"; on four rapid snare hits, crisp instantaneous jump cuts snap ${who} cleanly through four distinct sharp editorial angles/poses with zero morphing between cuts${fxText}.${vocalTail}`;
+                case "risograph_flash":
+                    return `[Shot ${i + 1}] ${lead} a bold waist-up tracking shot of ${who} that snaps sharply mid-cut for 1.5 seconds into a stylized coarse 2-tone risograph halftone print made purely of ${pal.n2} ink dots over ${pal.n4} paper with bold ${pal.n3} text "${s.title}" stamped at top-left, keeping exact live motion in halftone before snapping cleanly back to razor-sharp photoreal${fxText}.${vocalTail}`;
+                case "iris_pullout": {
+                    const irisLead = !hasHuman
+                        ? `a glossy chrome specular surface on ${who}`
+                        : `${who}'s crisp dark eye and glossy iris`;
+                    return `[Shot ${i + 1}] ${lead} an extreme macro close-up filling the frame with ${irisLead} reflecting glowing ${pal.n3} and ${pal.n4} studio light strips; the lens pulls smoothly and continuously backward in one unbroken optical zoom-out to reveal ${who} centered on ${pal.n1} with colossal ${pal.n2} condensed letters reading "${s.title}" spanning the background${fxText}.${vocalTail}`;
+                }
                 case "vinyl_treadmill":
                     return `[Shot ${i + 1}] ${lead} a macro side-angle of a spinning black vinyl turntable where miniature ${who} moves steadily counter-spin along the fast outer black grooves beneath giant ${pal.n4} backdrop letters reading "${s.title}"${fxText}.${vocalTail}`;
                 case "print_popup":
@@ -1379,7 +1601,7 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
                 case "projector_skin":
                     return `[Shot ${i + 1}] ${lead} a dark ${pal.n2} studio close-up where razor-sharp projected ${pal.n4} typography reading "${s.title}" wraps optically across ${who}${fxText}.${vocalTail}`;
                 case "silhouette_dbl":
-                    return `[Shot ${i + 1}] ${lead} a crisp high-contrast silhouette double-exposure of ${who} filled with ${pal.n4} architectural texture against pure ${pal.n1} paper beneath giant type reading "${s.title}"${fxText}.${vocalTail}`;
+                    return `[Shot ${i + 1}] ${lead} a true in-body double-exposure silhouette where ${who}'s razor-sharp dark profile contour acts as a live moving mask against clean ${pal.n1}, filled vividly *inside* their body silhouette with drifting glowing ${pal.n4} embers, luminous light streaks, and kinetic studio motion beneath giant ${pal.n2} display type reading "${s.title}"${fxText}.${vocalTail}`;
                 case "puddle_pullout":
                     return `[Shot ${i + 1}] ${lead} a razor-sharp reflection of ${who} in a dark mirror-like studio puddle that tilts seamlessly upward into the live full hero stance beneath giant type reading "${s.title}"${fxText}.${vocalTail}`;
                 case "glass_undershot":
@@ -1395,7 +1617,7 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
                     const frontWord = state.stampBrand && state.brand
                         ? `${state.brand}${state.cta ? ` · ${state.cta}` : ""}`
                         : baseFront;
-                    return `[Shot ${i + 1}] ${lead} ${isProdOnly ? "a pristine hero packshot close-up of <Object 1>" : `an intimate close-up of ${isTrio ? "<Subject 1>, <Subject 2>, and <Subject 3>" : (isDuo ? "<Subject 1> and <Subject 2>" : who)}`} on ${pal.n1} with giant ${pal.n2} condensed text reading "${backWord}" behind them, then giant ${pal.n2} condensed letters reading "${frontWord}" slam boldly across the foreground ${isProdOnly ? "center frame as studio light glides cleanly across the product finish" : "in front of their eyes as they hold a decisive closed-mouth glare"} through ${ts[1]}.${vocalTail}`;
+                    return `[Shot ${i + 1}] ${lead} ${!hasHuman ? `a pristine hero packshot close-up of ${who}` : `an intimate close-up of ${who}`} on ${pal.n1} with giant ${pal.n2} condensed text reading "${backWord}" behind them, then giant ${pal.n2} condensed letters reading "${frontWord}" slam boldly across the foreground ${!hasHuman ? "center frame as studio light glides cleanly across the product finish" : "in front of their eyes as they hold a decisive closed-mouth glare"} through ${ts[1]}.${vocalTail}`;
                 }
             }
         }).join("\n");
@@ -1624,11 +1846,9 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
 
     function buildMiniPreview(shot, idx, pal) {
         const box = el("div", `h3ed-prev ar-${state.aspect.replace(":", "-")}`);
-        const subj = state.castMode === "product_only"
-            ? ["PR1", "PR2", "PR3"][idx % 3]
-            : (state.castMode === "product" && (idx === 2 || idx === 4)
-                ? "PROD"
-                : (state.castMode === "trio" ? ["S1", "S2", "S3"][idx % 3] : (state.castMode === "duo" && idx % 2 === 1 ? "S2" : "S1")));
+        const pool = castSubjectSpecs();
+        const idxs = resolveShotIndices(shot, idx);
+        const subj = idxs.map((n) => pool[n]?.short || "S1").join("+");
         const title = String(shot.title || "TITLE").toUpperCase();
 
         if (shot.layout === "fg_closeup") {
@@ -1636,7 +1856,7 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
             box.innerHTML = `<div class="h3ed-prev-oval" style="background:${pal.bg2}"></div><div class="h3ed-prev-big" style="color:${pal.bg3};-webkit-text-stroke:1px ${pal.bg2}">${title.replace(" / ", "<br>")}</div><span class="h3ed-prev-tag" style="color:${pal.textOn1}">${subj}</span>`;
         } else if (shot.layout === "void_backtype") {
             box.style.background = pal.bg2;
-            box.innerHTML = `<div class="h3ed-prev-mid" style="color:${pal.bg1}">${title}</div><div class="h3ed-prev-sil" style="background:${pal.bg2};border-color:${pal.accent}"></div>`;
+            box.innerHTML = `<div class="h3ed-prev-mid" style="color:${pal.bg1}">${title}</div><div class="h3ed-prev-sil" style="background:${pal.bg2};border-color:${pal.accent}"></div><span class="h3ed-prev-tag" style="color:${pal.textOn2}">${subj}</span>`;
         } else if (shot.layout === "tilted_poster") {
             box.style.background = pal.bg1;
             box.style.color = pal.textOn1;
@@ -1644,15 +1864,16 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         } else if (shot.layout === "vertical_90") {
             box.style.background = pal.bg1;
             box.style.color = pal.textOn1;
-            box.innerHTML = `<div class="h3ed-prev-vsplit"><div class="h3ed-prev-vsil" style="background:${pal.bg2}"></div><div class="h3ed-prev-vtype">${title}</div></div>`;
+            box.innerHTML = `<div class="h3ed-prev-vsplit"><div class="h3ed-prev-vsil" style="background:${pal.bg2}"></div><div class="h3ed-prev-vtype">${title}</div></div><span class="h3ed-prev-tag" style="color:${pal.textOn1}">${subj}</span>`;
         } else if (shot.layout === "dual_split") {
             box.style.background = pal.accent;
-            const rSubj = state.castMode === "product_only" ? "P2" : (state.castMode === "product" ? "PR" : (state.castMode === "duo" || state.castMode === "trio" ? "S2" : "S1"));
-            box.innerHTML = `<div class="h3ed-prev-dual"><div class="h3ed-prev-win" style="background:${pal.bg1};color:${pal.textOn1};border-color:${pal.bg2}">S1</div><div class="h3ed-prev-bar" style="background:${pal.bg2};color:${pal.textOn2}">${title.replace(" / ", "<br>")}</div><div class="h3ed-prev-win" style="background:${pal.bg1};color:${pal.textOn1};border-color:${pal.bg2}">${rSubj}</div></div>`;
+            const lSubj = pool[idxs[0]]?.short || "S1";
+            const rSubj = pool[idxs[1]]?.short || lSubj;
+            box.innerHTML = `<div class="h3ed-prev-dual"><div class="h3ed-prev-win" style="background:${pal.bg1};color:${pal.textOn1};border-color:${pal.bg2}">${lSubj}</div><div class="h3ed-prev-bar" style="background:${pal.bg2};color:${pal.textOn2}">${title.replace(" / ", "<br>")}</div><div class="h3ed-prev-win" style="background:${pal.bg1};color:${pal.textOn1};border-color:${pal.bg2}">${rSubj}</div></div>`;
         } else if (shot.layout === "white_slam") {
             box.style.background = pal.bg3;
             box.style.color = pal.textOn3;
-            box.innerHTML = `<div class="h3ed-prev-sub">${title}<br>${title}</div><div class="h3ed-prev-sil" style="background:${pal.bg2}"></div>`;
+            box.innerHTML = `<div class="h3ed-prev-sub">${title}<br>${title}</div><div class="h3ed-prev-sil" style="background:${pal.bg2}"></div><span class="h3ed-prev-tag" style="color:${pal.textOn3}">${subj}</span>`;
         } else if (shot.layout === "intertitle_black") {
             box.style.background = pal.bg2;
             box.style.color = pal.textOn2;
@@ -1664,11 +1885,31 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
             box.innerHTML = `<div class="h3ed-prev-back">${parts[0] || "BACK"}</div><div class="h3ed-prev-eyebar" style="background:${pal.bg2};color:${pal.textOn2}">${parts[1] || "FINALE"}</div>`;
         } else if (shot.layout === "quad_grid") {
             box.style.background = pal.bg2;
-            box.innerHTML = `<div class="h3ed-prev-quad"><span style="background:${pal.bg1};color:${pal.textOn1}">1</span><span style="background:${pal.accent};color:${pal.textOnAcc}">2</span><span style="background:${pal.bg3};color:${pal.textOn3}">3</span><span style="background:${pal.bg1};color:${pal.textOn1}">4</span></div>`;
+            box.innerHTML = `<div class="h3ed-prev-quad"><span style="background:${pal.bg1};color:${pal.textOn1}">${pool[idxs[0]]?.short || "1"}</span><span style="background:${pal.accent};color:${pal.textOnAcc}">${pool[idxs[1] ?? idxs[0]]?.short || "2"}</span><span style="background:${pal.bg3};color:${pal.textOn3}">${pool[idxs[2] ?? idxs[0]]?.short || "3"}</span><span style="background:${pal.bg1};color:${pal.textOn1}">${pool[idxs[3] ?? idxs[0]]?.short || "4"}</span></div>`;
         } else if (shot.layout === "triptych_3") {
             box.style.background = pal.bg2;
-            const tLabs = state.castMode === "trio" ? ["S1", "S2", "S3"] : (state.castMode === "product_only" ? ["P1", "P2", "P3"] : ["L", "C", "R"]);
+            const tLabs = [pool[idxs[0]]?.short || "L", pool[idxs[1] ?? idxs[0]]?.short || "C", pool[idxs[2] ?? idxs[0]]?.short || "R"];
             box.innerHTML = `<div class="h3ed-prev-trip"><span style="background:${pal.bg1};color:${pal.textOn1}">${tLabs[0]}</span><span style="background:${pal.accent};color:${pal.textOnAcc}">${tLabs[1]}</span><span style="background:${pal.bg3};color:${pal.textOn3}">${tLabs[2]}</span></div>`;
+        } else if (shot.layout === "marquee_ticker") {
+            box.style.background = pal.bg2;
+            box.innerHTML = `<div class="h3ed-prev-marquee"><span style="background:${pal.accent};color:${pal.textOnAcc}">${title} • ${title}</span><span style="background:${pal.accent};color:${pal.textOnAcc};opacity:.8">${title} • ${title}</span><span style="background:${pal.accent};color:${pal.textOnAcc}">${title} • ${title}</span></div><span class="h3ed-prev-tag" style="color:${pal.textOn2}">${subj}</span>`;
+        } else if (shot.layout === "contact_sheet") {
+            box.style.background = pal.bg2;
+            box.innerHTML = `<div class="h3ed-prev-sheet"><span style="background:${pal.bg1}"></span><span style="background:${pal.bg1};outline:2px solid ${pal.accent}"></span><span style="background:${pal.bg1}"></span><span style="background:${pal.bg1}"></span><span style="background:${pal.bg1}"></span><span style="background:${pal.bg1}"></span></div><div class="h3ed-prev-micro" style="color:${pal.accent}">35MM</div>`;
+        } else if (shot.layout === "barcode_scan") {
+            box.style.background = pal.bg2;
+            box.innerHTML = `<div class="h3ed-prev-barcode" style="border-color:${pal.bg3}"><i></i><i></i><i></i><i></i><i></i><b style="background:${pal.accent}"></b></div><div class="h3ed-prev-micro" style="color:${pal.textOn2}">${title}</div>`;
+        } else if (shot.layout === "pose_strobe_4") {
+            box.style.background = pal.bg1;
+            box.style.color = pal.textOn1;
+            box.innerHTML = `<div class="h3ed-prev-sub">4× STROBE</div><div class="h3ed-prev-micro">${subj}</div>`;
+        } else if (shot.layout === "risograph_flash") {
+            box.style.background = pal.accent;
+            box.style.color = pal.textOnAcc;
+            box.innerHTML = `<div class="h3ed-prev-sub">RISO<br>${title}</div><span class="h3ed-prev-tag" style="color:${pal.textOnAcc}">${subj}</span>`;
+        } else if (shot.layout === "iris_pullout") {
+            box.style.background = pal.bg2;
+            box.innerHTML = `<div class="h3ed-prev-disc" style="background:${pal.bg1};border-color:${pal.accent}"><span style="background:${pal.bg2}"></span></div><div class="h3ed-prev-micro" style="color:${pal.textOn2}">IRIS</div>`;
         } else if (shot.layout === "vinyl_treadmill") {
             box.style.background = pal.bg1;
             box.style.color = pal.textOn1;
@@ -1750,6 +1991,55 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
             ctrls.append(laySel, titleInp, fxSel);
 
             const isInter = shot.layout === "intertitle_black";
+            const isNoCast = isInter || shot.layout === "barcode_scan";
+            const pool = castSubjectSpecs();
+            if (!isNoCast && pool.length > 1) {
+                const subjBar = el("div", "h3ed-subj-pills");
+                const isAuto = !Array.isArray(shot.subjects) || !shot.subjects.length;
+                const autoBtn = el("button", `h3ed-subj-pill${isAuto ? " active" : ""}`, "Auto");
+                autoBtn.type = "button";
+                autoBtn.title = "Auto-assign subjects for this shot";
+                autoBtn.onclick = () => {
+                    shot.subjects = null;
+                    saveState();
+                    renderStoryboard();
+                    renderPrompt();
+                };
+                subjBar.appendChild(autoBtn);
+
+                pool.forEach((p) => {
+                    const active = !isAuto && shot.subjects.includes(p.idx);
+                    const b = el("button", `h3ed-subj-pill${active ? " active" : ""}`, p.short);
+                    b.type = "button";
+                    b.title = `Toggle ${p.tag} in Shot ${i + 1}`;
+                    b.onclick = () => {
+                        const cur = Array.isArray(shot.subjects) ? shot.subjects.slice() : [];
+                        const pos = cur.indexOf(p.idx);
+                        if (pos >= 0) cur.splice(pos, 1);
+                        else cur.push(p.idx);
+                        cur.sort((a, b2) => a - b2);
+                        shot.subjects = cur.length ? cur : null;
+                        saveState();
+                        renderStoryboard();
+                        renderPrompt();
+                    };
+                    subjBar.appendChild(b);
+                });
+
+                const allSelected = !isAuto && shot.subjects.length === pool.length;
+                const allBtn = el("button", `h3ed-subj-pill${allSelected ? " active" : ""}`, pool.length === 2 ? "Both" : "All");
+                allBtn.type = "button";
+                allBtn.title = "Include all active refs in this shot";
+                allBtn.onclick = () => {
+                    shot.subjects = pool.map((p) => p.idx);
+                    saveState();
+                    renderStoryboard();
+                    renderPrompt();
+                };
+                subjBar.appendChild(allBtn);
+                ctrls.appendChild(subjBar);
+            }
+
             if (!isInter && state.vocalMode !== "silent_type") {
                 if (state.castMode === "product_only") {
                     ctrls.append(el("span", "h3ed-muted", "VO Sync (Product)"));
@@ -1807,6 +2097,7 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         vocalSel.value = state.vocalMode;
         beatSel.value = state.beatId;
         toneSel.value = state.tone;
+        langSel.value = state.language || "en";
         Object.entries(guardChks).forEach(([k, inp]) => { inp.checked = Boolean(state.guards[k]); });
         ["motion", "energy", "life"].forEach((axis) => {
             dialRanges[axis].value = String(state.dials[axis]);
@@ -1842,6 +2133,7 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
     briefInput.addEventListener("input", () => { state.brief = briefInput.value; saveState(); });
     vocalSel.addEventListener("change", () => { state.vocalMode = vocalSel.value; saveState(); renderStoryboard(); renderPrompt(); });
     beatSel.addEventListener("change", () => { state.beatId = beatSel.value; saveState(); renderPrompt(); });
+    langSel.addEventListener("change", () => { state.language = langSel.value; saveState(); });
     toneSel.addEventListener("change", () => {
         state.tone = toneSel.value;
         const targetLen = activeShots().length;
