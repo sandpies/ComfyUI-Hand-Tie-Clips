@@ -1169,13 +1169,23 @@ def register_sandtie_routes(instance, web) -> None:
 
         tone_map = {
             "perfume_ad": "Luxury perfume / fragrance commercial: sensual, nocturnal, tactile notes (glass, mist, skin, trail), hypnotic high-fashion cadence.",
+            "jewelry_bling": "High-jewelry / diamond bling campaign: prism light, molten gold, timeless radiance, poised luxury cadence.",
             "sneaker_drop": "Sneaker / streetwear hype launch: kinetic, aggressive drop energy, spec callouts, sole/stitch/limited-run swagger.",
+            "surveillance_street": "Underground surveillance / thermal streetwear teaser: edgy, coded, radar/heat/cam imagery, gritty rhythm.",
             "tech_keynote": "Flagship tech gadget / Apple-style keynote reveal: razor-sharp precision, machined metal, zero-lag speed, bold minimalist spec claims.",
             "beverage_pour": "Craft beverage / cafe commercial: crisp ice clink, dark roast / citrus fizz, refreshing kinetic punch.",
             "beauty_skin": "Luxury beauty / skincare campaign: luminous glass-skin radiance, clean clinical confidence, effortless glow.",
             "watch_jewelry": "Haute horlogerie / fine jewelry macro spot: obsidian precision, timeless weight, hand-finished heritage.",
+            "fashion_morph": "Zero-cut high-fashion lookbook morph: instant wardrobe transformation, crisp confidence, runway attitude.",
+            "surreal_concept": "Avant-garde surreal MV / brand film: reverse time, ultraviolet glow, dreamlike poetic punchlines.",
         }
         tone_hint = tone_map.get(tone, "")
+
+        karaoke_rule = (
+            "Vocal mode is syllable_karaoke: write concise 4-6 syllable rhythmic lines with crisp even cadence so every syllable can pop progressively on screen."
+            if vocal_mode == "syllable_karaoke"
+            else ""
+        )
 
         sys_prompt = (
             "You are an elite creative director writing kinetic typography + 1:1 rhythmic vocal copy for a high-fashion Swiss editorial commercial.\n"
@@ -1185,8 +1195,10 @@ def register_sandtie_routes(instance, web) -> None:
             "- Every title is concise uppercase graphic display type (1-3 words max).\n"
             "- Keep copy 100% unisex (avoid gendered pronouns unless explicitly requested in the brief).\n"
             "- Never mention 'synth' or hardware rigs.\n"
+            "- Avoid English homographs in spoken bars (never use 'live', 'read', 'lead', 'wind', or 'tear' — use unambiguous words like 'on air', 'glow', 'rush', 'drop').\n"
             f"- Language: {lang_rule}\n"
             f"- {silent_rule}\n"
+            f"{('- ' + karaoke_rule + chr(10)) if karaoke_rule else ''}"
             "- delivery is a 2-3 word English vocal performance tag (e.g. 'cold rhythmic rap', 'crisp velvet voice', 'staccato fierce rap', 'dry commercial voiceover')."
         )
 

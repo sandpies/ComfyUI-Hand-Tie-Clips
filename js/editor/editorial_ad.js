@@ -33,7 +33,7 @@ const PALETTES = [
 
 const LAYOUT_GROUPS = [
     {
-        group: "Editorial & Graphic Type",
+        group: "1. Graphic & Swiss Type (15)",
         items: [
             { id: "fg_closeup", label: "FG Type Close-Up" },
             { id: "void_backtype", label: "Void Back-Type" },
@@ -53,7 +53,7 @@ const LAYOUT_GROUPS = [
         ],
     },
     {
-        group: "Verified In-Camera & Kinetic FX",
+        group: "2. In-Camera & Kinetic Motion (12)",
         items: [
             { id: "vinyl_treadmill", label: "33 RPM Vinyl Treadmill" },
             { id: "print_popup", label: "Print-to-3D Magazine Pop-Up" },
@@ -66,8 +66,45 @@ const LAYOUT_GROUPS = [
             { id: "crowd_timelapse", label: "Timelapse Crowd Blur" },
             { id: "bullet_arc_90", label: "90° Bullet-Time Arc (Safe)" },
             { id: "pose_strobe_4", label: "4-Beat Locked Pose Strobe" },
-            { id: "risograph_flash", label: "Risograph Halftone Flash" },
             { id: "iris_pullout", label: "Macro Iris Reflection Pullout" },
+        ],
+    },
+    {
+        group: "3. Physical Optics & Luxury Bling (9)",
+        items: [
+            { id: "uv_blacklight", label: "UV Blacklight Glow-Paint" },
+            { id: "laser_cage", label: "Volumetric Laser-Plane Cage" },
+            { id: "sheer_curtain", label: "Backlit Sheer Curtain Reveal" },
+            { id: "foggy_glass_wipe", label: "Steam-Fogged Glass Hand-Wipe" },
+            { id: "prism_bling", label: "Diamond Prism Caustic Bling" },
+            { id: "underwater_caustic", label: "Underwater Caustic Light Web" },
+            { id: "liquid_ribbon_1000fps", label: "1000fps Liquid-Ribbon Orbit" },
+            { id: "kaleidoscope_6", label: "6-Way Crystal Kaleidoscope" },
+            { id: "rain_car_window", label: "Rain-Streaked Car Window" },
+        ],
+    },
+    {
+        group: "4. Transitions & High-Impact VFX (8)",
+        items: [
+            { id: "chrome_wipe", label: "Liquid Chrome Curtain Wipe" },
+            { id: "flatbed_scan", label: "Flatbed Scanner Light-Bar" },
+            { id: "thermal_flir", label: "Thermal Infrared FLIR Pass" },
+            { id: "cctv_fisheye", label: "High-Angle Fisheye CCTV" },
+            { id: "mirror_shatter", label: "Silent Slow-Mo Mirror Shatter" },
+            { id: "led_billboard", label: "Curved City LED Billboard Pullout" },
+            { id: "risograph_flash", label: "Risograph Halftone Flash" },
+            { id: "neon_finger_ribbon", label: "Air-Drawn Neon Finger Ribbon" },
+        ],
+    },
+    {
+        group: "5. Frontier & Surreal Unlocks (6)",
+        items: [
+            { id: "anamorphic_popout", label: "3D Anamorphic Frame Pop-Out" },
+            { id: "cad_blueprint", label: "CAD Blueprint Split-Wipe" },
+            { id: "origami_fold", label: "Origami Paper-Fold Reveal" },
+            { id: "fingersnap_morph", label: "Zero-Cut Finger-Snap Morph" },
+            { id: "mixed_media_2d", label: "Mixed-Media Photoreal + 2D Mascot" },
+            { id: "tenet_reverse", label: "Tenet Reverse-Time Split" },
         ],
     },
 ];
@@ -84,13 +121,18 @@ const LANGUAGES = [
 ];
 
 const SPOT_PRESETS = [
-    { id: "kpop_mv", label: "K-Pop Editorial", tone: "kpop_mv", paletteId: "swiss_crimson", beatId: "kpop_808", brief: "high-impact editorial K-pop teaser, sharp attitude" },
-    { id: "perfume_ad", label: "Perfume Ad", tone: "perfume_ad", paletteId: "gold_noir", beatId: "luxury_strings", brief: "nocturnal luxury extrait perfume drop, dark glass and mist" },
-    { id: "sneaker_drop", label: "Sneaker Drop", tone: "sneaker_drop", paletteId: "acid_zine", beatId: "uk_breakbeat", brief: "limited-run streetwear sneaker launch, raw spec hype" },
-    { id: "tech_keynote", label: "Tech Keynote", tone: "tech_keynote", paletteId: "chrome_cobalt", beatId: "minimal_pluck", brief: "flagship machined-metal tech reveal, zero-lag speed" },
-    { id: "beverage_pour", label: "Beverage Pour", tone: "beverage_pour", paletteId: "liquid_aqua", beatId: "funk_bass", brief: "ice-cold craft beverage commercial, crisp fizz and pour" },
-    { id: "beauty_skin", label: "Beauty Glow", tone: "beauty_skin", paletteId: "velvet_cinema", beatId: "luxury_strings", brief: "luminous glass-skin skincare and beauty serum campaign" },
-    { id: "watch_jewelry", label: "Watch Macro", tone: "watch_jewelry", paletteId: "gold_noir", beatId: "minimal_pluck", brief: "obsidian Swiss timepiece and fine jewelry macro showcase" },
+    { id: "kpop_mv", label: "K-Pop Editorial", tone: "kpop_mv", paletteId: "swiss_crimson", beatId: "kpop_808", vocalMode: "rap_lipsync", brief: "high-impact editorial K-pop teaser, sharp attitude" },
+    { id: "kpop_karaoke", label: "Karaoke MV Subs", tone: "kpop_karaoke", paletteId: "acid_zine", beatId: "minimal_pluck", vocalMode: "syllable_karaoke", brief: "bold syllable-synced kinetic lyric MV teaser with neon finger trail" },
+    { id: "perfume_ad", label: "Perfume Ad", tone: "perfume_ad", paletteId: "gold_noir", beatId: "luxury_strings", vocalMode: "luxury_vo", brief: "nocturnal luxury extrait perfume drop, dark glass and mist" },
+    { id: "jewelry_bling", label: "Jewelry / Bling", tone: "jewelry_bling", paletteId: "gold_noir", beatId: "luxury_strings", vocalMode: "luxury_vo", brief: "Cartier-style diamond prism bling and molten gold liquid commercial" },
+    { id: "sneaker_drop", label: "Sneaker Drop", tone: "sneaker_drop", paletteId: "acid_zine", beatId: "uk_breakbeat", vocalMode: "rap_lipsync", brief: "limited-run streetwear sneaker launch, raw spec hype" },
+    { id: "surveillance_street", label: "CCTV / Thermal", tone: "surveillance_street", paletteId: "thermal_pulse", beatId: "uk_breakbeat", vocalMode: "rap_lipsync", brief: "underground surveillance streetwear drop, thermal FLIR and CCTV" },
+    { id: "tech_keynote", label: "Tech Keynote", tone: "tech_keynote", paletteId: "chrome_cobalt", beatId: "minimal_pluck", vocalMode: "luxury_vo", brief: "flagship machined-metal tech reveal, CAD blueprint and zero-lag speed" },
+    { id: "beverage_pour", label: "Beverage Pour", tone: "beverage_pour", paletteId: "liquid_aqua", beatId: "funk_bass", vocalMode: "luxury_vo", brief: "ice-cold craft beverage commercial, crisp fizz and pour" },
+    { id: "beauty_skin", label: "Beauty Glow", tone: "beauty_skin", paletteId: "velvet_cinema", beatId: "luxury_strings", vocalMode: "luxury_vo", brief: "luminous glass-skin skincare with sheer curtain and condensation reveal" },
+    { id: "watch_jewelry", label: "Watch Macro", tone: "watch_jewelry", paletteId: "gold_noir", beatId: "minimal_pluck", vocalMode: "luxury_vo", brief: "obsidian Swiss timepiece and fine jewelry macro showcase" },
+    { id: "fashion_morph", label: "Wardrobe Morph", tone: "fashion_morph", paletteId: "swiss_crimson", beatId: "funk_bass", vocalMode: "rap_lipsync", brief: "zero-cut finger-snap wardrobe morph and 4-beat lookbook strobe" },
+    { id: "surreal_concept", label: "Surreal Concept", tone: "surreal_concept", paletteId: "chrome_cobalt", beatId: "luxury_strings", vocalMode: "luxury_vo", brief: "Tenet reverse-time rain, UV blacklight glow, and 2D mixed-media reel" },
 ];
 
 const FX_SPICES = [
@@ -245,6 +287,44 @@ const PRESET_DECKS = {
         { layout: "bullet_arc_90", title: "PRECISION", bar: "Locked weight, Swiss craft.", delivery: "dry crisp voiceover", fx: "none", lipsync: false },
         { layout: "intertitle_black", title: "EDITION 01", bar: "", delivery: "", fx: "none", lipsync: false },
         { layout: "eyebar_finale", title: "OWN TIME -> CALIBER 09", bar: "Own time. Wear legacy.", delivery: "commanding luxury voiceover", fx: "none", lipsync: false },
+    ],
+    kpop_karaoke: [
+        { layout: "neon_finger_ribbon", title: "NEON TRACE", bar: "Draw the light, lock in.", delivery: "slow deliberate rhythmic vocal", fx: "none", lipsync: true },
+        { layout: "fg_closeup", title: "ALL EYES", bar: "Watch me shine right now.", delivery: "crisp staccato K-pop vocal", fx: "none", lipsync: true },
+        { layout: "led_billboard", title: "CITYWIDE", bar: "Up on the skyline.", delivery: "bold poised vocal", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "MAIN STAGE -> LOCKED IN", bar: "Every voice locked in.", delivery: "cool rhythmic vocal", fx: "none", lipsync: true },
+    ],
+    jewelry_bling: [
+        { layout: "prism_bling", title: "PRISM", bar: "Cut like diamond, pure light.", delivery: "poised luxury voice", fx: "none", lipsync: true },
+        { layout: "liquid_ribbon_1000fps", title: "LIQUID GOLD", bar: "Molten gold in slow motion.", delivery: "rich commanding voice", fx: "none", lipsync: false },
+        { layout: "kaleidoscope_6", title: "FACET", bar: "Six angles, zero flaw.", delivery: "low velvet voice", fx: "none", lipsync: false },
+        { layout: "anamorphic_popout", title: "BREAK FRAME", bar: "Step past the glass.", delivery: "calm luxury voice", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "RADIANCE", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "PURE CARAT -> ICON 09", bar: "Pure radiance. Own the glow.", delivery: "commanding luxury voice", fx: "none", lipsync: true },
+    ],
+    surveillance_street: [
+        { layout: "cctv_fisheye", title: "CAM-04", bar: "Caught on cam, own the hall.", delivery: "sharp gritty rap", fx: "none", lipsync: false },
+        { layout: "thermal_flir", title: "HEAT MAP", bar: "High heat, off the charts.", delivery: "punchy street rap", fx: "none", lipsync: false },
+        { layout: "flatbed_scan", title: "SCAN 01", bar: "Raw grain, zero filter.", delivery: "cool staccato rap", fx: "none", lipsync: false },
+        { layout: "risograph_flash", title: "OFF GRID", bar: "Halftone flash, leave a mark.", delivery: "aggressive rap", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "ON RADAR", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "NO SIGNAL -> LOCKED ON", bar: "High heat. Caught on cam.", delivery: "cold decisive rap", fx: "none", lipsync: true },
+    ],
+    fashion_morph: [
+        { layout: "chrome_wipe", title: "LIQUID", bar: "Wipe the slate, step sharp.", delivery: "cool sleek vocal", fx: "none", lipsync: false },
+        { layout: "fingersnap_morph", title: "ONE SNAP", bar: "One snap, whole new look.", delivery: "smooth confident vocal", fx: "none", lipsync: true },
+        { layout: "origami_fold", title: "UNFOLD", bar: "Sharp crease, fresh silhouette.", delivery: "punchy editorial vocal", fx: "none", lipsync: false },
+        { layout: "pose_strobe_4", title: "FOUR BEATS", bar: "Four poses, zero blink.", delivery: "crisp rhythmic rap", fx: "none", lipsync: false },
+        { layout: "intertitle_black", title: "LOOKBOOK", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "NEXT SEASON -> NEW FORM", bar: "One snap. Own the runway.", delivery: "cold decisive vocal", fx: "none", lipsync: true },
+    ],
+    surreal_concept: [
+        { layout: "tenet_reverse", title: "REVERSE", bar: "Time runs back, I walk ahead.", delivery: "calm low cinematic voice", fx: "none", lipsync: true },
+        { layout: "uv_blacklight", title: "UV GLOW", bar: "Neon ink in velvet dark.", delivery: "hypnotic cool vocal", fx: "none", lipsync: false },
+        { layout: "laser_cage", title: "LASER CUT", bar: "Slice through the haze.", delivery: "poised minimalist voice", fx: "none", lipsync: false },
+        { layout: "mixed_media_2d", title: "2D WORLD", bar: "Real frame, cartoon spark.", delivery: "playful crisp voice", fx: "none", lipsync: true },
+        { layout: "intertitle_black", title: "DREAM STATE", bar: "", delivery: "", fx: "none", lipsync: false },
+        { layout: "eyebar_finale", title: "BEYOND REAL -> NO LIMITS", bar: "Beyond real. Zero limits.", delivery: "deep resonant voice", fx: "none", lipsync: true },
     ],
 };
 
@@ -727,6 +807,7 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
             state.brief = sp.brief;
             state.tone = sp.tone;
             state.beatId = sp.beatId;
+            if (sp.vocalMode) state.vocalMode = sp.vocalMode;
             const p = PALETTES.find((x) => x.id === sp.paletteId);
             if (p) {
                 state.paletteId = p.id;
@@ -748,6 +829,7 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
     const vocalSel = el("select", "h3ed-select");
     [
         ["rap_lipsync", "1:1 Rap VO + Close-Up Lip-Sync"],
+        ["syllable_karaoke", "Syllable-Sync Kinetic Subs (Native)"],
         ["luxury_vo", "Luxury Spoken Manifesto (Dry VO)"],
         ["duo_trade", "Duo/Trio Call-and-Response"],
         ["silent_type", "Beat-Only Kinetic Type (No Vocals)"],
@@ -770,12 +852,17 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         ["fragrance", "Fragrance / Beauty (Sensory)"],
         ["tech", "Industrial / Speed (Redline)"],
         ["kpop_mv", "K-Pop Editorial Teaser (Stage)"],
+        ["kpop_karaoke", "K-Pop Karaoke MV (Syllable Subs)"],
         ["perfume_ad", "Commercial: Luxury Perfume"],
+        ["jewelry_bling", "Commercial: Jewelry / Diamond Bling"],
         ["sneaker_drop", "Commercial: Sneaker Launch"],
+        ["surveillance_street", "Commercial: CCTV / Thermal Street"],
         ["tech_keynote", "Commercial: Tech Keynote"],
         ["beverage_pour", "Commercial: Beverage / Cafe Pour"],
         ["beauty_skin", "Commercial: Beauty / Skincare"],
         ["watch_jewelry", "Commercial: Watch / Jewelry Macro"],
+        ["fashion_morph", "Commercial: Zero-Cut Wardrobe Morph"],
+        ["surreal_concept", "Concept: Surreal / Tenet / 2D Hybrid"],
     ].forEach(([v, l]) => {
         const o = document.createElement("option");
         o.value = v; o.textContent = l;
@@ -1536,7 +1623,13 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
             let vocalTail = "";
             if (s.layout !== "intertitle_black" && vocalMode !== "silent_type") {
                 if (s.bar) {
-                    vocalTail = ` ${wantsLip ? "facing straight into the lens with clear unmistakable lip movement: " : ""}<d>[${s.delivery || (isProdOnly ? "crisp commercial voiceover" : "sharp rhythmic rap")}] ${s.bar}</d>`;
+                    const karaokeCue = vocalMode === "syllable_karaoke"
+                        ? ` while oversized bold ${pal.n4} kinetic subtitles pop progressively left-to-right at the lower third syllable-by-syllable in exact frame sync with their lips to spell "${s.bar}"`
+                        : "";
+                    const deliv = vocalMode === "syllable_karaoke"
+                        ? (s.delivery || "slow deliberate rhythmic vocal, crisp staccato syllables")
+                        : (s.delivery || (isProdOnly ? "crisp commercial voiceover" : "sharp rhythmic rap"));
+                    vocalTail = `${karaokeCue} ${wantsLip ? "facing straight into the lens with clear unmistakable lip movement: " : ""}<d>[${deliv}] ${s.bar}</d>`;
                 } else if (masterActive && wantsLip) {
                     vocalTail = " facing straight into the lens lip-syncing crisply to the vocal track.";
                 }
@@ -1610,6 +1703,50 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
                     return `[Shot ${i + 1}] ${lead} a locked wide editorial frame where ${who} holds dead-still in sharp focus while streaks of blurred monochrome passersby rush past in rapid timelapse beneath giant ${pal.n4} type reading "${s.title}"${fxText}.${vocalTail}`;
                 case "bullet_arc_90":
                     return `[Shot ${i + 1}] ${lead} a crisp frozen forward-facing heroic pose of ${who} as the camera sweeps smoothly across a 90-degree front-hemisphere bullet-time arc against ${pal.n2} and ${pal.n4} studio light with bold type reading "${s.title}"${fxText}.${vocalTail}`;
+                case "uv_blacklight":
+                    return `[Shot ${i + 1}] ${lead} a deep velvety ultraviolet blacklight darkroom close-up of ${who}; vivid glowing fluorescent ${pal.n4} UV paint streaks shimmer brightly across their skin and fingertips against indigo-violet shadow beneath crisp ${pal.n3} text "${s.title}"${fxText}.${vocalTail}`;
+                case "laser_cage":
+                    return `[Shot ${i + 1}] ${lead} a pitch-black studio filled with fine swirling haze sliced by razor-thin geometric planes of glowing ${pal.n4} volumetric laser light scanning smoothly across ${who}'s contour like a glowing 3D topographic light-sculpture beneath bold condensed text "${s.title}"${fxText}.${vocalTail}`;
+                case "sheer_curtain":
+                    return `[Shot ${i + 1}] ${lead} a floor-to-ceiling translucent white sheer linen curtain backlit by blazing warm golden light casting ${who}'s sculptural dark silhouette against the drape, before ${who} sweeps the sheer cloth cleanly aside into razor-sharp golden focus beneath crisp ${pal.n1} text "${s.title}"${fxText}.${vocalTail}`;
+                case "foggy_glass_wipe":
+                    return `[Shot ${i + 1}] ${lead} a tight front close-up shooting through a misty steam-fogged glass pane covered in fine water beads softening ${who} behind the condensation; a hand wipes one smooth clean horizontal streak across the glass, snapping ${who}'s sharp eyes into crystal-clear focus through the wiped window beneath bold ${pal.n3} text "${s.title}"${fxText}.${vocalTail}`;
+                case "prism_bling":
+                    return `[Shot ${i + 1}] ${lead} a glamorous studio close-up of ${who} against ${pal.n2} as a real faceted crystal prism rotates beside the lens, refracting studio spotlights into shimmering rainbow spectral flares and dancing diamond bokeh glints drifting across ${who} beneath bold ${pal.n3} text "${s.title}"${fxText}.${vocalTail}`;
+                case "underwater_caustic":
+                    return `[Shot ${i + 1}] ${lead} a luminous studio portrait of ${who} bathed in rippling underwater liquid-caustic light webs dancing cleanly across their frame while sparkling slow-motion silver air bubbles and fine water-surface light glints drift upward beneath giant ${pal.n4} condensed text "${s.title}"${fxText}.${vocalTail}`;
+                case "liquid_ribbon_1000fps":
+                    return `[Shot ${i + 1}] ${lead} a 1000fps slow-motion hero shot of ${who} against ${pal.n2} as a gleaming continuous ribbon of molten ${pal.n4} liquid and suspended specular droplets arcs gracefully in a circular orbit around ${who} without touching their face beneath giant ${pal.n1} condensed text "${s.title}"${fxText}.${vocalTail}`;
+                case "kaleidoscope_6":
+                    return `[Shot ${i + 1}] ${lead} a crisp symmetrical 6-way hexagonal crystal mirror-prism frame where ${who} holds dead-center in sharp focus while six beveled glass mirror facets around the edges reflect crisp geometric kaleidoscopic echoes and ${pal.n4} studio light beneath bold ${pal.n3} text "${s.title}"${fxText}.${vocalTail}`;
+                case "rain_car_window":
+                    return `[Shot ${i + 1}] ${lead} an intimate nocturnal cinema shot looking into a sleek dark luxury car cabin through a rain-beaded side window as glowing ${pal.n4} city streetlight bokeh glides continuously across the wet glass over ${who}'s sharp illuminated profile beneath crisp ${pal.n3} text "${s.title}"${fxText}.${vocalTail}`;
+                case "chrome_wipe":
+                    return `[Shot ${i + 1}] ${lead} a stark ${pal.n2} graphic card stamped with giant ${pal.n4} text "${s.title}" that is instantaneously wiped cleanly away left-to-right by a thick reflective wave of molten liquid chrome silver revealing ${who} poised sharp against ${pal.n1}${fxText}.${vocalTail}`;
+                case "flatbed_scan":
+                    return `[Shot ${i + 1}] ${lead} an overhead close-up looking straight down through a glass flatbed scanner plate at ${who} on ${pal.n2}; a blinding razor-thin ${pal.n4} scanner light bar glides steadily top-to-bottom across ${who}, illuminating crisp high-contrast texture with subtle vertical scan-line echo trails beneath "${s.title}"${fxText}.${vocalTail}`;
+                case "thermal_flir":
+                    return `[Shot ${i + 1}] ${lead} a live full-frame FLIR thermal infrared camera shot of ${who} turning powerfully toward the lens: the cold background glows deep pitch-indigo while ${who} radiates vivid glowing infrared-orange, amber, and hot-white thermal heat-map contours with a crisp right-edge thermal scale and bold text "${s.title}"${fxText}.${vocalTail}`;
+                case "cctv_fisheye":
+                    return `[Shot ${i + 1}] ${lead} a high-angle wide fisheye security-camera view mounted in the upper corner of a minimalist studio corridor with crisp white CCTV corner HUD overlays ("CAM-04", blinking red "REC" dot, viewfinder brackets) framing ${who} striding briskly toward the lens beneath "${s.title}"${fxText}.${vocalTail}`;
+                case "mirror_shatter":
+                    return `[Shot ${i + 1}] ${lead} a sleek dark reflective mirror pane showing ${who} that bursts outward in completely silent, crisp slow-motion crystal shards glinting with ${pal.n4} studio light as the camera pushes cleanly through the floating glass straight into a razor-sharp hero shot of ${who} against ${pal.n1} with giant ${pal.n2} text "${s.title}"${fxText}.${vocalTail}`;
+                case "led_billboard":
+                    return `[Shot ${i + 1}] ${lead} a full-frame crisp editorial close-up of ${who} beneath bold ${pal.n3} text "${s.title}" that pulls rapidly backward in one unbroken aerial zoom-out, revealing the live shot playing across a colossal curved corner LED billboard towering over a rain-slicked midnight Tokyo-style intersection${fxText}.${vocalTail}`;
+                case "neon_finger_ribbon":
+                    return `[Shot ${i + 1}] ${lead} a razor-sharp tight close-up of ${who} in moody cinematic lighting raising one index finger glowing blinding neon ${pal.n4}, sweeping their glowing fingertip smoothly across the front of their eyes in mid-air to paint a translucent floating ribbon of luminous ${pal.n4} light-trail hovering cleanly in front of their sharp face beneath "${s.title}"${fxText}.${vocalTail}`;
+                case "anamorphic_popout":
+                    return `[Shot ${i + 1}] ${lead} a crisp thick ${pal.n3} floating 3D gallery frame border centered against ${pal.n2} with ${who} recessed cleanly inside; ${who} leans boldly forward and reaches physically out past the glowing frame edge into foreground 3D space casting a real shadow onto the border beneath bold ${pal.n4} text "${s.title}"${fxText}.${vocalTail}`;
+                case "cad_blueprint":
+                    return `[Shot ${i + 1}] ${lead} a waist-up shot of ${who} on ${pal.n2} swept cleanly left-to-right by a glowing ${pal.n4} vertical laser line: everything right of the line renders as a luminous technical CAD wireframe blueprint with geometric ticks, while everything left snaps into razor-sharp photoreal ${who} beneath bold ${pal.n3} text "${s.title}"${fxText}.${vocalTail}`;
+                case "origami_fold":
+                    return `[Shot ${i + 1}] ${lead} a glossy full-bleed editorial print of ${who} on ${pal.n1} that physically creases along crisp diagonal origami cardstock fold lines, unfolding rapidly outward in 3D space to reveal live photoreal ${who} stepping forward in a sharp power stance beneath giant ${pal.n4} letters "${s.title}"${fxText}.${vocalTail}`;
+                case "fingersnap_morph":
+                    return `[Shot ${i + 1}] ${lead} a continuous unbroken locked-camera shot of ${who} against ${pal.n1} who raises one hand and snaps their fingers sharply—with zero camera cut, an instant luminous ${pal.n4} light flash flips the studio to dramatic ${pal.n2} lighting and seamlessly transforms their outfit into sleek tailored evening wear while keeping ${who}'s exact face and hair 100% locked beneath "${s.title}"${fxText}.${vocalTail}`;
+                case "mixed_media_2d":
+                    return `[Shot ${i + 1}] ${lead} a sunlit mixed-media live-action frame keeping ${who} 100% photoreal while a playful flat 2D hand-drawn cel-shaded cartoon mascot with thick black ink outlines and 12fps animation hops beside ${who} and interacts physically with them beneath bold ${pal.n4} text "${s.title}"${fxText}.${vocalTail}`;
+                case "tenet_reverse":
+                    return `[Shot ${i + 1}] ${lead} a moody cinematic street shot with split-time entropy: ${who} walks smoothly forward at normal natural speed while thousands of shimmering raindrops and ${pal.n4} petals lift strictly upward off the wet ground into the sky in reverse time beneath giant ${pal.n3} text "${s.title}"${fxText}.${vocalTail}`;
                 default: {
                     const parts = String(s.title || "").split("->").map((x) => x.trim());
                     const backWord = parts[0] || "BOW DOWN";
