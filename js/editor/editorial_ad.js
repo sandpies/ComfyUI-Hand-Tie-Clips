@@ -206,8 +206,9 @@ function commitWidget(node, w, value) {
 }
 
 function matchWidgetOption(w, candidates) {
-    const opts = widgetOptions(w);
-    if (!Array.isArray(opts) || !opts.length) return candidates[0];
+    const raw = widgetOptions(w)?.values;
+    const opts = typeof raw === "function" ? raw() : raw;
+    if (!Array.isArray(opts) || !opts.length) return null;
     for (const c of candidates) {
         const hit = opts.find((o) => String(o).toLowerCase() === String(c).toLowerCase());
         if (hit !== undefined) return hit;
@@ -216,7 +217,7 @@ function matchWidgetOption(w, candidates) {
         const hit = opts.find((o) => String(o).toLowerCase().includes(String(c).toLowerCase()));
         if (hit !== undefined) return hit;
     }
-    return opts[0];
+    return null;
 }
 
 function hexToNaturalName(hex) {
@@ -1426,13 +1427,13 @@ export function createEditorialAdTab(node, { onWritten, onRefsChanged, onOpenMed
         const aspW = widgetByName(node, "aspect") || widgetByName(node, "aspect_ratio");
         if (aspW) {
             const aspVal = matchWidgetOption(aspW, [state.aspect]);
-            commitWidget(node, aspW, aspVal);
+            if (aspVal !== null) commitWidget(node, aspW, aspVal);
         }
         const durW = widgetByName(node, "duration");
         if (durW) {
             const dStr = String(state.duration);
             const durVal = matchWidgetOption(durW, [`${dStr} s`, `${dStr}s`, dStr]);
-            commitWidget(node, durW, durVal);
+            if (durVal !== null) commitWidget(node, durW, durVal);
         }
     }
 
