@@ -314,17 +314,35 @@ function mountSteeringDialsNode(node) {
         axY?.set(vy);
         paint();
     }
+    let activeDragCleanup = null;
     mapPad.addEventListener("pointerdown", (e) => {
         e.preventDefault();
+        e.stopPropagation();
+        activeDragCleanup?.();
         const axes = getMapAxesList();
         const axX = axes.find((a) => a.id === mapAxisX) || axes[0];
         const axY = axes.find((a) => a.id === mapAxisY) || axes[1];
         dragState = { x: e.clientX, y: e.clientY, vx: axX?.get() || 0, vy: axY?.get() || 0 };
+        try { mapPad.setPointerCapture?.(e.pointerId); } catch (_) {}
         updateMapFromPointer(e);
-        const mv = (ev) => updateMapFromPointer(ev);
-        const up = () => { dragState = null; window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); };
-        window.addEventListener("pointermove", mv);
-        window.addEventListener("pointerup", up);
+        const up = () => {
+            dragState = null;
+            activeDragCleanup = null;
+            try { mapPad.releasePointerCapture?.(e.pointerId); } catch (_) {}
+            window.removeEventListener("pointermove", mv, true);
+            window.removeEventListener("pointerup", up, true);
+            window.removeEventListener("pointercancel", up, true);
+            window.removeEventListener("blur", up);
+        };
+        const mv = (ev) => {
+            if (ev.buttons === 0) { up(); return; }
+            updateMapFromPointer(ev);
+        };
+        activeDragCleanup = up;
+        window.addEventListener("pointermove", mv, true);
+        window.addEventListener("pointerup", up, true);
+        window.addEventListener("pointercancel", up, true);
+        window.addEventListener("blur", up);
     });
     mapPad.addEventListener("dblclick", () => {
         const axes = getMapAxesList();
