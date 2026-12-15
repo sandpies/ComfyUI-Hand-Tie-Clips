@@ -108,7 +108,7 @@ def build_system_prompt(
 
 PRECISION_ANAL_ADDENDUM = """## 4B. PRECISION ANAL HOLE-MAP & GEOMETRY LAW (ANAL SCENES ONLY)
 1. Open already inside from `[Shot 1]` and Beat 1 (`00:00.000`).
-2. State the clear two-opening anatomical map (higher opening nearer lower back for anal contact vs. separate lower opening empty) or strap-on harness map (`his anus` vs `cock and scrotum visible`), repeating short buried strokes where the head stays inside and the anal ring stays taut around the shaft.
+2. State the clear two-opening anatomical map matched to body orientation (rear/doggy/prone: upper anal opening nearer lower back vs. separate lower vaginal opening empty; supine/on-her-back: lower mattress-side anal opening vs. separate upper belly-side vaginal opening empty) or strap-on harness map (`his anus` vs `cock and scrotum visible`), repeating short buried strokes where the head stays inside and the anal ring stays taut around the shaft.
 3. Keep the camera steady from first frame to last frame and assign concrete left/right hand grips across every beat."""
 
 
