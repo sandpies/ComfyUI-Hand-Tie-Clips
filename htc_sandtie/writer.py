@@ -71,7 +71,7 @@ def build_system_prompt(
     else:
         out.append("- **Spatial Clarity:** Anchor screen-left/right placement, body orientation, and distinct per-subject poses/timing clearly in `[Shot 1]` and across every cut.")
     if nsfw:
-        out.append("- **Adult / NSFW Literal Prose:** Name anatomy and acts literally as seen (`cock`, `erect penis`, `balls`, `pussy`, `labia`, `clit`, `asshole`, `bare breasts`, `nipples`, `cum`), referring to the male partner as `the man` / `his erect cock` (or `the other woman` in lesbian scenes). Keep displaced/removed garments locked in that state across later beats. For manual strokes, wrap `hand`, `palm`, and `fingers` around the shaft (never `fist` + `pump`); on every climax, state the exact per-performer origin and trajectory (`from the swollen tip of his erect cock` arcing/spurting onto the exact landing surface); and avoid food or tool idioms (`creampie`, `glaze`, `jackhammer`, `piston`).")
+        out.append("- **Adult / NSFW Literal Prose:** Name anatomy and acts literally as seen (`cock`, `erect penis`, `scrotum`, `testicles`, `pussy`, `labia`, `clit`, `asshole`, `bare breasts`, `nipples`, `cum`), referring to the male partner as `the man` / `his erect cock` (or `the other woman` in lesbian scenes). Never write `balls` or `each ball` (Qwen3-VL renders literal spheres—always write `scrotum` or `testicles`). Keep displaced/removed garments locked in that state across later beats. When a naked male partner's cock appears in the scene without an explicit Beat-1 unzip/undress beat, define him as naked and already fully erect in `subject_definitions:` and `[Shot 1]`'s `00:00.000` opening so anatomy never pops in mid-shot. For manual strokes, wrap `hand`, `palm`, and `fingers` around the shaft (never `fist` + `pump`); on every climax, state the exact per-performer origin and trajectory (`from the swollen tip of his erect cock` arcing/spurting onto the exact landing surface), explicitly stop all hip thrusting and pelvic rocking on withdrawal/resolution so the partner's hips stay planted still and motionless, and hold the closing afterglow on stillness and slow recovery breaths (never rhythmic phrasing like `height of the rhythm`). Avoid food or tool idioms (`creampie`, `glaze`, `jackhammer`, `piston`).")
     else:
         out.append("- **SFW Wardrobe & Set Lock:** Keep subjects clothed in their established outfit and keep set props and lighting unified across all beats.")
     out.append(
@@ -108,7 +108,7 @@ def build_system_prompt(
 
 PRECISION_ANAL_ADDENDUM = """## 4B. PRECISION ANAL HOLE-MAP & GEOMETRY LAW (ANAL SCENES ONLY)
 1. Open already inside from `[Shot 1]` and Beat 1 (`00:00.000`).
-2. State the clear two-opening anatomical map (higher opening nearer lower back for anal contact vs. separate lower opening empty) or strap-on harness map (`his anus` vs `cock and balls visible`), repeating short buried strokes where the head stays inside and the anal ring stays taut around the shaft.
+2. State the clear two-opening anatomical map (higher opening nearer lower back for anal contact vs. separate lower opening empty) or strap-on harness map (`his anus` vs `cock and scrotum visible`), repeating short buried strokes where the head stays inside and the anal ring stays taut around the shaft.
 3. Keep the camera steady from first frame to last frame and assign concrete left/right hand grips across every beat."""
 
 
@@ -949,7 +949,9 @@ def build_flavor_facts(
     mixed_orient = _dir.has_mixed_front_and_rear_beats(brief, explicit_id=exp_id, plan=plan, plan_hint=plan_hint)
     mixed_oral = _dir.has_mixed_oral_beats(brief, explicit_id=exp_id, plan=plan, plan_hint=plan_hint)
     if sex_scene:
-        facts.append("LITERAL ANATOMY LAW: Name anatomy and acts literally (`cock`, `erect penis`, `balls`, `pussy`, `labia`, `clit`, `asshole`, `bare breasts`, `nipples`, `cum`; `the man` / `his erect cock`)—never euphemisms.")
+        facts.append("LITERAL ANATOMY LAW: Name anatomy and acts literally (`cock`, `erect penis`, `scrotum`, `testicles`, `pussy`, `labia`, `clit`, `asshole`, `bare breasts`, `nipples`, `cum`; `the man` / `his erect cock`)—never euphemisms, and never write `balls` or `each ball` (renders literal spheres; use `scrotum`/`testicles`).")
+        facts.append("T=0 ERECTION PRESENCE LAW: Whenever a naked male partner's cock appears in the scene (and Beat 1 does not explicitly unzip/pull down his pants), define his naked, already-erect state in `subject_definitions:` and state his erect shaft in `[Shot 1]`'s `00:00.000` opening so it never pops in mid-take.")
+        facts.append("CLIMAX & PULLOUT STILLNESS LAW: The instant withdrawal, external cumshot, or climax resolution begins, explicitly state that all hip thrusting and pelvic rocking stops completely (partner's hips planted still and motionless); in the closing afterglow describe stillness and slow recovery breaths only—never rhythmic/pumping words (`height of the rhythm`, `rocking`, `driving`, `bobbing`).")
         if rear_scene and not anal_scene and not mirror_scene and not mixed_orient:
             facts.append("REAR-FACING LOCK: Keep torso, chest, shoulders, and head facing forward away from the camera across every beat.")
         elif mixed_orient:
@@ -961,7 +963,7 @@ def build_flavor_facts(
         elif mixed_oral:
             facts.append("BEAT-SCOPED ORAL SEAL LAW: Keep lips sealed tightly in an O-ring with hollowed cheeks ONLY during sucking beats, opening naturally on kissing/riding beats.")
         if pegging_scene:
-            facts.append("PEGGING LOCK: Keep her leather strap-on harness buckled snugly at hips and his cock and balls visible outside the anal contact.")
+            facts.append("PEGGING LOCK: Keep her leather strap-on harness buckled snugly at hips and his cock and scrotum visible outside the anal contact.")
 
     if not no_dialogue:
         tm_mode = str(flavors.get("talk_mode") or "auto").strip().lower()
