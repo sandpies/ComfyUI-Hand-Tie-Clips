@@ -293,41 +293,50 @@ def dial_catalog_info() -> list[dict[str, Any]]:
     return items
 
 
-class _ConditionProjShift:
+class _ShiftModuleWrapper(torch.nn.Module):
+    """`nn.Module` base wrapper so `ModelPatcher.add_object_patch` satisfies PyTorch's
+    `Module.__setattr__` type check when replacing `condition_proj` or `token_refiner`."""
+
+    def __init__(self, inner, shift_f64: torch.Tensor):
+        super().__init__()
+        if isinstance(inner, torch.nn.Module):
+            self._inner = inner
+        else:
+            object.__setattr__(self, "_inner", inner)
+        object.__setattr__(self, "_shift", shift_f64)
+
+    def _get_inner(self):
+        mods = object.__getattribute__(self, "_modules")
+        if "_inner" in mods:
+            return mods["_inner"]
+        return object.__getattribute__(self, "__dict__").get("_inner")
+
+    def forward(self, *args, **kwargs):
+        out = self._get_inner()(*args, **kwargs)
+        d = self._shift.to(device=out.device, dtype=out.dtype)
+        return out + d
+
+    def __getattr__(self, name: str):
+        try:
+            return super().__getattr__(name)
+        except AttributeError:
+            inner = self._get_inner()
+            if inner is not None:
+                return getattr(inner, name)
+            raise
+
+
+class _ConditionProjShift(_ShiftModuleWrapper):
     """Wraps `diffusion_model.condition_proj` to add a pre-refiner bias vector."""
 
-    def __init__(self, inner, shift_f64: torch.Tensor):
-        self._inner = inner
-        self._shift = shift_f64
 
-    def __call__(self, *args, **kwargs):
-        out = self._inner(*args, **kwargs)
-        d = self._shift.to(device=out.device, dtype=out.dtype)
-        return out + d
-
-    def __getattr__(self, name: str):
-        return getattr(self._inner, name)
-
-
-class _TokenRefinerShift:
+class _TokenRefinerShift(_ShiftModuleWrapper):
     """Wraps `diffusion_model.token_refiner` to add a post-refiner steering vector."""
-
-    def __init__(self, inner, shift_f64: torch.Tensor):
-        self._inner = inner
-        self._shift = shift_f64
-
-    def __call__(self, *args, **kwargs):
-        out = self._inner(*args, **kwargs)
-        d = self._shift.to(device=out.device, dtype=out.dtype)
-        return out + d
-
-    def __getattr__(self, name: str):
-        return getattr(self._inner, name)
 
 
 def _unwrap_module(mod):
     while isinstance(mod, (_ConditionProjShift, _TokenRefinerShift)):
-        mod = mod._inner
+        mod = mod._get_inner()
     return mod
 
 
