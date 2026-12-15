@@ -293,50 +293,32 @@ def dial_catalog_info() -> list[dict[str, Any]]:
     return items
 
 
-class _ShiftModuleWrapper(torch.nn.Module):
-    """`nn.Module` base wrapper so `ModelPatcher.add_object_patch` satisfies PyTorch's
-    `Module.__setattr__` type check when replacing `condition_proj` or `token_refiner`."""
+class _ShiftForwardWrapper:
+    """Wraps a submodule's `.forward` method via `ModelPatcher.add_object_patch`
+    so the `nn.Module` hierarchy and `named_parameters()` keys stay 100% untouched
+    for ComfyUI's `ModelPatcherDynamic` weight staging, backups, and unloading."""
 
-    def __init__(self, inner, shift_f64: torch.Tensor):
-        super().__init__()
-        if isinstance(inner, torch.nn.Module):
-            self._inner = inner
-        else:
-            object.__setattr__(self, "_inner", inner)
-        object.__setattr__(self, "_shift", shift_f64)
+    def __init__(self, inner_forward, shift_f64: torch.Tensor):
+        self._inner = inner_forward
+        self._shift = shift_f64
 
-    def _get_inner(self):
-        mods = object.__getattribute__(self, "_modules")
-        if "_inner" in mods:
-            return mods["_inner"]
-        return object.__getattribute__(self, "__dict__").get("_inner")
-
-    def forward(self, *args, **kwargs):
-        out = self._get_inner()(*args, **kwargs)
+    def __call__(self, *args, **kwargs):
+        out = self._inner(*args, **kwargs)
         d = self._shift.to(device=out.device, dtype=out.dtype)
         return out + d
 
-    def __getattr__(self, name: str):
-        try:
-            return super().__getattr__(name)
-        except AttributeError:
-            inner = self._get_inner()
-            if inner is not None:
-                return getattr(inner, name)
-            raise
+
+class _ConditionProjShift(_ShiftForwardWrapper):
+    """Wraps `diffusion_model.condition_proj.forward` to add a pre-refiner bias vector."""
 
 
-class _ConditionProjShift(_ShiftModuleWrapper):
-    """Wraps `diffusion_model.condition_proj` to add a pre-refiner bias vector."""
-
-
-class _TokenRefinerShift(_ShiftModuleWrapper):
-    """Wraps `diffusion_model.token_refiner` to add a post-refiner steering vector."""
+class _TokenRefinerShift(_ShiftForwardWrapper):
+    """Wraps `diffusion_model.token_refiner.forward` to add a post-refiner steering vector."""
 
 
 def _unwrap_module(mod):
     while isinstance(mod, (_ConditionProjShift, _TokenRefinerShift)):
-        mod = mod._get_inner()
+        mod = mod._inner
     return mod
 
 
@@ -498,8 +480,8 @@ def apply_steering_dials(
     if pre_sum is not None:
         if int(pre_sum.numel()) != hidden_dim:
             raise ValueError(f"{TAG}: pre-refiner dial dim {int(pre_sum.numel())} != model hidden_size {hidden_dim}")
-        orig_cp = _unwrap_module(m.get_model_object("diffusion_model.condition_proj"))
-        m.add_object_patch("diffusion_model.condition_proj", _ConditionProjShift(orig_cp, pre_sum))
+        orig_cp_fwd = _unwrap_module(m.get_model_object("diffusion_model.condition_proj.forward"))
+        m.add_object_patch("diffusion_model.condition_proj.forward", _ConditionProjShift(orig_cp_fwd, pre_sum))
 
     if post_sum is not None:
         if int(post_sum.numel()) != hidden_dim:
@@ -524,11 +506,11 @@ def apply_steering_dials(
                 import comfy.patcher_extension as _pe  # noqa: PLC0415
                 m.add_wrapper_with_key(_pe.WrappersMP.DIFFUSION_MODEL,
                                        "htc_steering_text_tags", _text_tags_wrapper)
-            orig_tr = _unwrap_module(m.get_model_object("diffusion_model.token_refiner"))
-            m.add_object_patch("diffusion_model.token_refiner", orig_tr)
+            orig_tr_fwd = _unwrap_module(m.get_model_object("diffusion_model.token_refiner.forward"))
+            m.add_object_patch("diffusion_model.token_refiner.forward", orig_tr_fwd)
         else:
-            orig_tr = _unwrap_module(m.get_model_object("diffusion_model.token_refiner"))
-            m.add_object_patch("diffusion_model.token_refiner", _TokenRefinerShift(orig_tr, post_sum))
+            orig_tr_fwd = _unwrap_module(m.get_model_object("diffusion_model.token_refiner.forward"))
+            m.add_object_patch("diffusion_model.token_refiner.forward", _TokenRefinerShift(orig_tr_fwd, post_sum))
 
     return m, f"[{scope_tag}] " + ", ".join(labels)
 
