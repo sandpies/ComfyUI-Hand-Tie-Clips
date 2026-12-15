@@ -633,7 +633,10 @@ def _parse_shots(text):
     text = (text or "").strip()
     if not text:
         raise ValueError(f"{TAG}: prompt is empty")
-    if text.startswith("{") or text.startswith("["):
+    # Only treat as JSON when the opening delimiter is followed by a JSON token
+    # (quote, brace, bracket). Plain prompts starting with `[Shot 1]`,
+    # `[reference generation]`, `[00:00]`, or `{tag}` are prose, not JSON.
+    if re.match(r'^(?:\{\s*["}]|\[\s*["{\[\]])', text):
         try:
             data = json.loads(text)
         except json.JSONDecodeError as e:
