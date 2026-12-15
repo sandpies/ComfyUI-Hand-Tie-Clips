@@ -5179,6 +5179,66 @@
       "people": 2,
       "duration_best": "10-13 s",
       "duration_tip": "⏱ BEST LENGTH: 10–13 s — Clean mirror-reflection take."
+    },
+    {
+      "id": "pov_true_lens_kiss_10s",
+      "single_take": true,
+      "label": "True POV — Intimate Eye-Level Lens-Contact Kiss (10s Anti-Side-Shot)",
+      "tag": "💋",
+      "group": "POV & Camera Moves",
+      "rule": "Single continuous unbroken first-person eye-level POV shot from the viewer's own eyes; only <Subject 1> exists in frame, zero second person or side-profile angle ever appears, zero camera cuts: in Beat 1, <Subject 1> gazes tenderly straight into the 35mm shallow-focus lens at intimate arm's length, gently raising one hand toward the side of the camera frame; in Beat 2, <Subject 1> leans slowly straight forward until their face fills the frame, tilts their head slightly ten degrees with eyelashes fluttering shut, and presses their lips directly onto the camera lens glass in warm extreme macro shallow-focus bokeh blur; in Beat 3, <Subject 1> slowly pulls back into crisp close-up focus, locking warm direct eye contact with a quiet exhale and fond smile.",
+      "aspect_best": "either",
+      "aspect_badge": "⚖️ 3:4 / 9:16",
+      "aspect_tip": "⚖️ PORTRAIT POV: 3:4 or 9:16 holds straight-on lens approach cleanest without side-shot drift.",
+      "domain": "bedroom",
+      "people": 1,
+      "duration_best": "8-12 s",
+      "duration_tip": "⏱ BEST LENGTH: 10 s — Clean single-wave POV lens kiss."
+    },
+    {
+      "id": "pov_true_lens_kiss_two_wave_15s",
+      "single_take": true,
+      "label": "True POV — Two-Wave Lingering Lens-Contact Kiss & Tilt Shift (15s)",
+      "tag": "✨",
+      "group": "POV & Camera Moves",
+      "rule": "Single continuous unbroken first-person eye-level POV shot from the viewer's own eyes; only <Subject 1> exists in frame, zero second person or side-profile cuts: in Beat 1, <Subject 1> reaches gently toward both edges of the frame and leans straight onto the lens glass with a slight right head tilt for a soft first kiss in warm macro shallow-focus blur; in Beat 2, <Subject 1> pulls back just a few inches into crisp ultra-close focus, eyes half-open locking softly onto the lens with a quiet warm exhale; in Beat 3, <Subject 1> tilts their head the opposite direction to the left and leans straight back onto the glass for a longer lingering kiss, subtly shifting head angle left-to-right while lips press, part slightly, and press softly again against the glass before leaning slowly back into clear close-up eye contact and a warm smile.",
+      "aspect_best": "either",
+      "aspect_badge": "⚖️ 3:4 / 9:16",
+      "aspect_tip": "⚖️ PORTRAIT POV: 3:4 or 9:16 maximizes face-to-lens immersion.",
+      "domain": "bedroom",
+      "people": 1,
+      "duration_best": "13-15 s",
+      "duration_tip": "⏱ BEST LENGTH: 15 s — Gives both kiss waves and breath pause room to land."
+    },
+    {
+      "id": "pov_true_20mm_macro_asmr_glass",
+      "single_take": true,
+      "label": "True POV — 20mm Ultra-Wide Macro ASMR & Glossy Lens-Glass Close-Up (10s)",
+      "tag": "🎤",
+      "group": "POV & Camera Moves",
+      "rule": "Single continuous unbroken first-person POV shot filmed inches away on a 20mm ultra-wide macro lens with subtle barrel perspective; only <Subject 1> exists in frame with zero side-profile cuts and bright specular highlights on glossy hydrated lips: in Beat 1, <Subject 1> leans straight forward until their glossy lips fill the center of the frame, parting them to glide their tongue slowly upward across the camera lens glass leaving faint glistening moisture sheen; in Beat 2, <Subject 1> pulls back two inches, pouts their glossy wet lips toward the lens, and presses a slow lingering open-mouth kiss directly against the center of the glass in extreme macro focus; in Beat 3, <Subject 1> leans back slightly into crisp wide-angle close-up focus with glistening lips and a soft warm exhale against the close binaural ASMR microphone.",
+      "aspect_best": "either",
+      "aspect_badge": "⚖️ 3:4 / 9:16",
+      "aspect_tip": "⚖️ PORTRAIT MACRO: 3:4 or 9:16 highlights 20mm wide-angle macro distortion.",
+      "domain": "bedroom",
+      "people": 1,
+      "duration_best": "8-12 s",
+      "duration_tip": "⏱ BEST LENGTH: 10 s — Keeps glossy specular detail and binaural ASMR foley sharp."
+    },
+    {
+      "id": "pov_true_pillow_whisper_cheek_nuzzle",
+      "single_take": true,
+      "label": "True POV — Pillow-Level Eye-Lock, Ear-Side Whisper & Soft Lens Kiss (10s)",
+      "tag": "🛏️",
+      "group": "POV & Camera Moves",
+      "rule": "Single continuous unbroken warm pillow-level first-person POV shot from the viewer's own eyes; only <Subject 1> exists in frame lying inches away across soft linen with zero second person or side-profile cuts: in Beat 1, <Subject 1> locks soft affectionate eye contact straight into the 35mm lens with a gentle smile; in Beat 2, <Subject 1> glides closely toward the lower-left edge of the camera glass as if leaning beside the viewer's ear in shallow creamy bokeh with soft close-mic breathing; in Beat 3, <Subject 1> returns dead-center, closes their eyes, presses a tender lingering kiss straight onto the lens glass, then pulls back a few inches into crisp eye contact with a quiet warm smile.",
+      "aspect_best": "either",
+      "aspect_badge": "⚖️ 3:4 / 9:16 / 16:9",
+      "aspect_tip": "⚖️ FLEXIBLE ASPECT: Works cleanly in both 3:4 portrait and 16:9 cinema pillow-level framing.",
+      "domain": "bedroom",
+      "people": 1,
+      "duration_best": "10-12 s",
+      "duration_tip": "⏱ BEST LENGTH: 10–12 s — Smooth pillow-level ear-side glide and lens contact."
     }
   ]
 }
