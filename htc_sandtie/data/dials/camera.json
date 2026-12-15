@@ -1749,6 +1749,30 @@
       "aspect_tip": "⚖️ FLEXIBLE ASPECT: Works in both 16:9 MV and 9:16 Reels; feed two outfit sheets of the same subject as <Picture 1> and <Picture 2>.",
       "duration_best": "10-15 s",
       "duration_tip": "⏱ BEST LENGTH: 10–15 s — Clean beat-locked outfit swap."
+    },
+    {
+      "id": "pov_lens_contact_intimate",
+      "label": "💋 True POV Eye-Level Lens-Contact (Anti-Side-Shot Single Take)",
+      "group": "Mounted",
+      "rule": "single continuous unbroken first-person eye-level POV shot from the viewer's own eyes; only <Subject 1> exists in frame with zero second person, zero side-profile cuts, and zero angle swaps; <Subject 1> leans straight into the 35mm shallow-focus camera lens with a gentle 10-degree head tilt, eyelashes fluttering shut as lips press directly onto the lens glass in warm extreme macro bokeh blur (with subtle left-right tilt shifts for lingering holds), then pulls slowly back into crisp direct eye contact",
+      "domain": "general",
+      "aspect_best": "either",
+      "aspect_badge": "⚖️ 3:4 / 9:16 / 16:9",
+      "aspect_tip": "⚖️ FLEXIBLE ASPECT: 3:4 or 9:16 portrait frames the straight-on face-to-lens approach cleanest.",
+      "duration_best": "10-15 s",
+      "duration_tip": "⏱ BEST LENGTH: 10 s for single approach, 15 s for two-wave lingering lens contact."
+    },
+    {
+      "id": "pov_ultra_wide_macro_asmr",
+      "label": "🎤 20mm Ultra-Wide Macro ASMR POV (Glossy Lens-Glass Close-Up)",
+      "group": "Mounted",
+      "rule": "single continuous unbroken first-person POV shot filmed inches away on a 20mm ultra-wide macro lens with subtle barrel perspective; only <Subject 1> exists in frame with zero side-profile cuts, bright specular highlights on glossy hydrated lips and skin, direct lip/tongue-to-lens glass approach with glistening moisture sheen, and hyper-close binaural ASMR breathing and wet mouth foley",
+      "domain": "general",
+      "aspect_best": "either",
+      "aspect_badge": "⚖️ 3:4 / 9:16",
+      "aspect_tip": "⚖️ PORTRAIT MACRO: 3:4 or 9:16 maximizes wide-angle macro framing inches from the glass.",
+      "duration_best": "10 s",
+      "duration_tip": "⏱ BEST LENGTH: 10 s — Keeps extreme macro specular detail and ASMR foley crisp."
     }
   ]
 }

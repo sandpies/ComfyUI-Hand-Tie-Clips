@@ -390,7 +390,8 @@ def build_flavor_facts(
     pov_val = _dir.resolve_pov_mode(brief, flavors=flavors, plan=plan)
     is_pov = pov_val in ("male", "female", "on")
 
-    cam_opts = [] if is_pov else _cat.resolve_dial_opts("camera", flavors.get("camera"))
+    _raw_cam_opts = _cat.resolve_dial_opts("camera", flavors.get("camera"))
+    cam_opts = [o for o in _raw_cam_opts if str(o.get("id") or "").startswith("pov_")] if is_pov else _raw_cam_opts
     cam_opt = cam_opts[0] if cam_opts else None
     cam_id = ",".join(o["id"] for o in cam_opts) if cam_opts else ""
     for o in cam_opts:
@@ -763,7 +764,8 @@ def build_flavor_facts(
             else ""
         )
         gaze_note = (
-            " When facing me, lock direct-into-lens interactive eye contact and close-to-lens proximity with smooth, unbroken eye-level pitch tilts (eyes -> hands/body -> back to eyes)."
+            " When facing me, lock direct-into-lens interactive eye contact and close-to-lens proximity with smooth, unbroken eye-level pitch tilts (eyes -> hands/body -> back to eyes). "
+            "For direct face-to-face kissing or ultra-close lens-approach POV moments, NEVER cut to a third-person side-profile two-shot and NEVER spawn a second face; hold an unbroken single take with only `<Subject 1>` leaning straight onto the camera lens glass (slight 10-degree head tilt, warm macro shallow-focus bokeh bloom on lens contact, then slow pull-back into crisp eye lock)."
             if (not rear_scene or mirror_scene)
             else ""
         )
