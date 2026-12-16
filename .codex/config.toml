@@ -1,0 +1,6 @@
+# Use the locally installed Serena CLI from PATH in this trusted workspace.
+[mcp_servers.htc_serena]
+command = "serena"
+args = ["start-mcp-server", "--context", "codex", "--project", ".", "--open-web-dashboard", "false", "--enable-gui-log-window", "false"]
+startup_timeout_sec = 90
+enabled_tools = ["get_symbols_overview", "find_symbol", "find_referencing_symbols", "list_memories", "read_memory", "write_memory"]
