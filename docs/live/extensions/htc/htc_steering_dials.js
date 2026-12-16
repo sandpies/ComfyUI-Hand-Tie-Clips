@@ -48,11 +48,13 @@ const CSS = `
 .htcsd-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; align-items: start; }
 .htcsd-col { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .htcsd-row {
-    display: grid; grid-template-columns: 18px minmax(88px, 1fr) 1.2fr 44px 22px;
+    display: grid; grid-template-columns: 18px minmax(80px, 1fr) minmax(60px, 1.15fr) 44px auto;
     align-items: center; gap: 5px; padding: 4px 6px;
     background: var(--sd-panel); border: 1px solid var(--sd-border-soft); border-radius: 3px;
 }
 .htcsd-row.is-muted { opacity: 0.45; }
+.htcsd-row.is-missing .htcsd-lbl { color: #ff6b6b; }
+.htcsd-row.is-missing .htcsd-num { color: #ff6b6b; text-decoration: line-through; }
 .htcsd-row input[type="range"] { width: 100%; accent-color: var(--sd-accent); cursor: pointer; margin: 0; }
 .htcsd-row input[type="checkbox"] { width: auto; accent-color: var(--sd-accent); cursor: pointer; margin: 0; }
 .htcsd-row.is-hold { border-color: rgba(255,176,32,0.45); }
@@ -127,8 +129,9 @@ function mountSteeringDialsNode(node) {
     const wMoodStr = widgetByName(node, "mood_strength");
     const wScope = widgetByName(node, "scope");
     const wRack = widgetByName(node, "rack_json");
+    const wSteps = widgetByName(node, "dial_steps");
 
-    for (const w of [wMotion, wExpr, wEnergy, wSound, wMood, wMoodStr, wScope, wRack]) {
+    for (const w of [wMotion, wExpr, wEnergy, wSound, wMood, wMoodStr, wScope, wRack, wSteps]) {
         if (w) hideWidget(w);
     }
 
@@ -148,6 +151,7 @@ function mountSteeringDialsNode(node) {
     root.appendChild(grid);
 
     let dialCatalog = [];
+    let axisFiles = null;   // axis -> dial file the server resolves (null = slider does nothing)
     let mapAxisX = "motion";
     let mapAxisY = "expression";
 
@@ -185,8 +189,13 @@ function mountSteeringDialsNode(node) {
         node.graph?.setDirtyCanvas?.(true, true);
     }
 
-    function addSliderRow(container, label, tip, getVal, setVal, { onToggle = null, isOn = () => true, isHold = false, extraRight = null } = {}) {
-        const row = el("div", "htcsd-row" + (isOn() ? "" : " is-muted") + (isHold ? " is-hold" : ""));
+    function addSliderRow(container, label, tip, getVal, setVal, { onToggle = null, isOn = () => true, isHold = false, extraRight = null, missing = false } = {}) {
+        const row = el("div", "htcsd-row" + (isOn() ? "" : " is-muted") + (isHold ? " is-hold" : "") + (missing ? " is-missing" : ""));
+        if (missing) {
+            label = label + " (no dial file)";
+            tip = "This slider does NOTHING: no dial file found. Wire CLIP into this node once (it mints the dial), "
+                + "or mint it with HTC Make Steering Dial. " + tip;
+        }
         const chk = document.createElement("input");
         chk.type = "checkbox";
         chk.checked = isOn();
@@ -436,18 +445,34 @@ function mountSteeringDialsNode(node) {
     moodSel.title = "Quick additional .safetensors dial";
     moodSel.addEventListener("change", () => { commit(wMood, moodSel.value); updatePushAndMap(); syncAxisSelects(); });
 
-    const addRackBtn = button("+ Rack Dial", "Add another .safetensors steering dial row", () => {
-        const first = dialCatalog.find((d) => !readRack().some((r) => r.file === d.file))?.file
-            || (wMood?.options?.values || []).find((x) => x && x !== "None")
+    const addRackBtn = button("+ Rack Dial", "Add the selected Extra dial (or next unused .safetensors dial) as a rack row", () => {
+        const cur = readRack();
+        const chosen = (moodSel.value && moodSel.value !== "None" && !cur.some((r) => r.file === moodSel.value))
+            ? moodSel.value
+            : "";
+        const pick = chosen
+            || dialCatalog.find((d) => !cur.some((r) => r.file === d.file))?.file
+            || (wMood?.options?.values || []).find((x) => x && x !== "None" && !cur.some((r) => r.file === x))
             || "";
-        if (!first) return;
-        const next = readRack();
-        next.push({ file: first, strength: 0.5, on: true, solo: false, hold: false });
-        writeRack(next);
+        if (!pick) return;
+        cur.push({ file: pick, strength: 0.5, on: true, solo: false, hold: false });
+        writeRack(cur);
         paint();
     }, "htcsd-btn");
 
-    foot.append(el("span", "htcsd-sub", "Scope:"), scopeSel, el("span", "htcsd-sub", "Extra:"), moodSel, addRackBtn);
+    const stepsSel = el("select", "htcsd-sel");
+    stepsSel.title = "When the dials act. all = every step. early 50% = only the steps where H3 decides motion, "
+        + "layout and camera: keeps the pace, lets the plain prompt finish detail, particles, lips and sound.";
+    for (const optVal of (wSteps?.options?.values || ["all"])) {
+        const o = el("option", null, optVal);
+        o.value = optVal;
+        stepsSel.appendChild(o);
+    }
+    stepsSel.addEventListener("change", () => { if (wSteps) commit(wSteps, stepsSel.value); });
+    if (!wSteps) stepsSel.disabled = true;
+
+    foot.append(el("span", "htcsd-sub", "Scope:"), scopeSel, el("span", "htcsd-sub", "Steps:"), stepsSel,
+        el("span", "htcsd-sub", "Extra:"), moodSel, addRackBtn);
     root.appendChild(foot);
 
     function syncMoodOptions() {
@@ -470,14 +495,15 @@ function mountSteeringDialsNode(node) {
     function paint() {
         leftCol.textContent = "";
         scopeSel.value = wScope?.value || "blocks_0_24 (voice safe)";
+        stepsSel.value = wSteps?.value || "all";
         syncMoodOptions();
         syncAxisSelects();
 
-        addSliderRow(leftCol, "Motion", "Freeze (-2) ↔ Zoomies (+2)", () => Number(wMotion?.value || 0), (v) => commit(wMotion, v), { isOn: () => Math.abs(Number(wMotion?.value || 0)) >= 0.01 });
-        addSliderRow(leftCol, "Expression", "Stoic (-2) ↔ Vivid (+2)", () => Number(wExpr?.value || 0), (v) => commit(wExpr, v), { isOn: () => Math.abs(Number(wExpr?.value || 0)) >= 0.01 });
-        addSliderRow(leftCol, "Energy", "Hushed (-2) ↔ Peak (+2)", () => Number(wEnergy?.value || 0), (v) => commit(wEnergy, v), { isOn: () => Math.abs(Number(wEnergy?.value || 0)) >= 0.01 });
+        addSliderRow(leftCol, "Motion", "Freeze (-2) ↔ Zoomies (+2)", () => Number(wMotion?.value || 0), (v) => commit(wMotion, v), { isOn: () => Math.abs(Number(wMotion?.value || 0)) >= 0.01, missing: !!axisFiles && !axisFiles.motion });
+        addSliderRow(leftCol, "Expression", "Stoic (-2) ↔ Vivid (+2)", () => Number(wExpr?.value || 0), (v) => commit(wExpr, v), { isOn: () => Math.abs(Number(wExpr?.value || 0)) >= 0.01, missing: !!axisFiles && !axisFiles.expression });
+        addSliderRow(leftCol, "Energy", "Hushed (-2) ↔ Peak (+2)", () => Number(wEnergy?.value || 0), (v) => commit(wEnergy, v), { isOn: () => Math.abs(Number(wEnergy?.value || 0)) >= 0.01, missing: !!axisFiles && !axisFiles.energy });
         if (wSound) {
-            addSliderRow(leftCol, "Sound", "Hush / Quiet Air (-2.5) ↔ Vivid Rich Foley (+2.5)", () => Number(wSound?.value || 0), (v) => commit(wSound, v), { isOn: () => Math.abs(Number(wSound?.value || 0)) >= 0.01 });
+            addSliderRow(leftCol, "Sound", "Hush / Quiet Air (-2.5) ↔ Vivid Rich Foley (+2.5)", () => Number(wSound?.value || 0), (v) => commit(wSound, v), { isOn: () => Math.abs(Number(wSound?.value || 0)) >= 0.01, missing: !!axisFiles && !axisFiles.sound });
         }
         addSliderRow(leftCol, "Extra Dial", "Strength for selected Extra dial", () => Number(wMoodStr?.value || 0), (v) => commit(wMoodStr, v), { isOn: () => (wMood?.value && wMood.value !== "None" && Math.abs(Number(wMoodStr?.value || 0)) >= 0.01) });
 
@@ -538,12 +564,13 @@ function mountSteeringDialsNode(node) {
     fetch(DIALS_LIST_URL).then((r) => r.json()).then((j) => {
         if (j?.ok && Array.isArray(j.dials)) {
             dialCatalog = j.dials;
+            if (j.axes && typeof j.axes === "object") axisFiles = j.axes;
             paint();
         }
     }).catch(() => {});
 
     node._htcSteeringPaint = paint;
-    for (const w of [wMotion, wExpr, wEnergy, wSound, wMood, wMoodStr, wScope, wRack]) {
+    for (const w of [wMotion, wExpr, wEnergy, wSound, wMood, wMoodStr, wScope, wRack, wSteps]) {
         if (!w || w._htcSteeringHooked) continue;
         w._htcSteeringHooked = true;
         const origCb = w.callback;
@@ -557,6 +584,11 @@ function mountSteeringDialsNode(node) {
     const origCfg = node.onConfigure;
     node.onConfigure = function (...args) {
         const res = origCfg?.apply(this, args);
+        // A graph saved before `dial_steps` existed holds the panel's empty slot where
+        // dial_steps now sits (widgets_values are positional): '' is not an option and
+        // the server would refuse the prompt. Anything unknown loads as "all".
+        const opts = wSteps?.options?.values || [];
+        if (wSteps && !opts.includes(wSteps.value)) wSteps.value = opts[0] || "all";
         paint();
         return res;
     };

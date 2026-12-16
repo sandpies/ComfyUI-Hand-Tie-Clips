@@ -6,6 +6,7 @@
  *   3. SWAP's optional Speech/Accent/Style extras (`mountSwapExtras`)
  */
 import { el, button, widgetByName } from "./widget_utils.js";
+import { buildStyleControls, pushStyle } from "./steer_style.js";
 // Writer backends this pack starts and stops itself (llm.SERVER_EXES).
 const HTC_STARTABLE = new Set(["ninfer", "basalt"]);
 
@@ -554,6 +555,10 @@ export const BUILTIN_DIAL_COMBOS = [
     { id: "__builtin_stage_clean_shower_press_916", label: "NSFW 1-Take Shower: Steamy Glass-Wall Press & Steady Rear Rhythm (9:16)", values: { style: "glamour_boudoir_8k", camera: "portrait_vertical_stack", explicit: "stage_clean_shower_glass_press_916", place: "steamy_glass_shower", wardrobe: "nude_wet_shower", light: "soft_natural_window", colour: "champagne_honey_glow", ambience: "bathhouse_steam_water_drip", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
     { id: "__builtin_stage_clean_sofa_lap_916", label: "NSFW 1-Take Sofa Lap: Reclined Eye-Lock Cowgirl -> Climax Hold (9:16)", values: { style: "glamour_boudoir_8k", camera: "portrait_vertical_stack", explicit: "stage_clean_sofa_lap_eye_lock_916", place: "plate_penthouse_fireplace_lounge", wardrobe: "wear_cozy_oversized_knit_shorts", light: "light_fireplace_ember_flicker", colour: "champagne_honey_glow", ambience: "silk_sheets_skin_breath", motion: "slow", energy: "steady", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
     { id: "__builtin_stage_clean_hotel_mirror_169", label: "NSFW 1-Take Hotel Mirror: Reflection Eye-Lock Rear Embrace (16:9)", values: { style: "erotic_thriller_90s_35mm", camera: "coverage_match_on_action", explicit: "stage_clean_hotel_mirror_behind_169", place: "plate_penthouse_master_bed_mirror", wardrobe: "wear_satin_slip_dress_cardigan", light: "candlelight_flicker_boudoir", colour: "champagne_honey_glow", ambience: "intimate_skin_foley", motion: "natural", energy: "charged", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "auto" } },
+    // --- Verified True-POV Lens-Contact & Ultra-Wide Macro ASMR Combos (2026-12-15) ---
+    { id: "__builtin_pov_golden_hour_lens_kiss_34", label: "💋 True POV: Golden-Hour Intimate Lens-Contact Kiss (Anti-Side-Shot, 3:4)", values: { style: "style_35mm_kodak_indie_drama", camera: "pov_lens_contact_intimate", light: "golden_hour", colour: "champagne_honey_glow", ambience: "silk_sheets_skin_breath", pov: "on", sound_mode: "foley", motion: "slow", energy: "calm", expression: "vivid", expr_read: "warm", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_pov_two_wave_lingering_15s_34", label: "✨ True POV: 15s Two-Wave Lingering Lens Approach & Eye Lock (3:4)", values: { style: "glamour_boudoir_8k", camera: "pov_lens_contact_intimate", light: "soft_natural_window", colour: "champagne_honey_glow", ambience: "silk_sheets_skin_breath", pov: "on", sound_mode: "foley", motion: "slow", energy: "steady", expression: "vivid", expr_read: "sensual", life: "alive", talk_mode: "silent" } },
+    { id: "__builtin_pov_20mm_macro_asmr_glass_34", label: "🎤 True POV: 20mm Ultra-Wide Macro ASMR & Lip-Gloss Lens Close-Up (3:4)", values: { style: "style_douyin_highgloss_neon_beauty", camera: "pov_ultra_wide_macro_asmr", light: "soft_natural_window", colour: "colour_kpop_pastel_milk_highlights", ambience: "intimate_skin_foley", pov: "on", sound_mode: "foley", motion: "natural", energy: "steady", expression: "vivid", expr_read: "warm", life: "alive", talk_mode: "silent" } },
 ];
 
 const ALL_DIAL_KEYS = [
@@ -1635,8 +1640,10 @@ function createSandTieCore(node, {
             w.value = val;
             try { w.callback?.(val, stNode.graph?.canvas, stNode); } catch (_) {}
         }
+        const styleTxt = pushStyle(stNode, flavors.style_dials || {}, flavors.steering_steps || "all");
         stNode._htcSteeringPaint?.();
         stNode.graph?.setDirtyCanvas?.(true, true);
+        if (announce) say(`Style: ${styleTxt}.`, "hint");
         if (announce) say(`Synced Motion=${motV >= 0 ? "+" : ""}${motV.toFixed(2)}, Expr=${expV >= 0 ? "+" : ""}${expV.toFixed(2)}, Energy=${enV >= 0 ? "+" : ""}${enV.toFixed(2)}, Sound=${sndV >= 0 ? "+" : ""}${sndV.toFixed(2)} onto HTCSteeringDials.`, "hint");
         return true;
     }
@@ -1806,7 +1813,12 @@ function createSandTieCore(node, {
     const auxRow = el("div", "h3st-aux-row");
     auxRow.append(talkGrp, soundGrp, povGrp, scopeGrp);
     if (!standalone) auxRow.appendChild(linkPrevLbl);
-    perfBox.append(perfHead, perfGrid, auxRow);
+    const styleRow = buildStyleControls(el,
+        () => flavors.style_dials || {},
+        (m) => { flavors.style_dials = m; persistFlavors(); if (flavors.steering_bind) syncSteeringNode(); },
+        () => flavors.steering_steps || "all",
+        (v) => { flavors.steering_steps = v; persistFlavors(); if (flavors.steering_bind) syncSteeringNode(); });
+    perfBox.append(perfHead, perfGrid, auxRow, styleRow);
 
     const spacerTool = el("span");
     spacerTool.style.flex = "1 1 auto";

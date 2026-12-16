@@ -118,7 +118,9 @@ Missing a file? The **⤓ Downloads** tab (or `python htc_fetch.py`) shows what 
 | **`regen2k`** *(default)* | Re-draws detail with an Open-H3-Regenerate-2K LoRA: 3 Euler steps from sigma 0.6 (0.8 = original recipe, sharper, more face drift), strength `upsample_denoise` 0.8, each hop's own prompt, seed 42. |
 | **`ic`** | In-context: keeps each piece's frames and soundtrack in view, so faces, lettering and mouths stay the film's own. Slower; needs the plain unpruned `minimax_h3_ref2va_*` DiT with no LoRAs (on `upsample_dit` or the MODEL wire), and loads no text encoder. The run stops up front and names the fix if the model can't do it. |
 
-`upsample steps`: `3 (recipe)` or `2 (faster)`. The optional **HTC Upsample Settings** node exposes every number. Toggling upsample on a cached chain skips the hops. KJNodes older than 2026-09-06 drops sparse attention to dense (the log says so).
+`upsample steps`: `3 (recipe)` or `2 (faster)`. `face_pass` (`auto`/`on`/`off`) switches the small-face pass from the same row. The optional **HTC Upsample Settings** node exposes every number.
+
+**De-Rope (`derope: on`).** For films without upsample: after the film is built, smeared ("roped") fast-motion bursts are found and redrawn sharp, each with its own hop's prompt, references and seed, never across a join; the sound is untouched. Also a standalone node, **HTC De-Roper**, for any H3 sampler. Toggling upsample on a cached chain skips the hops. KJNodes older than 2026-09-06 drops sparse attention to dense (the log says so).
 
 <details>
 <summary>Upsample files</summary>
@@ -147,7 +149,7 @@ The Starter note lists what a plain chain loads; everything else is optional. Ev
 | **Swap** | Viggle Remake `swap` + `edit` LoRAs; Track People / Paint Shot Pins add SAM 3.1 `sam3.1_multiplex_fp16` (`checkpoints`) |
 | **RefMod Sheet → Single Shot, Studio images** | One Image Forge engine: Qwen-Image 2.1 (+ Viggle Turbo LoRA), MOSS-Image, MiniMax-H3-Image or P-H3-Image (the tab shows which it finds) |
 | **RefMod cut-outs** | SAM in `models/sams` (+ `segment_anything`), or `pip install rembg` |
-| **RefMod Shots → Sheet, beat editor, steering dials** | Nothing (dials build on first use with `clip` wired) |
+| **RefMod Shots → Sheet, beat editor, steering dials** | Nothing (eleven dial files ship in `dials/`; your own build with `clip` wired) |
 | **Studio song generation** | YuE2 nodes + `yue2_3b_int8_convrot` (`checkpoints`); SheetSage2 for song → sheet |
 | **Lip sync `auto:vocals`, song Listen, `dialogue_lock` drafts** | HDemucs and/or Whisper, via Downloads or `python htc_fetch.py audio` |
 | **`face_pass`** | YuNet (232 KB, downloads itself) + `opencv-python` |
@@ -199,7 +201,8 @@ Full guide: **[PROMPTING.md](PROMPTING.md)**.
 - **H3 Cache (`HTCH3Cache`)**: residual step cache ([silveroxides](https://github.com/silveroxides) / [PlagueKind](https://github.com/PlagueKind)).
 - **SandTie PromptRig (H3) (`SandTiePromptRig`)**: standalone prompt rig (`Ref2VA`, `T2VA`, `I2VA`/`FL2VA`/`L2VA`, Start-Frame Prep, 0-VRAM `CPU Tie`); outputs `prompt`, or `positive` + `latent` in Direct H3 Conditioning mode.
 - **HTC Sparse Attention (`HTCSparseAttention`)**: sparse / low-VRAM attention on Comfy Kitchen kernels; presets `turbo_sla_*`, `native_sol_*`, `*_spark_balanced`, `dense_low_vram` (the rest behind Show Advanced).
-- **HTC Steering Dials (`HTCSteeringDials`) / Make Steering Dial (`HTCMakeSteeringDial`)**: push motion, expression and energy in prompt space from `A ||| B` pairs; dials live in `models/loras/dials/`.
+- **HTC Steering Dials (`HTCSteeringDials`) / Make Steering Dial (`HTCMakeSteeringDial`)**: push motion, expression, energy and look (lineart, sakuga, camera, impact, colour, texture) in prompt space; eleven dials ship in `dials/`, your own from `A ||| B` pairs go in `models/loras/dials/`. `dial_steps` early 50% keeps detail and sound clean; `[dials: ...]` in a beat sets one hop.
+- **HTC De-Roper (`HTCDeRoper`)**: finds smeared fast-motion bursts in a sampled clip and redraws only them, sharp; untouched frames and sound pass through. Also `derope` on the chain node.
 - **HTC AdaLN LoRA Fix (`HTCAdaLNFix`)**: ports dense LoRAs' AdaLN keys onto pruned H3 checkpoints for other loaders (adapted from [PlagueKind](https://github.com/PlagueKind)'s MIT fix).
 
 </details>

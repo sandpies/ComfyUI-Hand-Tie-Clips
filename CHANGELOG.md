@@ -3,10 +3,52 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## 4.0.0 hotfixes — 2026-11-17 to 2026-12-14
+## 4.0.0 hotfixes — 2026-11-17 to 2026-12-17
 
-Fourteen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
+Fifteen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
 The newest is first.
+
+### Hotfix 15 — 2026-12-17
+- **HTC De-Roper (new node, and `derope` on the chain).** Fast action in H3 often smears
+  into "rope": limbs stretch into ribbons for a few frames. The De-Roper finds those
+  bursts (by measuring lost fine detail, with camera moves and cuts taken out) and redraws
+  only them, sharp, holding the motion on the clip's own frames. Untouched frames and the
+  soundtrack pass through as they were. Roughly 25–100 s per 10 s of film, and only where
+  it finds rope.
+  - **Standalone:** `Add Node → Hand Tie Clips → HTC De-Roper (fast motion, sharp)`; wire
+    it after any sampler (model, conditioning, sigmas, seed, VAE, latent). Its `report`
+    output lists every burst it redrew.
+  - **On the chain node:** `derope: on` in the RUN tab's upsample row. Each hop's bursts
+    are redrawn with that hop's own prompt, references and seed, and never across a join.
+    Skipped (and said in `info`) under `sand_tie` and when upsample or the upscale 2nd
+    pass is on, since those re-draw the film anyway.
+- **`face_pass` on the chain node.** The small-face pass now has its own switch in the RUN
+  tab's upsample row (`auto` / `on` / `off`); you no longer need the Upsample Settings node
+  for it. `auto` keeps the old behaviour; `on`/`off` override a wired settings node.
+- **Upscale 2nd pass is faster.** The last hop is no longer decoded to full video before
+  the 2nd pass replaces it (only its sound is decoded), and its cache entry stores the
+  latent only (about 47 MB instead of 1.3 GB on a 20 s run). If the 2nd pass doesn't run,
+  the hop is decoded as before.
+- **Steering Dials ship ready to use.** Eleven dial files now come with the pack in
+  `dials/` (motion, expression, energy, life, sound, crisp_lineart, sakuga_fx,
+  camera_kinetic, impact_contrast, color_vivid, texture_tactile), so the axes work without
+  `clip` wired or building anything. Dials you made yourself in `models/loras/dials/` still
+  win.
+  - **`dial_steps`** (last widget): `all`, `early 50%` or `early 33%`. Early keeps the dial
+    on the layout and movement and leaves detail and sound clean. `early 50%` is the
+    recommended start.
+  - **Per-hop dials:** write `[dials: motion +0.5, impact 1]` in a beat (or `[dials: off]`)
+    to replace the node's dials for that hop only.
+  - **No silent skips:** an axis whose dial file is missing is shown in red as "(no dial
+    file)" and logged as `SKIPPED` in the console.
+  - **Style dials in Scribe and Editorial:** a "Style dials" row puts look dials on the rack
+    from the writer.
+  - The Starter and Showcase now carry a Steering Dials node set to neutral.
+  - Tips from testing: stack at most 2 dials per hop (three drowned out the prompt).
+    `camera_kinetic` can override the camera you wrote, so turn it off when the prompt
+    directs every shot. `color_vivid` can re-stage shots at strength 0.5 and up.
+    `texture_tactile` keeps the staging.
+  - Fixed: `+ Rack Dial` uses the selected Extra dial, and rack values no longer clip.
 
 ### Hotfix 14 — 2026-12-14
 - **Editorial Ad Studio (new `✦ Editorial` tab).** Turns 1–3 photos into a 15 s or 20 s

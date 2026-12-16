@@ -8,6 +8,7 @@
  * via /h3_ref_chain/sandtie/editorial_cook.
  */
 import { widgetByName, el, button, widgetOptions } from "./widget_utils.js";
+import { buildStyleControls, pushStyle } from "./steer_style.js";
 import { files as listMediaFiles, extKind, onFilesChanged, viewUrl, refresh as refreshMediaFiles } from "./media_picker.js";
 
 function parseRefPlanSafe(raw) {
@@ -1483,6 +1484,11 @@ export function createEditorialAdTab(node, {
     const syncSteerBtn = button("Sync → HTCSteeringDials", "Push current Motion / Energy / Life / Sound weights onto an upstream HTCSteeringDials node", syncSteeringNode, "h3e-btn");
     steerActBox.append(scopeSel, syncSteerBtn);
     dialsDrawer.appendChild(steerActBox);
+    dialsDrawer.appendChild(buildStyleControls(el,
+        () => state.dials.style || {},
+        (m) => { state.dials.style = m; saveState(); },
+        () => state.dials.steps || "all",
+        (v) => { state.dials.steps = v; saveState(); }));
     deckCard.appendChild(dialsDrawer);
 
     const storyboardGrid = el("div", "h3ed-sb-grid");
@@ -1549,7 +1555,9 @@ export function createEditorialAdTab(node, {
         }
         stNode._htcSteeringPaint?.();
         stNode.graph?.setDirtyCanvas?.(true, true);
-        say(`Synced HTCSteeringDials (Motion=${motV.toFixed(1)}, Energy=${enV.toFixed(1)}, Sound=${sndV.toFixed(1)}).`, "ok");
+        const styleTxt = pushStyle(stNode, state.dials.style || {}, state.dials.steps || "all");
+        stNode._htcSteeringPaint?.();
+        say(`Synced HTCSteeringDials (Motion=${motV.toFixed(1)}, Energy=${enV.toFixed(1)}, Sound=${sndV.toFixed(1)}; ${styleTxt}).`, "ok");
     }
 
     /* -- LLM Auto-Cook ---------------------------------------------------- */

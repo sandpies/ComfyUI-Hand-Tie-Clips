@@ -3622,6 +3622,74 @@ def _apply_upsample_sharpness(settings, sharpness):
 
 
 FACE_PASS_MODES = ("auto", "on", "off")
+DEROPE_MODES = ("off", "on")
+DEROPE_CACHE_V = "derope_v1"
+
+
+def _derope_film(master_imgs, spans, recs, hop_keys, hop_store, vae):
+    """De-rope the assembled film one hop at a time (12-16). Each hop's frames are
+    redrawn with that hop's own prompt, refs, dials model and seed, and never across
+    a join (a join is a cut to the De-Roper). Results are cached under a key derived
+    from the hop key, so a rerun served from the hop cache gets the same frames.
+    -> (master_imgs, note, cache keys to keep)."""
+    from . import derope as _D  # noqa: PLC0415
+    from . import derope_node as _drn  # noqa: PLC0415
+    keep, notes = [], []
+    for i in sorted(spans):
+        a, b = spans[i]
+        if b - a < 9:
+            continue
+        hk = hop_keys[i] if (hop_keys and i < len(hop_keys)) else None
+        dkey = (_store.hop_key(None, {"derope_of": hk, "v": DEROPE_CACHE_V,
+                                      "smear": _D.SMEAR_REL, "start": _drn.START_SIGMA,
+                                      "n": int(b - a)})
+                if (hop_store is not None and hk) else None)
+        if dkey and hop_store.has(dkey):
+            meta = hop_store.meta(dkey) or {}
+            if meta.get("derope_untouched"):
+                notes.append(f"hop {i + 1}: nothing roped (cached)")
+            else:
+                got = hop_store.get(dkey)
+                lo = int(meta.get("derope_lo", -1))
+                if got is not None and 0 <= lo and a + lo + int(got[0].shape[0]) <= b:
+                    master_imgs[a + lo:a + lo + int(got[0].shape[0])] = got[0].to(master_imgs.dtype)
+                    notes.append(f"hop {i + 1}: de-roped frames from cache")
+                else:
+                    notes.append(f"hop {i + 1}: de-rope cache entry unreadable; left raw")
+            keep.append(dkey)
+            continue
+        rec = recs.get(i)
+        if rec is None:
+            notes.append(f"hop {i + 1}: served from the hop cache before de-rope was on; "
+                         f"left raw (re-render it to de-rope it)")
+            continue
+        print(f"[{TAG}] de-rope hop {i + 1} (frames {a}-{b - 1})", flush=True)
+        raw = master_imgs[a:b]
+        fixed, _rep = _drn.derope_clip(raw, rec["model"], rec["cond"], vae, sampler=rec["sampler"],
+                                       sigmas=rec["sigmas"], seed=rec["seed"],
+                                       sample_fn=_drn._sample_h3(rec["model"]))
+        diff = (fixed.float() - raw.float()).abs().flatten(1).amax(1) > 1e-6
+        changed = torch.nonzero(diff).flatten()
+        if len(changed):
+            lo, hi = int(changed[0]), int(changed[-1]) + 1
+            master_imgs[a + lo:a + hi] = fixed[lo:hi].to(master_imgs.dtype)
+            notes.append(f"hop {i + 1}: frames {a + lo}-{a + hi - 1} redrawn")
+        else:
+            lo = hi = -1
+            notes.append(f"hop {i + 1}: nothing roped")
+        if dkey:
+            try:
+                sil = torch.zeros((1, 2, 4800))
+                if lo >= 0:
+                    hop_store.put(dkey, master_imgs[a + lo:a + hi].float().cpu(), sil, 48000,
+                                  meta={"derope_lo": lo})
+                else:
+                    hop_store.put(dkey, master_imgs[a:a + 1].float().cpu(), sil, 48000,
+                                  meta={"derope_untouched": True})
+                keep.append(dkey)
+            except Exception as e:  # noqa: BLE001 -- a cache miss next time, not a lost film
+                print(f"[{TAG}] de-rope hop {i + 1}: not cached ({e})", flush=True)
+    return master_imgs, "; ".join(notes), keep
 
 
 def _apply_face_pass(settings, face_pass):
@@ -7076,7 +7144,7 @@ class _HandTieClipsImpl:
             audio_model=None,
             upsample_settings=None, cache_location="temp", tone_lock=WT_TONE_DEFAULT,
             upsample_steps=UPSAMPLE_STEPS[0], upsample_sharpness=_tu.SHARPNESS, extend_video_file="",
-            face_pass="auto",
+            face_pass="auto", derope="off",
             unique_id=None):
         # Every argument, as called: the hand_tie previs-first pass re-runs this
         # same call with dry_run=previs before any hop renders.
@@ -10326,12 +10394,16 @@ class _HandTieClipsImpl:
         # distinct tag; the run's own model comes back after the loop.
         _base_model = model
         _hop_dial_models = {}
+        derope_on = str(derope or "off") == "on" and not dry and not previs_only
+        _dr_spans, _dr_recs = {}, {}
+        derope_note = ""
         if any((sh or {}).get("dials") for sh in (shots or [])) and (windowed or ht):
             print(f"[{TAG}] WARNING: per-hop [dials: ...] tags are ignored under "
                   f"{'sand_tie' if windowed else 'hand_tie'} (one sampling for the whole take); "
                   f"the dials node's settings apply to every hop.", flush=True)
         for i, block in enumerate(blocks):
             _hop_deferred = False   # this hop's frames are a stand-in (see defer_last_decode)
+            _dr_ws = int(write_pos)   # de-rope: where this hop's own frames start in the master
             mm.throw_exception_if_processing_interrupted()
             _dlg_hop = None
             _dlg_open = []      # hand_tie: hop-clock windows the lock leaves to the previs
@@ -11475,6 +11547,10 @@ class _HandTieClipsImpl:
                     noise = _result(_core_call(
                         RandomNoise, "the noise source",
                         noise_seed=shot_seed))[0]
+                if derope_on and not ht and not windowed:
+                    # what the De-Roper redraws this hop's bursts with, after the film is built
+                    _dr_recs[i] = {"cond": _cond_cpu(cond, keep_refs=True), "model": model,
+                                   "sigmas": hop_sigmas, "sampler": sampler, "seed": int(shot_seed)}
                 if _ab_hop and pin_mech_used == "motion_context":
                     if antiburn_model is None:
                         antiburn_model = _boost_model(
@@ -12188,6 +12264,8 @@ class _HandTieClipsImpl:
                           "overlap": int(overlap_n),
                           "fps": int(FPS),
                       }})
+            if derope_on and not ht and int(write_pos) > _dr_ws:
+                _dr_spans[i] = (_dr_ws, int(write_pos))
             del imgs, wav, audio
             pbar.update(1)
 
@@ -12299,8 +12377,20 @@ class _HandTieClipsImpl:
                 if _g:
                     print(f"[{TAG}] hand-tie detail at f{_c}: softest gain {min(_g):.3f}",
                           flush=True)
+        derope_note, _dr_keep = "", []
+        if derope_on and master_imgs is not None:
+            if windowed or ht:
+                derope_note = "skipped: sand_tie / hand_tie hops are not sampled one by one"
+            elif upsample_on and upsample_hops:
+                derope_note = ("skipped: the upsample / 2nd pass re-draws from the hop latents "
+                               "and would replace the de-roped frames")
+            else:
+                master_imgs, derope_note, _dr_keep = _derope_film(
+                    master_imgs, _dr_spans, _dr_recs, hop_keys, hop_store, vae)
+            print(f"[{TAG}] de-rope: {derope_note}", flush=True)
+            _dr_recs.clear()
         if hop_store is not None:
-            hop_store.sweep(keep=hop_keys)
+            hop_store.sweep(keep=list(hop_keys) + _dr_keep)
 
         # Upsample, once, over the whole film. After every hop, so it cannot
         # reach a pin; before `info` and the preview, so both describe what is
@@ -12531,6 +12621,8 @@ class _HandTieClipsImpl:
             motion_overload_obj = {"hop": int(_wh), **_wm}
         if seam_marks:
             info += chr(10) + "seams: " + ", ".join(str(f) for f in seam_marks)
+        if derope_note:
+            info += chr(10) + "de-rope: " + derope_note
         if seam_health_obj is not None:
             info += chr(10) + "seam health: " + seam_health_obj["note"]
         tone_drift_obj = None
@@ -13869,6 +13961,18 @@ class HandTieClips(io.ComfyNode, _HandTieClipsImpl):
                                 "auto = with Regen2K, not with ic (ic keeps the draft's faces). "
                                 "on = also with ic. off = never. on/off override a wired "
                                 "upsample_settings node; auto leaves it to that node.",
+                ),
+                # APPENDED 2026-12-16, LAST widget (after face_pass).
+                io.Combo.Input(
+                    'derope',
+                    options=list(DEROPE_MODES),
+                    optional=True,
+                    default="off",
+                    tooltip="De-Roper: after the film is built, finds smeared (roped) fast-motion "
+                                "bursts and redraws them sharp, each with its own hop's prompt, refs "
+                                "and seed, never across a join. Sound untouched. ~25-100 s per 10 s "
+                                "of film, only where it finds rope. Skipped under sand_tie and when "
+                                "the upsample / 2nd pass is on (it re-draws from the latents).",
                 ),
             ],
             outputs=[
