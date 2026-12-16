@@ -107,6 +107,50 @@ BUILTIN_DIAL_RECIPES: dict[str, dict[str, Any]] = {
             "![speech] {subject} keeps closed lips without speaking. ||| {subject} speaks in a loud booming voice.",
         ]),
     },
+    "crisp_lineart": {
+        "file": "htc_crisp_lineart.safetensors",
+        "neg_label": "Soft / Smeared",
+        "pos_label": "Crisp Ink / Zero Smear",
+        "pairs": "\n".join([
+            "{subject} rendered with blurry smeared motion blur, muddy soft outlines, and melted smeared animation frames. ||| {subject} rendered with razor-sharp crisp black ink outlines, clean hard two-tone cel shading, and crisp held key-frames with zero motion blur.",
+            "A muddy hazy scene of {subject} with smeared blurry edges and soft smudged details. ||| A razor-sharp hand-drawn scene of {subject} with bold crisp ink linework, clean silhouette edges, and sharp focus.",
+            "{subject} in blurry smeary motion with washed-out fuzzy lineart. ||| {subject} in sharp high-definition cel animation with crisp black contour lines and solid un-smeared shapes.",
+            "![motion] {subject} stands completely still in place. ||| {subject} moves rapidly across the scene.",
+        ]),
+    },
+    "sakuga_fx": {
+        "file": "htc_sakuga_fx.safetensors",
+        "neg_label": "Bare / Minimal FX",
+        "pos_label": "Explosive Sakuga FX",
+        "pairs": "\n".join([
+            "{subject} in a plain bare scene with empty air, zero sparks, zero debris, and no visual effects. ||| {subject} surrounded by explosive sakuga FX, flying cubic stone debris chunks, jagged crackling lightning arcs, glowing embers, and circular sonic shockwave rings.",
+            "A quiet plain shot of {subject} with no particles, no dust, and no energy effects. ||| A peak-budget action shot of {subject} erupting with dense volumetric dust clouds, shattering debris blocks, blazing sparks, and radial ink speed-lines.",
+            "{subject} framed cleanly against an undisturbed plain background. ||| {subject} framed amidst violent shockwave cones, flying shattered fragments, crackling static webs, and chromatic RGB edge split.",
+            "![speech] {subject} keeps closed lips without speaking. ||| {subject} speaks in a loud booming voice.",
+        ]),
+    },
+    "camera_kinetic": {
+        "file": "htc_camera_kinetic.safetensors",
+        "neg_label": "Static Tripod",
+        "pos_label": "Dynamic Sweeping Cam",
+        "pairs": "\n".join([
+            "Locked static flat side-view tripod camera filming {subject} straight-on with zero camera movement. ||| Dynamic sweeping low-angle Dutch-tilt camera orbiting {subject} with dramatic foreshortening and aggressive Z-axis perspective depth.",
+            "A stationary eye-level wide shot of {subject} held motionless on a tripod. ||| A fast-tracking cinema camera whipping smoothly past {subject} on a tilted wide-angle lens with steep dramatic perspective.",
+            "Flat level frontal framing of {subject} with no camera angle drama. ||| Extreme low-angle and dramatic three-quarter sweeping camera angles capturing {subject} in cinematic scale.",
+            "![motion] {subject} stands completely still in place. ||| {subject} sprints rapidly across the scene.",
+        ]),
+    },
+    "impact_contrast": {
+        "file": "htc_impact_contrast.safetensors",
+        "neg_label": "Flat / Even Light",
+        "pos_label": "MAPPA Chiaroscuro",
+        "pairs": "\n".join([
+            "{subject} lit with flat evenly lit soft pastel lighting and gentle low contrast. ||| {subject} carved in extreme high-contrast chiaroscuro lighting, deep cross-hatched black ink shadows, stark white rim-light wedges, and blinding flash highlights.",
+            "A softly lit low-contrast frame of {subject} with muted grey shadows. ||| A razor-sharp stark black-and-white contrast frame of {subject} with heavy black shadow washes, dramatic rim light, and electric highlight punch.",
+            "{subject} under plain uniform ambient lighting with no dramatic shadow falloff. ||| {subject} under fierce theatrical backlit contrast with deep ink shadows slashing across cheekbones and high-voltage flash glints.",
+            "![speech] {subject} keeps closed lips without speaking. ||| {subject} speaks in a loud booming voice.",
+        ]),
+    },
 }
 
 
@@ -1040,9 +1084,9 @@ class HTCMakeSteeringDial(io.ComfyNode, _HTCMakeSteeringDialImpl):
                 ),
                 io.Combo.Input(
                     'recipe',
-                    options=["custom", "motion", "expression", "energy", "life", "sound"],
+                    options=["custom", "motion", "expression", "energy", "life", "sound", "crisp_lineart", "sakuga_fx", "camera_kinetic", "impact_contrast"],
                     default="expression",
-                    tooltip="Pick a built-in contrast recipe (motion, expression, energy, life, sound) or custom to use pairs_text below.",
+                    tooltip="Pick a built-in contrast recipe (motion, expression, energy, life, sound, crisp_lineart, sakuga_fx, camera_kinetic, impact_contrast) or custom to use pairs_text below.",
                 ),
                 io.String.Input(
                     'dial_name',
