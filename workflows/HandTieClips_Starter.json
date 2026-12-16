@@ -1,8 +1,8 @@
 {
   "id": "h3-ref2va-chain",
   "revision": 1,
-  "last_node_id": 46,
-  "last_link_id": 41,
+  "last_node_id": 47,
+  "last_link_id": 42,
   "nodes": [
     {
       "id": 2,
@@ -238,7 +238,7 @@
           "localized_name": "model",
           "name": "model",
           "type": "MODEL",
-          "link": 41
+          "link": 42
         },
         {
           "localized_name": "clip",
@@ -1991,6 +1991,65 @@
         "auto",
         false
       ]
+    },
+    {
+      "id": 47,
+      "type": "HTCSteeringDials",
+      "pos": [
+        520,
+        1520
+      ],
+      "size": [
+        540,
+        340
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "link": 41
+        },
+        {
+          "name": "clip",
+          "type": "CLIP",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "MODEL",
+          "links": [
+            42
+          ]
+        },
+        {
+          "name": "info",
+          "type": "STRING",
+          "links": []
+        }
+      ],
+      "title": "HTC Steering Dials (neutral: move a slider to steer)",
+      "properties": {
+        "cnr_id": "comfyui-hand-tie-clips",
+        "Node name for S&R": "HTCSteeringDials"
+      },
+      "widgets_values": [
+        0,
+        0,
+        0,
+        "None",
+        0,
+        "blocks_0_24 (voice safe)",
+        "[]",
+        0,
+        "all",
+        ""
+      ]
     }
   ],
   "links": [
@@ -2117,6 +2176,14 @@
     [
       41,
       33,
+      0,
+      47,
+      0,
+      "MODEL"
+    ],
+    [
+      42,
+      47,
       0,
       7,
       0,

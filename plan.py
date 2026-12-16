@@ -51,7 +51,61 @@ _SHOT_KEYS = {"id", "beat", "directives", "prose",
               "keep_after",
               # pin_mech=hand_tie only: the frame at the start of this hop, and
               # (last shot) at the end of it. See hand_tie.compile_previs.
-              "moment", "moment_end"}
+              "moment", "moment_end",
+              # per-hop steering dials: a `[dials: ...]` tag in the beat, or this field
+              "dials"}
+
+# `[dials: motion +0.5, sakuga +1, early]` in a beat: this hop's steering dials,
+# REPLACING the HTCSteeringDials node's for this hop (`[dials: off]` = neutral).
+# Stripped from the beat, so H3 never reads it.
+DIALS_TAG_RE = re.compile(r"\[\s*dials?\s*:\s*([^\]]*)\]", re.I)
+_DIAL_ITEM_RE = re.compile(r"^([A-Za-z][\w.\- ]*?)\s*(?:=|:)?\s*([+-]?\d+(?:\.\d+)?)$")
+_DIAL_STEP_WORDS = {"early": "early", "early 50%": "early", "early50": "early", "early 50": "early",
+                    "early 33%": "early33", "early33": "early33", "early 33": "early33",
+                    "all": "all", "all steps": "all"}
+_DIAL_OFF_WORDS = {"off", "none", "neutral"}
+
+
+def parse_dials_tag(body, where=""):
+    """`motion +0.5, sakuga +1, early` -> {"specs": [(name, s)], "steps": str|None, "off": bool}."""
+    out = {"specs": [], "steps": None, "off": False}
+    for raw in re.split(r"[,;]", str(body or "")):
+        item = raw.strip()
+        if not item:
+            continue
+        low = item.lower()
+        if low in _DIAL_OFF_WORDS:
+            out["off"] = True
+            continue
+        if low in _DIAL_STEP_WORDS:
+            out["steps"] = _DIAL_STEP_WORDS[low]
+            continue
+        m = _DIAL_ITEM_RE.match(item)
+        if not m:
+            raise ValueError(
+                f"{TAG}: {where}cannot read dial '{item}' in [dials: ...]. Write a name and a "
+                f"strength (motion +0.5, sakuga 1), off, or early / early33 / all")
+        out["specs"].append((m.group(1).strip().lower().replace(" ", "_"), float(m.group(2))))
+    if out["off"] and out["specs"]:
+        raise ValueError(f"{TAG}: {where}[dials: off] cannot also name dials")
+    return out
+
+
+def _dials_field(raw, beat, where):
+    """-> (beat without tags, dials dict or None)."""
+    bodies = [m.group(1) for m in DIALS_TAG_RE.finditer(beat)]
+    if bodies:
+        beat = re.sub(r"[ \t]{2,}", " ", DIALS_TAG_RE.sub("", beat)).strip()
+    f = raw.get("dials")
+    if isinstance(f, str) and f.strip():
+        bodies.append(f)
+    elif f not in (None, "", {}):
+        raise ValueError(f"{TAG}: {where}dials must be text like \"motion +0.5, early\"")
+    if not bodies:
+        return beat, None
+    if len(bodies) > 1:
+        raise ValueError(f"{TAG}: {where}one [dials: ...] per shot (found {len(bodies)})")
+    return beat, parse_dials_tag(bodies[0], where)
 
 
 TONE_VALUES = ("", "free", "rebase")
@@ -201,9 +255,10 @@ def _norm_shot(raw, i):
         except (TypeError, ValueError):
             raise ValueError(f"{TAG}: {where}{name} must be a whole number, got {v!r}")
 
+    beat, dials = _dials_field(raw, str(raw.get("beat") or "").strip(), where)
     return {
         "id": str(raw.get("id") or f"s{i + 1}"),
-        "beat": str(raw.get("beat") or "").strip(),
+        "beat": beat,
         "directives": dirs,
         "prose": str(raw.get("prose") or "").strip(),
         "seed": _int("seed"),
@@ -218,6 +273,7 @@ def _norm_shot(raw, i):
         # same dict it always did.
         **{k: str(raw[k]).strip() for k in ("moment", "moment_end")
            if str(raw.get(k) or "").strip()},
+        **({"dials": dials} if dials else {}),
     }
 
 

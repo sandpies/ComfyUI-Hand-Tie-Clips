@@ -2863,8 +2863,10 @@ def register():
         from . import steering_dials as _sd
 
         try:
-            items = await asyncio.get_running_loop().run_in_executor(None, _sd.dial_catalog_info)
-            return web.json_response({"ok": True, "dials": items})
+            loop = asyncio.get_running_loop()
+            items = await loop.run_in_executor(None, _sd.dial_catalog_info)
+            axes = await loop.run_in_executor(None, _sd.axis_files)
+            return web.json_response({"ok": True, "dials": items, "axes": axes})
         except Exception as exc:  # noqa: BLE001
             return web.json_response({"ok": False, "error": str(exc), "dials": []})
 

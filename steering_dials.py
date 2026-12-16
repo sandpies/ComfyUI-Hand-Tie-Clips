@@ -28,11 +28,19 @@ from comfy_api.latest import io
 TAG = "HTCSteeringDials"
 
 SCOPE_MODES = ("blocks_0_24 (voice safe)", "all_blocks")
+# When in sampling a dial acts. Early steps set motion, layout and camera; late steps
+# settle detail, lips and sound. A dial on the early steps only keeps the pace it buys
+# while the plain prompt finishes the picture and the soundtrack (12-16 sweep: stacked
+# dials thinned the bass and pulled shots off the plan).
+STEP_MODES = ("all", "early 50% (detail + sound clean)", "early 33%")
+_STEP_FRACTION = {STEP_MODES[1]: 0.5, STEP_MODES[2]: 1.0 / 3.0}
+SHIPPED_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dials")
 NONE = "None"
 POST_KEY = "diffusion_model.token_refiner.dials_shift"
 PRE_KEY = "diffusion_model.condition_proj.diff_b"
 OPT_KEY = "htc_steering_dials"
 RAW_OPT_KEY = "_htc_steering_specs"
+CFG_OPT_KEY = "_htc_steering_cfg"   # (scope, steps) of the dials on this model, for per-hop tags
 
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _DIAL_CACHE: dict[tuple[str, int, int], tuple[str, torch.Tensor, str, dict[str, Any]]] = {}
@@ -151,6 +159,35 @@ BUILTIN_DIAL_RECIPES: dict[str, dict[str, Any]] = {
             "![speech] {subject} keeps closed lips without speaking. ||| {subject} speaks in a loud booming voice.",
         ]),
     },
+    # 12-16 (asked for by a user: "something like that for color/texture"). Contrast is
+    # held so colour does not just turn into contrast, colour is held on texture.
+    "color_vivid": {
+        "file": "htc_color_vivid.safetensors",
+        "neg_label": "Muted / Desaturated",
+        "pos_label": "Vivid / Saturated",
+        "pairs": "\n".join([
+            "{subject} in a muted, desaturated scene with washed-out grey colours. ||| {subject} in a richly saturated scene with deep vivid colours, bold reds, saturated blues and glowing warm golds.",
+            "A dull, colourless, faded frame of {subject}. ||| A colour-rich frame of {subject} with lush saturated hues and strong colour separation.",
+            "{subject} graded in flat grey-beige tones. ||| {subject} graded in vibrant cinematic colour with saturated complementary hues.",
+            "{subject} in pale, bleached, low-saturation colours. ||| {subject} in bold, jewel-toned, high-saturation colours.",
+            "![contrast] {subject} lit with soft low contrast. ||| {subject} lit with harsh high contrast and deep black shadows.",
+            "![speech] {subject} keeps closed lips without speaking. ||| {subject} speaks in a loud booming voice.",
+        ]),
+    },
+    "texture_tactile": {
+        "file": "htc_texture_tactile.safetensors",
+        "neg_label": "Smooth / Airbrushed",
+        "pos_label": "Tactile / Textured",
+        "pairs": "\n".join([
+            "{subject} with smooth, airbrushed, plastic-looking skin and clean featureless surfaces. ||| {subject} with tactile real skin texture, visible pores and fine hairs, and richly textured surfaces.",
+            "A glossy, smooth, polished, CG-clean frame of {subject}. ||| A tactile, richly textured frame of {subject} with woven fabric threads, rough worn stone, scuffed leather and fine film grain.",
+            "{subject} in waxy, uniform, poreless rendering. ||| {subject} in gritty, detailed material texture with weathered surfaces and natural imperfections.",
+            "{subject} wearing smooth, flat, seamless clothing. ||| {subject} wearing clothing with visible weave, creases, stitching and worn texture.",
+            "![color] {subject} in muted, desaturated colours. ||| {subject} in vivid, saturated colours.",
+            "![contrast] {subject} lit with soft low contrast. ||| {subject} lit with harsh high contrast and deep black shadows.",
+            "![speech] {subject} keeps closed lips without speaking. ||| {subject} speaks in a loud booming voice.",
+        ]),
+    },
 }
 
 
@@ -171,6 +208,9 @@ def _dials_search_dirs() -> list[str]:
     comfy_dials = os.path.join(custom_nodes_dir, "ComfyUI-Dials", "dials")
     if os.path.isdir(comfy_dials):
         dirs.append(comfy_dials)
+    # The dials HTC ships, searched LAST: any dial a user mints (models/loras/dials)
+    # or installs keeps winning over the shipped copy of the same name.
+    dirs.append(SHIPPED_DIR)
     seen, out = set(), []
     for d in dirs:
         nd = os.path.normcase(os.path.abspath(d))
@@ -245,11 +285,13 @@ def resolve_axis_dial(axis: str) -> str | None:
         "life": ("htc_life.safetensors", "h3_life.safetensors"),
         "sound": ("htc_sound.safetensors", "h3_sound.safetensors"),
     }.get(ax, ())
-    for c in candidates:
-        p = resolve_dial_path(c)
-        if p:
-            return p
-    return None
+    found = [p for p in (resolve_dial_path(c) for c in candidates) if p]
+    # A dial the user minted or installed beats the copy HTC ships, whatever its name:
+    # with ComfyUI-Dials installed, Motion keeps reading its h3_motion (the user's
+    # tested pace, 12-16) rather than the shipped htc_motion.
+    shipped = os.path.normcase(os.path.abspath(SHIPPED_DIR))
+    own = [p for p in found if os.path.normcase(os.path.dirname(os.path.abspath(p))) != shipped]
+    return (own or found or [None])[0]
 
 
 def load_dial_file(path: str) -> tuple[str, torch.Tensor, str, dict[str, Any]]:
@@ -292,6 +334,13 @@ def load_dial_file(path: str) -> tuple[str, torch.Tensor, str, dict[str, Any]]:
             _DIAL_CACHE.clear()
         _DIAL_CACHE[ck] = val
     return val
+
+
+def axis_files() -> dict[str, str | None]:
+    """Built-in slider axis -> the dial file it would use (None = that slider does nothing)."""
+    return {ax: (os.path.basename(p) if p else None)
+            for ax in ("motion", "expression", "energy", "sound")
+            for p in (resolve_axis_dial(ax),)}
 
 
 def dial_catalog_info() -> list[dict[str, Any]]:
@@ -413,11 +462,35 @@ def _text_tags_wrapper(executor, x, timestep, context, transformer_options, *arg
     return executor(x, timestep, context, transformer_options, *args, **kwargs)
 
 
-def _make_block_text_hook(delta_f64: torch.Tensor, sign: float, prev_patch):
+def step_progress(transformer_options) -> float | None:
+    """This call's place in the sampling run, 0 (first step) .. <1, from core's
+    `sample_sigmas` + `sigmas`; None when either is missing."""
+    to = transformer_options or {}
+    ss, cur = to.get("sample_sigmas"), to.get("sigmas")
+    if ss is None or cur is None or not torch.is_tensor(ss) or ss.numel() < 2:
+        return None
+    try:
+        c = float(cur.reshape(-1)[0])
+        idx = int(torch.argmin((ss.reshape(-1).float().cpu() - c).abs()))
+    except Exception:  # noqa: BLE001
+        return None
+    return idx / float(ss.numel() - 1)
+
+
+def step_active(transformer_options, fraction: float | None) -> bool:
+    """True when a dial gated to the first `fraction` of the steps acts on this call
+    (fraction None = every step; unknown progress = act, never silently drop a dial)."""
+    if fraction is None:
+        return True
+    p = step_progress(transformer_options)
+    return True if p is None else p < float(fraction) - 1e-6
+
+
+def _make_block_text_hook(delta_f64: torch.Tensor, sign: float, prev_patch, fraction=None):
     def _hook(args: dict, orig: dict):
         to = args.get("transformer_options") or {}
         lay = args.get("layout") or to.get("minimax_h3_layout")
-        if lay is not None:
+        if lay is not None and step_active(to, fraction):
             args = dict(args)
             args["img"] = _add_text_span(args["img"], lay, delta_f64, sign,
                                          tags=to.get(TEXT_TAGS_OPT))
@@ -432,6 +505,7 @@ def apply_steering_dials(
     specs: list[tuple[Any, ...]],
     *,
     scope: str = SCOPE_MODES[0],
+    steps: str = STEP_MODES[0],
 ) -> tuple[Any, str]:
     """Clone `model` with stacked steering dials (and optional post-refiner `!`/Rack holds) applied cleanly.
 
@@ -463,7 +537,8 @@ def apply_steering_dials(
     labels: list[str] = []
 
     use_early = str(scope or "").startswith("blocks_0_24")
-    if use_early:
+    fraction = _STEP_FRACTION.get(str(steps or ""))
+    if use_early or fraction is not None:
         # blocks_0_24 is a pair of `double_block` patches; core calls a replaced block
         # with `attention=`, which an old KJNodes block forward cannot take.
         try:
@@ -471,10 +546,12 @@ def apply_steering_dials(
         except ImportError:
             from sparse_attn import block_forward_takes_attention as _bfta  # noqa: PLC0415
         if not _bfta(model):
-            print(f"[{TAG}] scope blocks_0_24 needs a newer ComfyUI-KJNodes (its patched H3 "
-                  "block forward has no `attention` argument); using all_blocks.", flush=True)
+            print(f"[{TAG}] scope blocks_0_24 / early steps need a newer ComfyUI-KJNodes (its patched H3 "
+                  "block forward has no `attention` argument); using all_blocks on every step.", flush=True)
             use_early = False
-    scope_tag = "blocks_0_24" if use_early else "all_blocks"
+            fraction = None
+    scope_tag = ("blocks_0_24" if use_early else "all_blocks") + (
+        "" if fraction is None else f", first {fraction:.0%} of steps")
 
     for nm, fp, strength, is_hold in combined_raw:
         seam, vec, sha16, _meta = load_dial_file(fp)
@@ -514,6 +591,7 @@ def apply_steering_dials(
     to = m.model_options.setdefault("transformer_options", {})
     to[RAW_OPT_KEY] = combined_raw
     to[OPT_KEY] = tuple(fp_records)
+    to[CFG_OPT_KEY] = (str(scope or SCOPE_MODES[0]), str(steps or STEP_MODES[0]))
 
     dm = getattr(getattr(m, "model", None), "diffusion_model", None)
     if dm is None:
@@ -531,7 +609,7 @@ def apply_steering_dials(
         if int(post_sum.numel()) != hidden_dim:
             raise ValueError(f"{TAG}: dial dim {int(post_sum.numel())} != model hidden_size {hidden_dim}")
         n_blocks = len(getattr(dm, "blocks", ()) or ())
-        if use_early and n_blocks > 25:
+        if (use_early or fraction is not None) and n_blocks > 25:
             # Strip any previous steering hooks if stacking multiple HTCSteeringDials nodes
             dit_rep = dict((to.get("patches_replace") or {}).get("dit") or {})
             prev0 = dit_rep.get(("double_block", 0))
@@ -540,12 +618,20 @@ def apply_steering_dials(
                 prev0 = prev0._htc_steering_inner
             if getattr(prev25, "_htc_steering_inner", None) is not None:
                 prev25 = prev25._htc_steering_inner
-            h0 = _make_block_text_hook(post_sum, +1.0, prev0)
-            h25 = _make_block_text_hook(post_sum, -1.0, prev25)
+            # The refined prompt is cached across steps, so a step-gated dial cannot sit on
+            # token_refiner: it rides the text rows from block 0 instead (all_blocks: never
+            # taken back; blocks_0_24: taken back at block 25), gated per call.
+            h0 = _make_block_text_hook(post_sum, +1.0, prev0, fraction)
             h0._htc_steering_inner = prev0  # type: ignore[attr-defined]
-            h25._htc_steering_inner = prev25  # type: ignore[attr-defined]
             m.set_model_patch_replace(h0, "dit", "double_block", 0)
-            m.set_model_patch_replace(h25, "dit", "double_block", 25)
+            if use_early:
+                h25 = _make_block_text_hook(post_sum, -1.0, prev25, fraction)
+                h25._htc_steering_inner = prev25  # type: ignore[attr-defined]
+                m.set_model_patch_replace(h25, "dit", "double_block", 25)
+            elif prev25 is not None:
+                m.set_model_patch_replace(prev25, "dit", "double_block", 25)
+            else:   # a stacked earlier blocks_0_24 node's take-back hook: nothing under it
+                ((to.get("patches_replace") or {}).get("dit") or {}).pop(("double_block", 25), None)
             if hasattr(m, "add_wrapper_with_key"):
                 import comfy.patcher_extension as _pe  # noqa: PLC0415
                 m.add_wrapper_with_key(_pe.WrappersMP.DIFFUSION_MODEL,
@@ -557,6 +643,93 @@ def apply_steering_dials(
             m.add_object_patch("diffusion_model.token_refiner.forward", _TokenRefinerShift(orig_tr_fwd, post_sum))
 
     return m, f"[{scope_tag}] " + ", ".join(labels)
+
+
+def strip_steering(model):
+    """A clone of `model` with every HTC steering dial taken off (LoRAs, attention
+    patches and anything else untouched). A model without dials comes back as is."""
+    to = (getattr(model, "model_options", None) or {}).get("transformer_options") or {}
+    if not to.get(RAW_OPT_KEY) and not to.get(OPT_KEY):
+        return model
+    m = model.clone()
+    to = m.model_options.setdefault("transformer_options", {})
+    for k in (RAW_OPT_KEY, OPT_KEY, CFG_OPT_KEY):
+        to.pop(k, None)
+    for name in ("diffusion_model.condition_proj.forward", "diffusion_model.token_refiner.forward"):
+        try:
+            cur = m.get_model_object(name)
+        except AttributeError:
+            continue
+        plain = _unwrap_module(cur)
+        if plain is not cur:
+            m.add_object_patch(name, plain)
+    dit = (to.get("patches_replace") or {}).get("dit")
+    if dit:
+        for key in (("double_block", 0), ("double_block", 25)):
+            hook = dit.get(key)
+            if hook is None or not hasattr(hook, "_htc_steering_inner"):
+                continue
+            inner = hook._htc_steering_inner
+            if inner is None:
+                dit.pop(key, None)
+            else:
+                dit[key] = inner
+    return m
+
+
+HOP_STEPS = {"early": STEP_MODES[1], "early50": STEP_MODES[1], "early_50": STEP_MODES[1],
+             "early33": STEP_MODES[2], "early_33": STEP_MODES[2], "all": STEP_MODES[0]}
+_HOP_AXES = ("motion", "expression", "energy", "sound", "life")
+
+
+def resolve_hop_dial(name: str) -> str | None:
+    """A per-hop tag name -> dial file. Axis names use the slider's own file; otherwise
+    an exact file name, `htc_<name>`, then the one dial whose name starts with it
+    (`sakuga` -> htc_sakuga_fx, `impact` -> htc_impact_contrast)."""
+    nm = str(name or "").strip().lower().replace(" ", "_")
+    if not nm:
+        return None
+    if nm in _HOP_AXES:
+        return resolve_axis_dial(nm)
+    stem = nm[:-12] if nm.endswith(".safetensors") else nm
+    for cand in (stem, "htc_" + stem):
+        p = resolve_dial_path(cand + ".safetensors")
+        if p:
+            return p
+    pool = sorted({os.path.basename(f) for f in list_dial_files()})
+    for pre in ("htc_" + stem, stem):
+        hits = [f for f in pool if f.lower().startswith(pre)]
+        if hits:
+            # an installed dial beats HTC's shipped copy of the same name
+            paths = [p for p in (resolve_dial_path(h) for h in hits) if p]
+            if paths:
+                return paths[0]
+    return None
+
+
+def apply_hop_dials(model, hop_dials: dict) -> tuple[Any, str]:
+    """The model for one hop: its `[dials: ...]` tag REPLACES the node's dials.
+    `hop_dials` = plan.parse_dials_tag output. Scope comes from the dials node (or
+    blocks_0_24); steps from the tag, else the node's."""
+    to = (getattr(model, "model_options", None) or {}).get("transformer_options") or {}
+    node_scope, node_steps = to.get(CFG_OPT_KEY) or (SCOPE_MODES[0], STEP_MODES[0])
+    base = strip_steering(model)
+    if hop_dials.get("off"):
+        return base, "dials off (neutral)"
+    specs, missing = [], []
+    for nm, strength in hop_dials.get("specs") or ():
+        p = resolve_hop_dial(nm)
+        if p is None:
+            missing.append(nm)
+            continue
+        specs.append((nm, p, float(strength)))
+    for nm in missing:
+        print(f"[{TAG}] hop dial '{nm}' SKIPPED: no dial file matches (mint it, or check the name)", flush=True)
+    steps = HOP_STEPS.get(str(hop_dials.get("steps") or ""), node_steps)
+    m, summary = apply_steering_dials(base, specs, scope=node_scope, steps=steps)
+    if missing:
+        summary += "; SKIPPED " + ", ".join(missing)
+    return m, summary
 
 
 _SET_LINE_RX = re.compile(r"([+-])\s*(\d+(?:\.\d+)?)?\s+(.+)")
@@ -668,7 +841,8 @@ def _encode_prompt_mean(clip, dm, text: str) -> torch.Tensor:
     tokens = clip.tokenize(text)
     cond = clip.encode_from_tokens_scheduled(tokens)
     qwen_states = cond[0][0]
-    dev = next(dm.condition_proj.parameters()).device
+    import comfy.model_management as mm  # noqa: PLC0415
+    dev = mm.get_torch_device()   # compute device (weights may live on the CPU under dynamic VRAM)
     dt = getattr(dm, "dtype", None) or qwen_states.dtype
     with torch.no_grad():
         refined = dm.preprocess_text_embeds(qwen_states.to(device=dev, dtype=dt))
@@ -728,7 +902,11 @@ def synthesize_dial_file(
     raw_states = {t: clip.encode_from_tokens_scheduled(clip.tokenize(t))[0][0] for t in unique_texts}
 
     mm.load_models_gpu([model])
-    dev = next(dm.condition_proj.parameters()).device
+    # The compute device, not the weights' home: under dynamic VRAM loading the
+    # parameters stay on the CPU and are cast per op, so a parameter's device sent
+    # the text states to the CPU and the int8 attention kernel (CUDA only) refused
+    # them ("q, k, and v must be on the same CUDA device", 12-16 dial mint).
+    dev = mm.get_torch_device()
     dt = getattr(dm, "dtype", None)
     mean_cache: dict[str, torch.Tensor] = {}
     with torch.no_grad():
@@ -850,6 +1028,8 @@ def _parse_rack_json(raw: str) -> list[tuple[str, str, float, bool]]:
         p = resolve_dial_path(fn)
         if p:
             out.append((os.path.splitext(os.path.basename(fn))[0], p, s, is_hold))
+        else:
+            print(f"[{TAG}] rack dial '{fn}' {s:+.2f} SKIPPED: file not found", flush=True)
     return out
 
 
@@ -869,6 +1049,7 @@ class _HTCSteeringDialsImpl:
         clip=None,
         rack_json: str = "[]",
         sound: float = 0.0,
+        dial_steps: str = STEP_MODES[0],
     ):
         specs: list[tuple[Any, ...]] = []
         notes: list[str] = []
@@ -895,19 +1076,28 @@ class _HTCSteeringDialsImpl:
             if p is not None:
                 specs.append((ax, p, s, False))
             else:
-                notes.append(f"{ax}: no .safetensors found (wire CLIP or run HTCMakeSteeringDial)")
+                # Loud: a slider that moves and does nothing is worse than no slider
+                # (12-16: Expression +1, Energy +1, Sound -0.5 all skipped silently).
+                msg = (f"{ax} {s:+.2f} SKIPPED: no htc_{ax}.safetensors found "
+                       f"(wire CLIP into this node once, or mint it with HTC Make Steering Dial)")
+                print(f"[{TAG}] {msg}", flush=True)
+                notes.append(msg)
 
         if mood_dial and mood_dial != NONE and abs(float(mood_strength or 0.0)) >= 1e-5:
             mp = resolve_dial_path(mood_dial)
             if mp:
                 specs.append((os.path.splitext(os.path.basename(mood_dial))[0], mp, float(mood_strength), False))
             else:
-                notes.append(f"missing dial '{mood_dial}'")
+                msg = f"extra dial '{mood_dial}' SKIPPED: file not found"
+                print(f"[{TAG}] {msg}", flush=True)
+                notes.append(msg)
 
         specs.extend(_parse_rack_json(rack_json))
-        patched, summary = apply_steering_dials(model, specs, scope=scope)
+        patched, summary = apply_steering_dials(model, specs, scope=scope, steps=dial_steps)
+        if specs:
+            print(f"[{TAG}] {summary}", flush=True)
         if notes:
-            summary = summary + " | " + "; ".join(notes)
+            summary = "; ".join(notes) + " | " + summary
         return (patched, summary)
 
 
@@ -999,6 +1189,16 @@ class HTCSteeringDials(io.ComfyNode, _HTCSteeringDialsImpl):
                     step=0.05,
                     tooltip="Acoustic & foley richness steering (-2.5 hushed quiet air <-> +2.5 vivid crisp foley). Auto-synthesizes htc_sound.safetensors if CLIP is wired; pair with All-50 scope and prompt overall_soundscape for strongest audio shift.",
                 ),
+                io.Combo.Input(
+                    'dial_steps',
+                    options=list(STEP_MODES),
+                    default=STEP_MODES[0],
+                    optional=True,
+                    tooltip="When in sampling the dials act. all = every step. early 50% = only the first half "
+                        "of the steps, where H3 decides motion, layout and camera: keeps the pace and energy a "
+                        "dial buys while the plain prompt finishes detail, particles, lips and sound (stacked "
+                        "dials otherwise thin the sound and drift off the shot list). early 33% = lighter still.",
+                ),
             ],
             outputs=[
                 io.Model.Output(display_name='model'),
@@ -1084,9 +1284,9 @@ class HTCMakeSteeringDial(io.ComfyNode, _HTCMakeSteeringDialImpl):
                 ),
                 io.Combo.Input(
                     'recipe',
-                    options=["custom", "motion", "expression", "energy", "life", "sound", "crisp_lineart", "sakuga_fx", "camera_kinetic", "impact_contrast"],
+                    options=["custom", "motion", "expression", "energy", "life", "sound", "crisp_lineart", "sakuga_fx", "camera_kinetic", "impact_contrast", "color_vivid", "texture_tactile"],
                     default="expression",
-                    tooltip="Pick a built-in contrast recipe (motion, expression, energy, life, sound, crisp_lineart, sakuga_fx, camera_kinetic, impact_contrast) or custom to use pairs_text below.",
+                    tooltip="Pick a built-in contrast recipe (motion, expression, energy, life, sound, crisp_lineart, sakuga_fx, camera_kinetic, impact_contrast, color_vivid, texture_tactile) or custom to use pairs_text below.",
                 ),
                 io.String.Input(
                     'dial_name',

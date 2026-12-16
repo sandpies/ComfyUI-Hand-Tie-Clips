@@ -91,6 +91,7 @@ from . import audio_lock as _alock
 from . import dialogue_lock as _dlg
 from . import planner as _planner
 from . import refine_blend as _rblend
+from . import steering_dials as _sdials
 from . import tiled_upsampler as _tu
 from . import upsample_ic as _ic
 from . import token_lora as _tl
@@ -10282,6 +10283,9 @@ class _HandTieClipsImpl:
                 if _ab_hop:
                     hop_payload["antiburn"] = [str(antiburn_name), ANTIBURN_STRENGTH,
                                                ANTIBURN_PLAIN_STEPS, "no_refine"]
+                # A hop's own [dials: ...] changes its model past what model_fp saw.
+                if shot.get("dials") and not ht and not windowed:
+                    hop_payload["dials"] = json.dumps(shot["dials"], sort_keys=True)
                 return hop_payload, pin_mech_pred, _ab_hop
 
         def _prewarm_specs(specs_list):
@@ -10317,6 +10321,15 @@ class _HandTieClipsImpl:
         defer_last_decode = bool(boost_pass_on and not tone_on and not anchor_on
                                  and not ht and not swap and not windowed)
         deferred_decodes = []   # {"latent", "end", "n"}: decoded for real if the 2nd pass does not land
+        # Per-hop steering dials (12-16): a beat's `[dials: ...]` tag replaces the
+        # HTCSteeringDials node's dials for that hop only. One patched clone per
+        # distinct tag; the run's own model comes back after the loop.
+        _base_model = model
+        _hop_dial_models = {}
+        if any((sh or {}).get("dials") for sh in (shots or [])) and (windowed or ht):
+            print(f"[{TAG}] WARNING: per-hop [dials: ...] tags are ignored under "
+                  f"{'sand_tie' if windowed else 'hand_tie'} (one sampling for the whole take); "
+                  f"the dials node's settings apply to every hop.", flush=True)
         for i, block in enumerate(blocks):
             _hop_deferred = False   # this hop's frames are a stand-in (see defer_last_decode)
             mm.throw_exception_if_processing_interrupted()
@@ -10330,6 +10343,15 @@ class _HandTieClipsImpl:
             _compiled_specs[i] = _sp
             block = _sp["block"]
             shot = _sp["shot"]
+            _hd = (shot or {}).get("dials") if not (windowed or ht) else None
+            if _hd:
+                _hd_key = json.dumps(_hd, sort_keys=True)
+                if _hd_key not in _hop_dial_models:
+                    _hop_dial_models[_hd_key] = _sdials.apply_hop_dials(_base_model, _hd)
+                model, _hd_sum = _hop_dial_models[_hd_key]
+                print(f"[{TAG}] hop {i + 1} dials: {_hd_sum}", flush=True)
+            else:
+                model = _base_model
             hop_length = _sp["hop_length"]
             _xtra = _sp["_xtra"]
             _lead = int(_sp.get("_lead") or 0)
@@ -12169,6 +12191,7 @@ class _HandTieClipsImpl:
             del imgs, wav, audio
             pbar.update(1)
 
+        model = _base_model   # per-hop dials end with the hop loop
         if previs_only:
             _imgs = torch.cat([m[0] for m in ht_previs_media], dim=0)
             _sr = int(ht_previs_media[0][2])

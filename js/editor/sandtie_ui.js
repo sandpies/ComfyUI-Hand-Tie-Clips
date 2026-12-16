@@ -6,6 +6,7 @@
  *   3. SWAP's optional Speech/Accent/Style extras (`mountSwapExtras`)
  */
 import { el, button, widgetByName } from "./widget_utils.js";
+import { buildStyleControls, pushStyle } from "./steer_style.js";
 // Writer backends this pack starts and stops itself (llm.SERVER_EXES).
 const HTC_STARTABLE = new Set(["ninfer", "basalt"]);
 
@@ -1639,8 +1640,10 @@ function createSandTieCore(node, {
             w.value = val;
             try { w.callback?.(val, stNode.graph?.canvas, stNode); } catch (_) {}
         }
+        const styleTxt = pushStyle(stNode, flavors.style_dials || {}, flavors.steering_steps || "all");
         stNode._htcSteeringPaint?.();
         stNode.graph?.setDirtyCanvas?.(true, true);
+        if (announce) say(`Style: ${styleTxt}.`, "hint");
         if (announce) say(`Synced Motion=${motV >= 0 ? "+" : ""}${motV.toFixed(2)}, Expr=${expV >= 0 ? "+" : ""}${expV.toFixed(2)}, Energy=${enV >= 0 ? "+" : ""}${enV.toFixed(2)}, Sound=${sndV >= 0 ? "+" : ""}${sndV.toFixed(2)} onto HTCSteeringDials.`, "hint");
         return true;
     }
@@ -1810,7 +1813,12 @@ function createSandTieCore(node, {
     const auxRow = el("div", "h3st-aux-row");
     auxRow.append(talkGrp, soundGrp, povGrp, scopeGrp);
     if (!standalone) auxRow.appendChild(linkPrevLbl);
-    perfBox.append(perfHead, perfGrid, auxRow);
+    const styleRow = buildStyleControls(el,
+        () => flavors.style_dials || {},
+        (m) => { flavors.style_dials = m; persistFlavors(); if (flavors.steering_bind) syncSteeringNode(); },
+        () => flavors.steering_steps || "all",
+        (v) => { flavors.steering_steps = v; persistFlavors(); if (flavors.steering_bind) syncSteeringNode(); });
+    perfBox.append(perfHead, perfGrid, auxRow, styleRow);
 
     const spacerTool = el("span");
     spacerTool.style.flex = "1 1 auto";
