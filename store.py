@@ -357,9 +357,65 @@ class HopStore:
         return os.path.join(self.root, key + ext)
 
     def has(self, key):
+        """A full entry (frames on disk). Latent-only entries are not: every
+        reader that needs pixels sees them as a miss and renders the hop."""
         self._drain()
         return all(os.path.exists(self._p(key, e))
                    for e in (VIDEO_EXT, AUDIO_EXT, META_EXT))
+
+    def has_latent(self, key):
+        """Sound, meta and the sampler latent are on disk (full or latent-only)."""
+        self._drain()
+        return all(os.path.exists(self._p(key, e))
+                   for e in (AUDIO_EXT, META_EXT, LATENT_EXT))
+
+    # -- latent-only entries (12-16) --------------------------------------
+    # Under the upscale 2nd pass the last hop's pass-1 pixels are never
+    # delivered: the 2nd pass re-draws from the latent and replaces them. The
+    # hop is cached as latent + sound + meta (no FFV1 frames), which is all a
+    # later 2nd-pass run reads. has() stays False for it, so anything that
+    # needs the frames renders the hop again and writes a full entry.
+    def put_latent(self, key, wav, sr, meta, latent, frames, height, width):
+        """-> True when written. No latent = nothing worth caching."""
+        self._drain()
+        packed = _latent_to_flat(latent) if latent is not None else None
+        if packed is None:
+            print(f"[{TAG}] hop {key[:8]}: latent not representable; the hop "
+                  "is not cached (latent-only entry)", flush=True)
+            return False
+        try:
+            os.remove(self._p(key, VIDEO_EXT))   # a stale full entry under this key
+        except OSError:
+            pass
+        flat, st_meta = packed
+        tmp = self._p(key, LATENT_EXT + ".part")
+        _st_save(flat, tmp, metadata=st_meta)
+        os.replace(tmp, self._p(key, LATENT_EXT))
+        np.save(self._p(key, AUDIO_EXT),
+                wav.detach().cpu().contiguous().numpy().astype(np.float32))
+        info = dict(meta or {})
+        info.update({"frames": int(frames), "height": int(height), "width": int(width),
+                     "sample_rate": int(sr), "fps": self.fps, "latent_only": True,
+                     "written": time.time()})
+        with open(self._p(key, META_EXT), "w", encoding="utf-8") as fh:
+            json.dump(info, fh, indent=1)
+        return True
+
+    def get_latent_only(self, key):
+        """(stand-in frames, wav, sample_rate, latent) without reading any frames,
+        or None. The stand-in is one black frame expanded to the entry's length
+        (no memory): only for callers whose pixels are replaced downstream."""
+        if not self.has_latent(key):
+            return None
+        info = self.meta(key)
+        latent = self._get_latent(key)
+        if info is None or latent is None:
+            return None
+        n, hgt, wid = int(info["frames"]), int(info["height"]), int(info["width"])
+        imgs = torch.zeros((1, hgt, wid, 3), dtype=torch.float32).expand(n, hgt, wid, 3)
+        wav = torch.from_numpy(np.load(self._p(key, AUDIO_EXT)))
+        os.utime(self._p(key, META_EXT), None)  # LRU touch
+        return imgs, wav, int(info["sample_rate"]), latent
 
     # -- write ------------------------------------------------------------
     def put(self, key, imgs, wav, sr, meta=None, latent=None, background=False):
@@ -694,15 +750,27 @@ class HopStore:
     def entries(self):
         self._drain()
         out = []
-        for fn in os.listdir(self.root):
-            if not fn.endswith(VIDEO_EXT):
-                continue
-            key = fn[: -len(VIDEO_EXT)]
+        names = os.listdir(self.root)
+        have_video = {fn[: -len(VIDEO_EXT)] for fn in names if fn.endswith(VIDEO_EXT)}
+        # Latent-only entries (put_latent) have no .mkv: listed by their latent
+        # so the sweep can evict them too. Pending take latents end in
+        # PENDING_EXT and are not entries.
+        latent_only = {fn[: -len(LATENT_EXT)] for fn in names
+                       if fn.endswith(LATENT_EXT) and not fn.endswith(self.PENDING_EXT)
+                       and fn[: -len(LATENT_EXT)] not in have_video
+                       and fn[: -len(LATENT_EXT)] + META_EXT in names}
+        for key in sorted(have_video) + sorted(latent_only):
+            main = VIDEO_EXT if key in have_video else LATENT_EXT
             try:
-                st = os.stat(self._p(key, VIDEO_EXT))
+                st = os.stat(self._p(key, main))
             except OSError:
                 continue
-            size = st.st_size
+            if main == LATENT_EXT:
+                try:
+                    st = os.stat(self._p(key, META_EXT))   # LRU touch lands here
+                except OSError:
+                    continue
+            size = 0 if main == LATENT_EXT else st.st_size
             for e in (AUDIO_EXT, META_EXT, LATENT_EXT, LEGACY_LATENT_EXT):
                 try:
                     size += os.path.getsize(self._p(key, e))

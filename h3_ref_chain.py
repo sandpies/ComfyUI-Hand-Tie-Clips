@@ -2823,6 +2823,39 @@ def _decode_av(video_vae, audio_vae, latent, skip_audio=False):
     return imgs, audio
 
 
+def _grid_frames(latent, height, width):
+    """Frames the H3 video VAE returns for this hop latent, when it sits on the
+    17k+5 grid (T = 5k+2) at this canvas size (x16); else None."""
+    try:
+        parts = _latents.from_dict(latent)
+        if not parts or len(parts) < 2:
+            return None
+        v = _stream_5d(parts[0])
+        t, h, w = int(v.shape[2]), int(v.shape[3]), int(v.shape[4])
+    except Exception:  # noqa: BLE001
+        return None
+    if t < 2 or (t - 2) % 5 or (h * 16, w * 16) != (int(height), int(width)):
+        return None
+    return ((t - 2) // 5) * 17 + 5
+
+
+def _decode_audio_only(audio_vae, latent, height, width):
+    """The upscale 2nd pass replaces the last hop's pass-1 frames, so only its
+    sound is decoded. -> (stand-in frames, audio) or None (decode normally).
+    The stand-in is one black frame expanded to the decoded length: no memory,
+    never delivered (a 2nd pass that does not run decodes the hop for real)."""
+    if audio_vae is None or not isinstance(latent, dict):
+        return None
+    nf = _grid_frames(latent, height, width)
+    if nf is None:
+        return None
+    a_lat = {k: v for k, v in latent.items() if k != "_vae_prefix"}
+    audio = vae_decode_audio(audio_vae, a_lat)
+    imgs = torch.zeros((1, int(height), int(width), 3), dtype=torch.float32).expand(
+        nf, int(height), int(width), 3)
+    return imgs, audio
+
+
 def _resample_wav(wav, src_sr, dst_sr):
     src_sr, dst_sr = int(src_sr), int(dst_sr)
     if src_sr == dst_sr:
@@ -3585,6 +3618,19 @@ def _apply_upsample_sharpness(settings, sharpness):
     if n == _tu.SHARPNESS and (settings is None or "sharpness" not in settings):
         return settings
     return dict(settings or {}, sharpness=n)
+
+
+FACE_PASS_MODES = ("auto", "on", "off")
+
+
+def _apply_face_pass(settings, face_pass):
+    """The node's face_pass widget -> the settings the upsample reads. auto leaves
+    the settings as they are (a wired settings node still decides; unwired = auto);
+    on/off win over the settings node."""
+    v = str(face_pass or "auto")
+    if v not in FACE_PASS_MODES or v == "auto":
+        return settings
+    return dict(settings or {}, face_pass=v)
 
 
 def _resolve_regen2k_lora(val):
@@ -7029,6 +7075,7 @@ class _HandTieClipsImpl:
             audio_model=None,
             upsample_settings=None, cache_location="temp", tone_lock=WT_TONE_DEFAULT,
             upsample_steps=UPSAMPLE_STEPS[0], upsample_sharpness=_tu.SHARPNESS, extend_video_file="",
+            face_pass="auto",
             unique_id=None):
         # Every argument, as called: the hand_tie previs-first pass re-runs this
         # same call with dry_run=previs before any hop renders.
@@ -8154,6 +8201,7 @@ class _HandTieClipsImpl:
                     upsample_settings, upsample_steps, regen2k_on)
                 upsample_settings = _apply_upsample_sharpness(
                     upsample_settings, upsample_sharpness)
+                upsample_settings = _apply_face_pass(upsample_settings, face_pass)
                 _ud = float(upsample_denoise)
                 if _ud <= 0.0:
                     print(f"[{TAG}] upsample_denoise 0: no re-draw, the enlarged "
@@ -10261,7 +10309,16 @@ class _HandTieClipsImpl:
             _prewarm_specs(_w_specs)
 
         assembled = []
+        # Upscale 2nd pass (12-16): the 2nd pass re-draws from the hop latents
+        # and replaces the pass-1 film, so the LAST hop's pass-1 frames are never
+        # delivered (no later hop pins on them). Only its sound is decoded, and it
+        # is cached latent-only. Off whenever something reads those frames:
+        # tone/anchor (the 2nd pass's master), hand_tie, swap, sand_tie windows.
+        defer_last_decode = bool(boost_pass_on and not tone_on and not anchor_on
+                                 and not ht and not swap and not windowed)
+        deferred_decodes = []   # {"latent", "end", "n"}: decoded for real if the 2nd pass does not land
         for i, block in enumerate(blocks):
+            _hop_deferred = False   # this hop's frames are a stand-in (see defer_last_decode)
             mm.throw_exception_if_processing_interrupted()
             _dlg_hop = None
             _dlg_open = []      # hand_tie: hop-clock windows the lock leaves to the previs
@@ -10730,7 +10787,16 @@ class _HandTieClipsImpl:
                         print(f"[{TAG}] hop {i + 1} is locked but has no cached "
                               f"render yet; rendering it once", flush=True)
                 hop_keys.append(hop_key)
-                cached = hop_store.get(hop_key)
+                # The last hop under the upscale 2nd pass needs only latent +
+                # sound: served without reading its frames (full or latent-only).
+                cached = (hop_store.get_latent_only(hop_key)
+                          if (defer_last_decode and i == n - 1) else None)
+                if cached is not None:
+                    _hop_deferred = True
+                    print(f"[{TAG}] hop {i + 1}: cache hit served from its latent "
+                          "(upscale 2nd pass re-draws it; frames not read)", flush=True)
+                else:
+                    cached = hop_store.get(hop_key)
                 if (cached is not None and locked_served
                         and tuple(cached[0].shape[1:3]) != (int(height), int(width))):
                     # A lock outranks the content key, not the canvas. Served at
@@ -10742,6 +10808,7 @@ class _HandTieClipsImpl:
                           f"run is {int(width)}x{int(height)}; rendering it again at "
                           f"this size", flush=True)
                     cached = None
+                    _hop_deferred = False
                     locked_served = False
                     hop_key = content_key
                     hop_keys[-1] = hop_key
@@ -10768,6 +10835,8 @@ class _HandTieClipsImpl:
                 _ht_pre_ref2va.pop(i, None)
                 imgs, wav, sr, cached_latent = cached
                 audio = {"waveform": wav, "sample_rate": sr}
+                if _hop_deferred:
+                    deferred_decodes.append({"latent": dict(cached_latent)})
                 # Carry the stored sampler latent forward exactly as a render
                 # would. Without this the next hop sees no latent, predicts the
                 # AddGuide fallback, and its key stops matching what is on disk
@@ -11588,8 +11657,20 @@ class _HandTieClipsImpl:
                             sampled, _mean_ref[0], _ht.SEAMFIX_ANCHOR_STRENGTH_V2,
                             skip=(_ht.SEAMFIX_ANCHOR_SKIP if _seam_prev else 0),
                             ramp=(_ht.SEAMFIX_ANCHOR_RAMP if _seam_prev else 0))
-                imgs, audio = _decode_av(vae, audio_vae, sampled)
-                imgs = imgs.contiguous().cpu()
+                _dv = None
+                if defer_last_decode and i == n - 1 and not _lead:
+                    _fallback_lat = dict(sampled)   # _vae_prefix kept for a real decode
+                    _dv = _decode_audio_only(audio_vae, sampled, height, width)
+                if _dv is not None:
+                    imgs, audio = _dv
+                    _hop_deferred = True
+                    deferred_decodes.append({"latent": _fallback_lat})
+                    print(f"[{TAG}] hop {i + 1}: pass-1 frames not decoded (the upscale "
+                          f"2nd pass re-draws them from the latent); sound decoded, "
+                          f"{int(imgs.shape[0])} frames", flush=True)
+                else:
+                    imgs, audio = _decode_av(vae, audio_vae, sampled)
+                    imgs = imgs.contiguous().cpu()
                 wav = audio["waveform"].contiguous().cpu()
                 sr = int(audio["sample_rate"])
                 if _lead:
@@ -11728,19 +11809,28 @@ class _HandTieClipsImpl:
                     # `prev_key` is the hop this one was generated against.
                     # A locked hop is served by pointer whatever its key, so
                     # this is the only record of which join it belongs to.
-                    hop_store.put(hop_key, imgs, wav, sr,
-                                  {"hop": i + 1, "of": n, "block": block[:400],
-                                   "pin_mech": pin_mech_used,
-                                   "prev_key": None if (hop_restart or ht) else prev_key,
-                                   **({"ht_windows": [hop_payload["head"], hop_payload["tail"]],
-                                       "ht_previs_key": ht_previs_keys.get(ht_pos[i][0])}
-                                      if ht else {})},
-                                  latent=this_sampled, background=True)
-                    hop_store.set_pointer(
-                        str(shot.get("id") or f"shot{i + 1}"), hop_key)
+                    _put_meta = {"hop": i + 1, "of": n, "block": block[:400],
+                                 "pin_mech": pin_mech_used,
+                                 "prev_key": None if (hop_restart or ht) else prev_key,
+                                 **({"ht_windows": [hop_payload["head"], hop_payload["tail"]],
+                                     "ht_previs_key": ht_previs_keys.get(ht_pos[i][0])}
+                                    if ht else {})}
+                    if _hop_deferred:
+                        # No frames to store (not decoded): latent + sound only.
+                        _put_ok = hop_store.put_latent(
+                            hop_key, wav, sr, _put_meta, this_sampled,
+                            int(imgs.shape[0]), int(imgs.shape[1]), int(imgs.shape[2]))
+                    else:
+                        hop_store.put(hop_key, imgs, wav, sr, _put_meta,
+                                      latent=this_sampled, background=True)
+                        _put_ok = True
+                    if _put_ok:
+                        hop_store.set_pointer(
+                            str(shot.get("id") or f"shot{i + 1}"), hop_key)
                     # Go on with what a hit returns: a chained hand-tie section
                     # keys its previs on this hop's frames.
-                    imgs, wav = _store.as_stored(imgs, wav)
+                    if not _hop_deferred:
+                        imgs, wav = _store.as_stored(imgs, wav)
 
             # Tone compensation, at the one point both the render and the
             # cache-hit paths have converged.
@@ -12014,7 +12104,11 @@ class _HandTieClipsImpl:
             # The join, as two pictures: the previous hop's last delivered frame
             # and this hop's first. Sent together so the panel can show the
             # actual seam rather than one frame per hop.
-            seam_frame = imgs[0] if (i > 0 or extend_on) else None
+            seam_frame = imgs[0] if ((i > 0 or extend_on) and not _hop_deferred) else None
+            if _hop_deferred and deferred_decodes:
+                # Where the stand-in landed in the master: frames [end - n, end),
+                # taken from the decode's last n frames.
+                deferred_decodes[-1].update(end=int(write_pos), n=int(keep_n))
             # Overlap tail for Qwen; full sampler latent for Motion-Context.
             tail_n = overlap_n if overlap_n else 1
             prev_imgs = imgs[-tail_n:].clone()
@@ -12045,7 +12139,7 @@ class _HandTieClipsImpl:
             prev_key = hop_key
             _push_preview(
                 unique_id, f"hop {i + 1}/{n} done",
-                frame=prev_imgs[-1], hop=i + 1, total=n,
+                frame=(None if _hop_deferred else prev_imgs[-1]), hop=i + 1, total=n,
                 pin_mech=(pin_mech_used if (i > 0 or extend_on) else None),
                 frac=(write_pos / float(total_frames) if total_frames else None),
                 seam_frame=seam_frame,
@@ -12264,6 +12358,7 @@ class _HandTieClipsImpl:
                         out_hops=_boost_out_hops)
                     master_imgs = _b_imgs
                     del _b_imgs
+                    deferred_decodes = []   # the 2nd pass landed: stand-ins are gone
                     upsample_note = f"2nd pass {_b_note}"
                     print(f"[{TAG}] {upsample_note}", flush=True)
                     if real_upsample_on and _boost_out_hops:
@@ -12378,6 +12473,20 @@ class _HandTieClipsImpl:
                 import gc as _gc  # noqa: PLC0415
                 _gc.collect()
                 mm.soft_empty_cache()
+        # defer_last_decode: the 2nd pass did not replace the film (it failed, or
+        # never ran), so the hop decoded as sound only gets its frames now. Never
+        # deliver the black stand-in.
+        if deferred_decodes and master_imgs is not None:
+            for _dd in deferred_decodes:
+                if "end" not in _dd:
+                    continue
+                _ri, _ = _decode_av(vae, audio_vae, dict(_dd["latent"]), skip_audio=True)
+                _e, _nn = int(_dd["end"]), int(_dd["n"])
+                master_imgs[_e - _nn:_e] = _ri[-_nn:].to(master_imgs.dtype).cpu()
+                del _ri
+            print(f"[{TAG}] upscale 2nd pass did not replace the film: decoded the "
+                  f"{len(deferred_decodes)} hop(s) whose frames were skipped", flush=True)
+            deferred_decodes = []
         # lengths[0], not `length`: when every shot overrides duration to the
         # same value the set is still size 1, but `length` is the chain default.
         span = str(lengths[0]) if len(set(lengths)) == 1 else "/".join(str(v) for v in lengths)
@@ -13725,6 +13834,18 @@ class HandTieClips(io.ComfyNode, _HandTieClipsImpl):
                                 "continuation of its last frames + audio, and the output is the "
                                 "clip followed by the new hops. Empty = off. Needs pin_mech "
                                 "motion_context (or auto) and tone_compensate off.",
+                ),
+                # APPENDED 2026-12-16, LAST widget (after extend_video_file).
+                io.Combo.Input(
+                    'face_pass',
+                    options=list(FACE_PASS_MODES),
+                    optional=True,
+                    default="auto",
+                    tooltip="Small-face close-ups in the upsample: faces too small for the main "
+                                "re-draw are cut out, re-drawn as close-ups and blended back. "
+                                "auto = with Regen2K, not with ic (ic keeps the draft's faces). "
+                                "on = also with ic. off = never. on/off override a wired "
+                                "upsample_settings node; auto leaves it to that node.",
                 ),
             ],
             outputs=[
