@@ -48,7 +48,7 @@ const CSS = `
 .htcsd-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; align-items: start; }
 .htcsd-col { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .htcsd-row {
-    display: grid; grid-template-columns: 18px minmax(88px, 1fr) 1.2fr 44px 22px;
+    display: grid; grid-template-columns: 18px minmax(80px, 1fr) minmax(60px, 1.15fr) 44px auto;
     align-items: center; gap: 5px; padding: 4px 6px;
     background: var(--sd-panel); border: 1px solid var(--sd-border-soft); border-radius: 3px;
 }
@@ -436,14 +436,18 @@ function mountSteeringDialsNode(node) {
     moodSel.title = "Quick additional .safetensors dial";
     moodSel.addEventListener("change", () => { commit(wMood, moodSel.value); updatePushAndMap(); syncAxisSelects(); });
 
-    const addRackBtn = button("+ Rack Dial", "Add another .safetensors steering dial row", () => {
-        const first = dialCatalog.find((d) => !readRack().some((r) => r.file === d.file))?.file
-            || (wMood?.options?.values || []).find((x) => x && x !== "None")
+    const addRackBtn = button("+ Rack Dial", "Add the selected Extra dial (or next unused .safetensors dial) as a rack row", () => {
+        const cur = readRack();
+        const chosen = (moodSel.value && moodSel.value !== "None" && !cur.some((r) => r.file === moodSel.value))
+            ? moodSel.value
+            : "";
+        const pick = chosen
+            || dialCatalog.find((d) => !cur.some((r) => r.file === d.file))?.file
+            || (wMood?.options?.values || []).find((x) => x && x !== "None" && !cur.some((r) => r.file === x))
             || "";
-        if (!first) return;
-        const next = readRack();
-        next.push({ file: first, strength: 0.5, on: true, solo: false, hold: false });
-        writeRack(next);
+        if (!pick) return;
+        cur.push({ file: pick, strength: 0.5, on: true, solo: false, hold: false });
+        writeRack(cur);
         paint();
     }, "htcsd-btn");
 
