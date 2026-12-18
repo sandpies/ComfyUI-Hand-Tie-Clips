@@ -305,6 +305,115 @@ class Session:
         self._w = {}
         self._gw = {}
         self._pad_idx = None
+        self._h = {}      # block -> weakref to the tensor norm1 made (the attention input h)
+        self._fp = {}     # block -> (sorted row keys, their rows, ambiguous keys) of h
+        self._cat = {}    # (block, device) -> strength class per row
+        self._fp_w = {}
+
+    # rows by what they ARE: any attention node (core sparse attention, H3-SLA
+    # streaming, Light/Heavy reorders, VSA pads) feeds qkv_proj rows of h, the
+    # tensor this block's norm1 made and modulated in place. A view of h is
+    # placed by its memory offset; a copy is matched to h's rows by content and
+    # checked bit for bit. Nothing is guessed: what cannot be proven refuses.
+    def _norm1_hook(self, idx):
+        def hook(mod, inputs, out):
+            self._fp.clear()
+            if isinstance(out, torch.Tensor) and out.dim() == 2 and out.shape[0] == self.seq_len:
+                self._h[idx] = weakref.ref(out)
+            else:
+                self._h.pop(idx, None)
+            return None
+        return _nocompile(hook)
+
+    def _keys(self, t):
+        """Exact 64-bit content key per row (two integer-weighted sums of the
+        raw bits, no overflow, order-independent; -0 reads as +0)."""
+        if t.dtype in (torch.bfloat16, torch.float16):
+            bits, ib, mask = 16, torch.int16, 0xFFFF
+        elif t.dtype == torch.float32:
+            bits, ib, mask = 32, torch.int32, 0xFFFFFFFF
+        else:
+            return None
+        hid = int(t.shape[1])
+        wk = (hid, bits, t.device)
+        w = self._fp_w.get(wk)
+        if w is None:
+            hi = 1 << max(8, min(31, 61 - bits - hid.bit_length()))
+            g = torch.Generator().manual_seed(0x48544321 + hid)
+            w = torch.randint(1, hi, (2, hid), generator=g, dtype=torch.int64).to(t.device)
+            self._fp_w[wk] = w
+        keys = torch.empty(t.shape[0], dtype=torch.int64, device=t.device)
+        for a in range(0, t.shape[0], 2048):
+            b = (t[a:a + 2048] + 0).view(ib).to(torch.int64) & mask
+            keys[a:a + 2048] = (b * w[0]).sum(1) ^ ((b * w[1]).sum(1) << 1)
+        return keys
+
+    def _row_class(self, idx, device):
+        """Rows with the same class get the same strengths from every LoRA here."""
+        ck = (idx, device)
+        c = self._cat.get(ck)
+        if c is None:
+            cuts = {0, self.seq_len}
+            g = self.grouped.get((idx, "attn.qkv_proj"))
+            if g is not None:
+                for op in g[2]:
+                    cuts.update((int(op[1]), int(op[2])))
+            for _A, _B, _sc, spans in self.items.get((idx, "attn.qkv_proj"), ()):
+                for a, b, _s in spans:
+                    cuts.update((int(a), int(b)))
+            bnd = torch.tensor(sorted(cuts), dtype=torch.int64, device=device)
+            c = torch.searchsorted(bnd, torch.arange(self.seq_len, device=device), right=True)
+            self._cat[ck] = c
+        return c
+
+    def _place_in_h(self, idx, tgt, x, n):
+        ref = self._h.get(idx)
+        h = ref() if ref is not None else None
+        if h is None or x is None or x.dim() != 2 or x.shape[1] != h.shape[1]:
+            return None
+        hid = int(h.shape[1])
+        if (x.dtype == h.dtype and h.stride() == (hid, 1)
+                and (n == 1 or x.stride() == (hid, 1))):
+            try:
+                same = x.untyped_storage().data_ptr() == h.untyped_storage().data_ptr()
+            except Exception:  # noqa: BLE001
+                same = False
+            if same:
+                off = x.storage_offset() - h.storage_offset()
+                if off >= 0 and off % hid == 0 and off // hid + n <= self.seq_len:
+                    return ("slice", off // hid)
+        where = f"blocks.{idx}.{tgt} got {n} rows of {self.seq_len}"
+        if x.dtype != h.dtype:
+            raise RuntimeError(f"{TAG}: {where} in {x.dtype}, the block input is {h.dtype}: "
+                               f"another node casts rows before this layer, their places cannot be proven")
+        ent = self._fp.get(idx)
+        if ent is None:
+            keys = self._keys(h)
+            if keys is None:
+                raise RuntimeError(f"{TAG}: {where}: rows in {h.dtype} cannot be matched")
+            ks, order = torch.sort(keys)
+            cls = self._row_class(idx, h.device)[order]
+            clash = (ks[1:] == ks[:-1]) & (cls[1:] != cls[:-1])
+            ent = (ks, order, ks[1:][clash])
+            self._fp[idx] = ent
+        ks, order, amb = ent
+        kx = self._keys(x)
+        pos = torch.searchsorted(ks, kx).clamp_(max=ks.numel() - 1)
+        found = ks[pos] == kx
+        sel = torch.where(found, order[pos], torch.full_like(pos, -1))
+        if not bool(found.all()):
+            # a LoRA adds nothing to an all-zero row (VSA pads): strength 0
+            if not bool((x[~found] == 0).all()):
+                raise RuntimeError(f"{TAG}: {where} that are not rows of this block's input: "
+                                   f"another node changed them before this layer, their places cannot be proven")
+        hit = found.nonzero().squeeze(1)
+        if amb.numel() and bool(torch.isin(kx[hit], amb).any()):
+            raise RuntimeError(f"{TAG}: {where}; some are identical to rows that need other "
+                               f"strengths, so their places cannot be proven")
+        xs = x if hit.numel() == n else x[hit]
+        if not torch.equal(xs, h[sel[hit]]):
+            raise RuntimeError(f"{TAG}: {where}: content match failed the exact check")
+        return ("gather", sel)
 
     # rows of this call
     def _rows(self, idx, tgt, n, x=None, start_hint=None):
@@ -321,6 +430,10 @@ class Session:
                                    f"sparse tile order ({c}/{total})")
             self.cursor[key] = 0 if c + n >= total else c + n
             return ("gather", sel)
+        if tgt == "attn.qkv_proj" and start_hint is None:
+            placed = self._place_in_h(idx, tgt, x, n)
+            if placed is not None:
+                return placed
         if n == self.seq_len:
             # A whole-sequence call is always rows 0..n (also the dense call
             # after another node's chunked path gave up half-way).
@@ -349,9 +462,8 @@ class Session:
             # strengths on them.
             raise RuntimeError(
                 f"{TAG}: blocks.{idx}.{tgt} got {n} copied rows of {self.seq_len}, so their "
-                f"places are unknown. H3-SLA's streaming engine reorders rows when "
-                f"reference_protection is Light/Heavy: set it to Off on the SLA node, "
-                f"or load these LoRAs without HTCTokenLoRA "
+                f"places cannot be proven (no view of this block's attention input, "
+                f"no row hint, no norm1 to match against): please report the attention node in use "
                 f"[input stride {tuple(x.stride())}, base "
                 f"{None if x._base is None else (tuple(x._base.shape), tuple(x._base.stride()))}]")
         if c + n > self.seq_len:
@@ -527,6 +639,8 @@ class Session:
             active_keys = set(self.grouped) | set(self.items)
             for i in sorted({i for i, _ in active_keys}):
                 blk = self.blocks[i]
+                if (i, "attn.qkv_proj") in active_keys and isinstance(getattr(blk, "norm1", None), torch.nn.Module):
+                    self.handles.append(blk.norm1.register_forward_hook(self._norm1_hook(i)))
                 for tgt in ("attn.qkv_proj", "attn.out_proj"):
                     if (i, tgt) in active_keys:
                         mod = blk.get_submodule(tgt)
@@ -550,6 +664,9 @@ class Session:
         self._w.clear()
         self._gw.clear()
         self._pad_idx = None
+        self._h.clear()
+        self._fp.clear()
+        self._cat.clear()
         return False
 
 

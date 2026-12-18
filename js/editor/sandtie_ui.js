@@ -799,6 +799,7 @@ function createSandTieCore(node, {
     }
 
     const flavors = loadFlavors();
+    flavors.steering_bind = false;   // auto-sync is gone; old graphs saved it on
 
     function persistFlavors() {
         if (standalone) {
@@ -1651,24 +1652,16 @@ function createSandTieCore(node, {
     const perfStepWidgets = {};
     const perfBox = el("div", "h3st-perf-box");
     const perfHead = el("div", "h3st-head");
-    const perfTitle = el("span", "h3st-chips-lbl", "PERFORMANCE & STEERING DIALS");
+    const perfTitle = el("span", "h3st-chips-lbl", "PERFORMANCE (prompt) · steering node: manual push only");
     perfTitle.style.color = "var(--h3-text)";
-    const bindSteerLbl = el("label", "h3st-sw");
-    bindSteerLbl.title = "When enabled, Option A step dials automatically push scaled steering weights onto any HTCSteeringDials node in the graph";
-    const bindSteerChk = document.createElement("input");
-    bindSteerChk.type = "checkbox";
-    bindSteerChk.checked = Boolean(flavors.steering_bind);
-    bindSteerChk.addEventListener("change", () => {
-        flavors.steering_bind = bindSteerChk.checked;
-        persistFlavors();
-        if (flavors.steering_bind) syncSteeringNode({ announce: true });
-    });
-    bindSteerLbl.append(bindSteerChk, el("span", null, "🎛 Auto-Sync Model Dials"));
-    const syncSteerBtn = button("Sync → Steering Node", "Push current Motion / Energy / Expr levels onto an upstream HTCSteeringDials node", () => syncSteeringNode({ announce: true }), "h3e-btn");
+    // Presets, combos and these cards shape the WRITTEN prompt only. Nothing here
+    // touches HTCSteeringDials unless the user presses this button (auto-sync
+    // removed: preset levels pushed as model dials were wrecking renders).
+    const syncSteerBtn = button("Push to Steering Node", "One-time manual push: copy the current Motion / Energy / Expr / Sound levels and style dials onto the HTCSteeringDials node. Presets and combos never touch the dials node.", () => syncSteeringNode({ announce: true }), "h3e-btn");
     syncSteerBtn.style.padding = "2px 7px";
     syncSteerBtn.style.fontSize = "10.5px";
     const perfHeadR = el("div", "h3st-row");
-    perfHeadR.append(bindSteerLbl, syncSteerBtn);
+    perfHeadR.append(syncSteerBtn);
     perfHead.append(perfTitle, perfHeadR);
 
     const perfGrid = el("div", "h3st-perf-grid");
@@ -1709,7 +1702,6 @@ function createSandTieCore(node, {
                 flavors[axis] = id;
                 persistFlavors();
                 syncPerfCards();
-                if (flavors.steering_bind) syncSteeringNode();
             }, "h3e-btn h3st-pbtn");
             b.dataset.val = id;
             btns.push(b);
@@ -1741,7 +1733,6 @@ function createSandTieCore(node, {
                 flavors[key] = val;
                 persistFlavors();
                 syncChips();
-                if ((key === "steering_scope" || key === "sound_mode") && flavors.steering_bind) syncSteeringNode();
             }, "h3e-btn");
             b.style.padding = "2px 6px";
             b.style.fontSize = "10.5px";
@@ -1762,7 +1753,6 @@ function createSandTieCore(node, {
 
     function syncPerfCards() {
         normalizePerfFlavors(flavors);
-        bindSteerChk.checked = Boolean(flavors.steering_bind);
         exprReadSel.value = String(flavors.expr_read || "auto");
         for (const [ax, ui] of Object.entries(perfStepWidgets)) {
             const cur = normPerfVal(ax, flavors[ax]);
@@ -1815,9 +1805,9 @@ function createSandTieCore(node, {
     if (!standalone) auxRow.appendChild(linkPrevLbl);
     const styleRow = buildStyleControls(el,
         () => flavors.style_dials || {},
-        (m) => { flavors.style_dials = m; persistFlavors(); if (flavors.steering_bind) syncSteeringNode(); },
+        (m) => { flavors.style_dials = m; persistFlavors(); },
         () => flavors.steering_steps || "all",
-        (v) => { flavors.steering_steps = v; persistFlavors(); if (flavors.steering_bind) syncSteeringNode(); });
+        (v) => { flavors.steering_steps = v; persistFlavors(); });
     perfBox.append(perfHead, perfGrid, auxRow, styleRow);
 
     const spacerTool = el("span");
@@ -2995,7 +2985,6 @@ function createSandTieCore(node, {
         flavors.dial_modes = Object.assign({}, vals?.dial_modes || {});
         persistFlavors();
         syncAllWidgets();
-        if (flavors.steering_bind) syncSteeringNode();
     }
 
     comboSel.addEventListener("change", () => {

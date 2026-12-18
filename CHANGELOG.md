@@ -3,10 +3,25 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## 4.0.0 hotfixes — 2026-11-17 to 2026-12-17
+## 4.0.0 hotfixes — 2026-11-17 to 2026-12-19
 
-Fifteen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
+Sixteen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
 The newest is first.
+
+### Hotfix 16 — 2026-12-19
+- **Token LoRA works beside any attention node.** With H3-SLA's streaming engine (and
+  ComfyUI's own sparse attention, which feeds the layer the same way), Token LoRA could
+  not tell which rows each chunk held, refused it, and the run fell back to dense
+  attention. Token LoRA now finds each chunk's rows in the block's own attention
+  input: by memory position for in-order chunks, by an exact, bit-checked content match
+  for reordered ones (H3-SLA Light / Heavy, padded sparse tiles). It still refuses
+  rather than guess when rows were changed before the layer. A full-length chunk fed in
+  shuffled order used to get the wrong rows' strengths without an error; it is now exact.
+- **Scribe no longer pushes steering dials by itself.** Presets, combos and the
+  performance cards set motion / energy / expression for the written prompt only. The
+  "Auto-Sync Model Dials" switch is gone (saved graphs that had it on are switched off);
+  the steering node changes only when you press **Push to Steering Node**. If an earlier
+  auto-sync left values on your HTC Steering Dials node, set them back to 0 there.
 
 ### Hotfix 15 — 2026-12-17
 - **HTC De-Roper (new node, and `derope` on the chain).** Fast action in H3 often smears
