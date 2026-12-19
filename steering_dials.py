@@ -40,7 +40,10 @@ POST_KEY = "diffusion_model.token_refiner.dials_shift"
 PRE_KEY = "diffusion_model.condition_proj.diff_b"
 OPT_KEY = "htc_steering_dials"
 RAW_OPT_KEY = "_htc_steering_specs"
-CFG_OPT_KEY = "_htc_steering_cfg"   # (scope, steps) of the dials on this model, for per-hop tags
+CFG_OPT_KEY = "_htc_steering_cfg"   # (scope, steps, audio_protect) of the dials on this model, for per-hop tags
+DIALS_OFF_OPT = "_htc_steering_off"     # set on the clean pass of audio protect: block hooks add nothing
+PROTECT_OPT = "_htc_steering_audio_protect"   # step fraction (None = every step) the protect wrapper acts on
+PROTECT_WRAPPER_KEY = "htc_steering_audio_protect"
 
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _DIAL_CACHE: dict[tuple[str, int, int], tuple[str, torch.Tensor, str, dict[str, Any]]] = {}
@@ -62,130 +65,294 @@ BUILTIN_NUISANCE_PAIRS = (
     ("{subject} in everyday light.", "{subject} under ordinary natural ambient light."),
 )
 
+# v3 recipes (12-20; matlowai/ComfyUI-Dials LESSONS idea, own text): every pair is word-for-word identical
+# except the quality, people + 6 scenes, 3-frame `![group]` holds for what the dial must NOT move, anchors
+# written on both sides (camera keeps the pose; expression/sound from the 1-line-hold round; colour states the
+# same exposure on both sides + a brightness hold). Measured vs the old set: text-space leak into other axes
+# 0.19-0.37 (old 0.48-0.86); market render: old camera low band +11.6 dB -> v2-recipe camera +1.6 dB.
 BUILTIN_DIAL_RECIPES: dict[str, dict[str, Any]] = {
-    "motion": {
-        "file": "htc_motion.safetensors",
-        "neg_label": "Freeze / Still",
-        "pos_label": "Dynamic / Fast",
+    'motion': {
+        "file": 'htc_motion.safetensors',
+        "neg_label": 'Freeze / Still',
+        "pos_label": 'Dynamic / Fast',
         "pairs": "\n".join([
-            "{subject} stands perfectly still, posing steadily in place. ||| {subject} moves briskly across the scene, stepping and turning energetically.",
-            "{subject} sits calmly without shifting posture. ||| {subject} leaps up, pivots cleanly, and sweeps arms through space.",
-            "{subject} holds a quiet, stationary stance facing forward. ||| {subject} strides rapidly past frame with dynamic full-body momentum.",
+            '{subject}, silently holding perfectly still the whole time. ||| {subject}, silently moving fast the whole time.',
+            '{subject}, their whole body motionless. ||| {subject}, their whole body moving quickly and powerfully.',
+            '{subject}, slow and still, barely moving. ||| {subject}, fast and energetic, constantly moving.',
+            '![voice] {subject}, silent with lips closed. ||| {subject}, talking loudly.',
+            '![voice] {subject}, saying nothing. ||| {subject}, shouting.',
+            '![voice] {subject} in a scene with no voices. ||| {subject} in a scene full of loud voices.',
+            '![crowd] {subject}, alone in the frame. ||| {subject}, surrounded by a large crowd of people.',
+            '![crowd] {subject}, the only person in the scene. ||| {subject}, one of many people filling the scene.',
+            '![crowd] {subject} in an empty place. ||| {subject} in a packed, crowded place.',
+            '![distance] {subject}, seen in a close-up shot. ||| {subject}, seen in a wide shot.',
+            '![distance] {subject}, framed tightly on their face. ||| {subject}, framed loosely with the whole room visible.',
+            '![distance] A close shot of {subject}, the camera right next to them. ||| A distant shot of {subject}, the camera far away from them.',
+            '![expression] {subject}, with a neutral face. ||| {subject}, with a very expressive face.',
+            '![expression] {subject}, their face blank. ||| {subject}, their face full of emotion.',
+            '![expression] {subject}, showing no emotion. ||| {subject}, showing strong emotion.',
         ]),
     },
-    "expression": {
-        "file": "htc_expression.safetensors",
-        "neg_label": "Stoic / Deadpan",
-        "pos_label": "Vivid / Expressive",
+    'expression': {
+        "file": 'htc_expression.safetensors',
+        "neg_label": 'Stoic / Deadpan',
+        "pos_label": 'Vivid / Expressive',
         "pairs": "\n".join([
-            "{subject} keeps a flat, neutral, stoic face with unmoving eyebrows and relaxed lips. ||| {subject} reacts with vivid facial acting, raised expressive eyebrows, bright widening eyes, and dynamic mouth expression.",
-            "{subject} holds a calm, unreadable deadpan gaze straight ahead. ||| {subject} shifts rapidly from an amused grin to surprised wide eyes and an expressive smirk.",
-            "{subject} shows minimal restrained emotion in the eyes and brows. ||| {subject} radiates rich charismatic facial emotion with animated brows, eyes, and mouth.",
-            "! {subject} speaks in a quiet low voice. ||| {subject} speaks in a loud booming voice.",
+            '{subject}, their face calm and neutral. ||| {subject}, their face vividly expressive.',
+            'A close view of {subject} with a blank, unreadable expression. ||| A close view of {subject} with a lively, animated expression.',
+            '{subject}, showing very little emotion on their face. ||| {subject}, showing strong emotion on their face.',
+            '![motion] {subject}, standing completely still. ||| {subject}, running fast.',
+            '![voice] {subject}, silent with lips closed. ||| {subject}, talking loudly.',
+            '![crowd] {subject}, alone in the frame. ||| {subject}, surrounded by a large crowd of people.',
+            '![distance] {subject}, seen in a close-up shot. ||| {subject}, seen in a wide shot.',
         ]),
     },
-    "energy": {
-        "file": "htc_energy.safetensors",
-        "neg_label": "Hushed / Calm",
-        "pos_label": "Charged / Intense",
+    'energy': {
+        "file": 'htc_energy.safetensors',
+        "neg_label": 'Hushed / Calm',
+        "pos_label": 'Charged / Intense',
         "pairs": "\n".join([
-            "{subject} carries a quiet, relaxed, unhurried emotional tone. ||| {subject} radiates urgent, charged dramatic intensity and high emotional stakes.",
-            "{subject} breathes gently with calm composure in a quiet moment. ||| {subject} breathes rapidly with fierce commitment, sharp tension, and electric dramatic presence.",
-            "{subject} delivers a calm, understated performance. ||| {subject} delivers a passionate, commanding performance at peak intensity.",
+            '{subject} in a calm, low-key moment. ||| {subject} in a tense, high-stakes moment.',
+            '{subject}, relaxed and unhurried. ||| {subject}, urgent and intense.',
+            'A gentle, quiet scene with {subject}. ||| A fierce, charged scene with {subject}.',
+            '![voice] {subject}, silent with lips closed. ||| {subject}, talking loudly.',
+            '![voice] {subject}, saying nothing. ||| {subject}, shouting.',
+            '![voice] {subject} in a scene with no voices. ||| {subject} in a scene full of loud voices.',
+            '![crowd] {subject}, alone in the frame. ||| {subject}, surrounded by a large crowd of people.',
+            '![crowd] {subject}, the only person in the scene. ||| {subject}, one of many people filling the scene.',
+            '![crowd] {subject} in an empty place. ||| {subject} in a packed, crowded place.',
+            '![distance] {subject}, seen in a close-up shot. ||| {subject}, seen in a wide shot.',
+            '![distance] {subject}, framed tightly on their face. ||| {subject}, framed loosely with the whole room visible.',
+            '![distance] A close shot of {subject}, the camera right next to them. ||| A distant shot of {subject}, the camera far away from them.',
+            '![contrast] {subject}, in soft low-contrast light. ||| {subject}, in hard high-contrast light.',
+            '![contrast] {subject}, lit by flat, even light. ||| {subject}, lit by hard light with deep shadows.',
+            '![contrast] {subject} with gentle shadows. ||| {subject} with harsh, dark shadows.',
         ]),
     },
-    "life": {
-        "file": "htc_life.safetensors",
-        "neg_label": "Locked / Spare",
-        "pos_label": "Alive / Kinetic Air",
+    'life': {
+        "file": 'htc_life.safetensors',
+        "neg_label": 'Locked / Spare',
+        "pos_label": 'Alive / Kinetic Air',
         "pairs": "\n".join([
-            "{subject} stands in still air with motionless hair, fabric, and quiet background. ||| {subject} blinks naturally and breathes visibly as hair, fabric, dust motes, and background lights move continuously.",
-            "{subject} rests in a static room with still curtains and steady light. ||| {subject} shifts weight naturally and breathes while hair, air, steam, and light drift behind.",
+            '{subject}, standing in place, in still air, hair and clothes not moving. ||| {subject}, standing in place, in moving air, hair and clothes drifting.',
+            '{subject}, standing in place, the background behind them frozen and unchanging. ||| {subject}, standing in place, the background behind them gently alive with drifting light and dust.',
+            'A city street where nothing in the background moves. ||| A city street where steam, light and dust drift in the background.',
+            'A small kitchen where nothing in the background moves. ||| A small kitchen where steam, light and dust drift in the background.',
+            'A forest path where nothing in the background moves. ||| A forest path where steam, light and dust drift in the background.',
+            'A boxing gym where nothing in the background moves. ||| A boxing gym where steam, light and dust drift in the background.',
+            'A dance studio where nothing in the background moves. ||| A dance studio where steam, light and dust drift in the background.',
+            'A train platform where nothing in the background moves. ||| A train platform where steam, light and dust drift in the background.',
+            '![motion] {subject}, standing completely still. ||| {subject}, running fast.',
+            '![motion] {subject}, their body motionless the whole time. ||| {subject}, their body moving quickly the whole time.',
+            '![motion] {subject} in a shot with no movement at all. ||| {subject} in a shot full of fast movement.',
+            '![crowd] {subject}, alone in the frame. ||| {subject}, surrounded by a large crowd of people.',
+            '![crowd] {subject}, the only person in the scene. ||| {subject}, one of many people filling the scene.',
+            '![crowd] {subject} in an empty place. ||| {subject} in a packed, crowded place.',
+            '![distance] {subject}, seen in a close-up shot. ||| {subject}, seen in a wide shot.',
+            '![distance] {subject}, framed tightly on their face. ||| {subject}, framed loosely with the whole room visible.',
+            '![distance] A close shot of {subject}, the camera right next to them. ||| A distant shot of {subject}, the camera far away from them.',
+            '![voice] {subject}, silent with lips closed. ||| {subject}, talking loudly.',
+            '![voice] {subject}, saying nothing. ||| {subject}, shouting.',
+            '![voice] {subject} in a scene with no voices. ||| {subject} in a scene full of loud voices.',
         ]),
     },
-    "sound": {
-        "file": "htc_sound.safetensors",
-        "neg_label": "Hush / Quiet Air",
-        "pos_label": "Vivid / Rich Foley",
+    'sound': {
+        "file": 'htc_sound.safetensors',
+        "neg_label": 'Hush / Quiet Air',
+        "pos_label": 'Vivid / Rich Foley',
         "pairs": "\n".join([
-            "overall_soundscape: Soft, hush-quiet indoor room air in stillness. ||| overall_soundscape: Crisp, vivid close-mic physical foley, sharp footfalls, and resonant spatial acoustics.",
-            "{subject} moves through a hushed, barely audible quiet space. ||| {subject} moves amidst loud, rich tactile impacts, crisp footsteps, and reverberant acoustic sound.",
-            "{subject} in a muted, silent atmospheric room. ||| {subject} in a thunderous, reverberant space with sharp percussive sound cues.",
-            "![motion] {subject} stands completely still in place. ||| {subject} sprints rapidly across the scene.",
-            "![speech] {subject} keeps closed lips without speaking. ||| {subject} speaks in a loud booming voice.",
+            'overall_soundscape: quiet, soft room tone. ||| overall_soundscape: loud, crisp, close-up foley sounds.',
+            '{subject} in a scene with faint, quiet sound. ||| {subject} in a scene with loud, rich, detailed sound.',
+            'Soft, distant, muffled sounds around {subject}. ||| Crisp, close, punchy sounds around {subject}.',
+            '![voice] {subject}, silent with lips closed. ||| {subject}, talking loudly.',
+            '![motion] {subject}, standing completely still. ||| {subject}, running fast.',
+            '![crowd] {subject}, alone in the frame. ||| {subject}, surrounded by a large crowd of people.',
         ]),
     },
-    "crisp_lineart": {
-        "file": "htc_crisp_lineart.safetensors",
-        "neg_label": "Soft / Smeared",
-        "pos_label": "Crisp Ink / Zero Smear",
+    'crisp_lineart': {
+        "file": 'htc_crisp_lineart.safetensors',
+        "neg_label": 'Soft / Smeared',
+        "pos_label": 'Crisp Ink / Zero Smear',
         "pairs": "\n".join([
-            "{subject} rendered with blurry smeared motion blur, muddy soft outlines, and melted smeared animation frames. ||| {subject} rendered with razor-sharp crisp black ink outlines, clean hard two-tone cel shading, and crisp held key-frames with zero motion blur.",
-            "A muddy hazy scene of {subject} with smeared blurry edges and soft smudged details. ||| A razor-sharp hand-drawn scene of {subject} with bold crisp ink linework, clean silhouette edges, and sharp focus.",
-            "{subject} in blurry smeary motion with washed-out fuzzy lineart. ||| {subject} in sharp high-definition cel animation with crisp black contour lines and solid un-smeared shapes.",
-            "![motion] {subject} stands completely still in place. ||| {subject} moves rapidly across the scene.",
+            '{subject}, drawn with soft, blurry outlines. ||| {subject}, drawn with crisp, sharp ink outlines.',
+            'An anime frame of {subject} with smeared motion blur. ||| An anime frame of {subject} with no motion blur, every line sharp.',
+            'A city street in hand-drawn animation, the linework soft and fuzzy. ||| A city street in hand-drawn animation, the linework clean and crisp.',
+            'A small kitchen in hand-drawn animation, the linework soft and fuzzy. ||| A small kitchen in hand-drawn animation, the linework clean and crisp.',
+            'A forest path in hand-drawn animation, the linework soft and fuzzy. ||| A forest path in hand-drawn animation, the linework clean and crisp.',
+            'A boxing gym in hand-drawn animation, the linework soft and fuzzy. ||| A boxing gym in hand-drawn animation, the linework clean and crisp.',
+            'A dance studio in hand-drawn animation, the linework soft and fuzzy. ||| A dance studio in hand-drawn animation, the linework clean and crisp.',
+            'A train platform in hand-drawn animation, the linework soft and fuzzy. ||| A train platform in hand-drawn animation, the linework clean and crisp.',
+            '![motion] {subject}, standing completely still. ||| {subject}, running fast.',
+            '![motion] {subject}, their body motionless the whole time. ||| {subject}, their body moving quickly the whole time.',
+            '![motion] {subject} in a shot with no movement at all. ||| {subject} in a shot full of fast movement.',
+            '![crowd] {subject}, alone in the frame. ||| {subject}, surrounded by a large crowd of people.',
+            '![crowd] {subject}, the only person in the scene. ||| {subject}, one of many people filling the scene.',
+            '![crowd] {subject} in an empty place. ||| {subject} in a packed, crowded place.',
+            '![distance] {subject}, seen in a close-up shot. ||| {subject}, seen in a wide shot.',
+            '![distance] {subject}, framed tightly on their face. ||| {subject}, framed loosely with the whole room visible.',
+            '![distance] A close shot of {subject}, the camera right next to them. ||| A distant shot of {subject}, the camera far away from them.',
+            '![contrast] {subject}, in soft low-contrast light. ||| {subject}, in hard high-contrast light.',
+            '![contrast] {subject}, lit by flat, even light. ||| {subject}, lit by hard light with deep shadows.',
+            '![contrast] {subject} with gentle shadows. ||| {subject} with harsh, dark shadows.',
+            '![age] {subject}, in a modern setting. ||| {subject}, in an old historic setting.',
+            '![age] {subject}, in the present day. ||| {subject}, a hundred years ago.',
+            '![age] {subject} among new, modern things. ||| {subject} among old, antique things.',
         ]),
     },
-    "sakuga_fx": {
-        "file": "htc_sakuga_fx.safetensors",
-        "neg_label": "Bare / Minimal FX",
-        "pos_label": "Explosive Sakuga FX",
+    'sakuga_fx': {
+        "file": 'htc_sakuga_fx.safetensors',
+        "neg_label": 'Bare / Minimal FX',
+        "pos_label": 'Explosive Sakuga FX',
         "pairs": "\n".join([
-            "{subject} in a plain bare scene with empty air, zero sparks, zero debris, and no visual effects. ||| {subject} surrounded by explosive sakuga FX, flying cubic stone debris chunks, jagged crackling lightning arcs, glowing embers, and circular sonic shockwave rings.",
-            "A quiet plain shot of {subject} with no particles, no dust, and no energy effects. ||| A peak-budget action shot of {subject} erupting with dense volumetric dust clouds, shattering debris blocks, blazing sparks, and radial ink speed-lines.",
-            "{subject} framed cleanly against an undisturbed plain background. ||| {subject} framed amidst violent shockwave cones, flying shattered fragments, crackling static webs, and chromatic RGB edge split.",
-            "![speech] {subject} keeps closed lips without speaking. ||| {subject} speaks in a loud booming voice.",
+            '{subject} in a fight scene with no visual effects. ||| {subject} in a fight scene with explosive visual effects: sparks, debris and shockwaves.',
+            'An anime action shot of {subject}, the air clean with no particles. ||| An anime action shot of {subject}, the air full of sparks, dust and flying debris.',
+            '{subject} landing a punch with no impact effects. ||| {subject} landing a punch with a bright burst of impact effects.',
+            '![motion] {subject}, standing completely still. ||| {subject}, running fast.',
+            '![motion] {subject}, their body motionless the whole time. ||| {subject}, their body moving quickly the whole time.',
+            '![motion] {subject} in a shot with no movement at all. ||| {subject} in a shot full of fast movement.',
+            '![crowd] {subject}, alone in the frame. ||| {subject}, surrounded by a large crowd of people.',
+            '![crowd] {subject}, the only person in the scene. ||| {subject}, one of many people filling the scene.',
+            '![crowd] {subject} in an empty place. ||| {subject} in a packed, crowded place.',
+            '![distance] {subject}, seen in a close-up shot. ||| {subject}, seen in a wide shot.',
+            '![distance] {subject}, framed tightly on their face. ||| {subject}, framed loosely with the whole room visible.',
+            '![distance] A close shot of {subject}, the camera right next to them. ||| A distant shot of {subject}, the camera far away from them.',
+            '![voice] {subject}, silent with lips closed. ||| {subject}, talking loudly.',
+            '![voice] {subject}, saying nothing. ||| {subject}, shouting.',
+            '![voice] {subject} in a scene with no voices. ||| {subject} in a scene full of loud voices.',
+            '![contrast] {subject}, in soft low-contrast light. ||| {subject}, in hard high-contrast light.',
+            '![contrast] {subject}, lit by flat, even light. ||| {subject}, lit by hard light with deep shadows.',
+            '![contrast] {subject} with gentle shadows. ||| {subject} with harsh, dark shadows.',
         ]),
     },
-    "camera_kinetic": {
-        "file": "htc_camera_kinetic.safetensors",
-        "neg_label": "Static Tripod",
-        "pos_label": "Dynamic Sweeping Cam",
+    'camera_kinetic': {
+        "file": 'htc_camera_kinetic.safetensors',
+        "neg_label": 'Static Tripod',
+        "pos_label": 'Dynamic Sweeping Cam',
         "pairs": "\n".join([
-            "Locked static flat side-view tripod camera filming {subject} straight-on with zero camera movement. ||| Dynamic sweeping low-angle Dutch-tilt camera orbiting {subject} with dramatic foreshortening and aggressive Z-axis perspective depth.",
-            "A stationary eye-level wide shot of {subject} held motionless on a tripod. ||| A fast-tracking cinema camera whipping smoothly past {subject} on a tilted wide-angle lens with steep dramatic perspective.",
-            "Flat level frontal framing of {subject} with no camera angle drama. ||| Extreme low-angle and dramatic three-quarter sweeping camera angles capturing {subject} in cinematic scale.",
-            "![motion] {subject} stands completely still in place. ||| {subject} sprints rapidly across the scene.",
+            '{subject} stands in place, filmed by a locked-off camera that never moves. ||| {subject} stands in place, filmed by a camera that sweeps and swings around them.',
+            '{subject} stands in place, the camera perfectly still on a tripod. ||| {subject} stands in place, the camera orbiting them constantly.',
+            '{subject} stands in place, seen from a level, straight-on camera angle. ||| {subject} stands in place, seen from a dramatic low, tilted camera angle.',
+            'A city street, nothing in it moving, filmed by a static camera. ||| A city street, nothing in it moving, filmed by a fast-moving camera.',
+            'A small kitchen, nothing in it moving, filmed by a static camera. ||| A small kitchen, nothing in it moving, filmed by a fast-moving camera.',
+            'A forest path, nothing in it moving, filmed by a static camera. ||| A forest path, nothing in it moving, filmed by a fast-moving camera.',
+            'A boxing gym, nothing in it moving, filmed by a static camera. ||| A boxing gym, nothing in it moving, filmed by a fast-moving camera.',
+            'A dance studio, nothing in it moving, filmed by a static camera. ||| A dance studio, nothing in it moving, filmed by a fast-moving camera.',
+            'A train platform, nothing in it moving, filmed by a static camera. ||| A train platform, nothing in it moving, filmed by a fast-moving camera.',
+            '![motion] {subject}, standing completely still. ||| {subject}, running fast.',
+            '![motion] {subject}, their body motionless the whole time. ||| {subject}, their body moving quickly the whole time.',
+            '![motion] {subject} in a shot with no movement at all. ||| {subject} in a shot full of fast movement.',
+            '![crowd] {subject}, alone in the frame. ||| {subject}, surrounded by a large crowd of people.',
+            '![crowd] {subject}, the only person in the scene. ||| {subject}, one of many people filling the scene.',
+            '![crowd] {subject} in an empty place. ||| {subject} in a packed, crowded place.',
+            '![distance] {subject}, seen in a close-up shot. ||| {subject}, seen in a wide shot.',
+            '![distance] {subject}, framed tightly on their face. ||| {subject}, framed loosely with the whole room visible.',
+            '![distance] A close shot of {subject}, the camera right next to them. ||| A distant shot of {subject}, the camera far away from them.',
+            '![voice] {subject}, silent with lips closed. ||| {subject}, talking loudly.',
+            '![voice] {subject}, saying nothing. ||| {subject}, shouting.',
+            '![voice] {subject} in a scene with no voices. ||| {subject} in a scene full of loud voices.',
+            '![contrast] {subject}, in soft low-contrast light. ||| {subject}, in hard high-contrast light.',
+            '![contrast] {subject}, lit by flat, even light. ||| {subject}, lit by hard light with deep shadows.',
+            '![contrast] {subject} with gentle shadows. ||| {subject} with harsh, dark shadows.',
+            '![intensity] {subject} in a calm mood. ||| {subject} in an intense mood.',
+            '![intensity] {subject}, peaceful and relaxed. ||| {subject}, tense and dramatic.',
+            '![intensity] A gentle moment with {subject}. ||| A dramatic moment with {subject}.',
         ]),
     },
-    "impact_contrast": {
-        "file": "htc_impact_contrast.safetensors",
-        "neg_label": "Flat / Even Light",
-        "pos_label": "MAPPA Chiaroscuro",
+    'impact_contrast': {
+        "file": 'htc_impact_contrast.safetensors',
+        "neg_label": 'Flat / Even Light',
+        "pos_label": 'MAPPA Chiaroscuro',
         "pairs": "\n".join([
-            "{subject} lit with flat evenly lit soft pastel lighting and gentle low contrast. ||| {subject} carved in extreme high-contrast chiaroscuro lighting, deep cross-hatched black ink shadows, stark white rim-light wedges, and blinding flash highlights.",
-            "A softly lit low-contrast frame of {subject} with muted grey shadows. ||| A razor-sharp stark black-and-white contrast frame of {subject} with heavy black shadow washes, dramatic rim light, and electric highlight punch.",
-            "{subject} under plain uniform ambient lighting with no dramatic shadow falloff. ||| {subject} under fierce theatrical backlit contrast with deep ink shadows slashing across cheekbones and high-voltage flash glints.",
-            "![speech] {subject} keeps closed lips without speaking. ||| {subject} speaks in a loud booming voice.",
+            '{subject}, lit by flat, even light with soft shadows. ||| {subject}, lit by hard light with deep black shadows and bright rim light.',
+            '{subject} in low-contrast lighting. ||| {subject} in high-contrast chiaroscuro lighting.',
+            'A city street in soft, even lighting. ||| A city street in stark, high-contrast lighting with deep shadows.',
+            'A small kitchen in soft, even lighting. ||| A small kitchen in stark, high-contrast lighting with deep shadows.',
+            'A forest path in soft, even lighting. ||| A forest path in stark, high-contrast lighting with deep shadows.',
+            'A boxing gym in soft, even lighting. ||| A boxing gym in stark, high-contrast lighting with deep shadows.',
+            'A dance studio in soft, even lighting. ||| A dance studio in stark, high-contrast lighting with deep shadows.',
+            'A train platform in soft, even lighting. ||| A train platform in stark, high-contrast lighting with deep shadows.',
+            '![expression] {subject}, with a neutral face. ||| {subject}, with a very expressive face.',
+            '![expression] {subject}, their face blank. ||| {subject}, their face full of emotion.',
+            '![expression] {subject}, showing no emotion. ||| {subject}, showing strong emotion.',
+            '![time] {subject}, in daytime. ||| {subject}, at night.',
+            '![time] {subject}, in bright daylight. ||| {subject}, in the dark of night.',
+            '![time] {subject} at noon. ||| {subject} at midnight.',
+            '![motion] {subject}, standing completely still. ||| {subject}, running fast.',
+            '![motion] {subject}, their body motionless the whole time. ||| {subject}, their body moving quickly the whole time.',
+            '![motion] {subject} in a shot with no movement at all. ||| {subject} in a shot full of fast movement.',
+            '![crowd] {subject}, alone in the frame. ||| {subject}, surrounded by a large crowd of people.',
+            '![crowd] {subject}, the only person in the scene. ||| {subject}, one of many people filling the scene.',
+            '![crowd] {subject} in an empty place. ||| {subject} in a packed, crowded place.',
+            '![intensity] {subject} in a calm mood. ||| {subject} in an intense mood.',
+            '![intensity] {subject}, peaceful and relaxed. ||| {subject}, tense and dramatic.',
+            '![intensity] A gentle moment with {subject}. ||| A dramatic moment with {subject}.',
         ]),
     },
-    # 12-16 (asked for by a user: "something like that for color/texture"). Contrast is
-    # held so colour does not just turn into contrast, colour is held on texture.
-    "color_vivid": {
-        "file": "htc_color_vivid.safetensors",
-        "neg_label": "Muted / Desaturated",
-        "pos_label": "Vivid / Saturated",
+    'color_vivid': {
+        "file": 'htc_color_vivid.safetensors',
+        "neg_label": 'Muted / Desaturated',
+        "pos_label": 'Vivid / Saturated',
         "pairs": "\n".join([
-            "{subject} in a muted, desaturated scene with washed-out grey colours. ||| {subject} in a richly saturated scene with deep vivid colours, bold reds, saturated blues and glowing warm golds.",
-            "A dull, colourless, faded frame of {subject}. ||| A colour-rich frame of {subject} with lush saturated hues and strong colour separation.",
-            "{subject} graded in flat grey-beige tones. ||| {subject} graded in vibrant cinematic colour with saturated complementary hues.",
-            "{subject} in pale, bleached, low-saturation colours. ||| {subject} in bold, jewel-toned, high-saturation colours.",
-            "![contrast] {subject} lit with soft low contrast. ||| {subject} lit with harsh high contrast and deep black shadows.",
-            "![speech] {subject} keeps closed lips without speaking. ||| {subject} speaks in a loud booming voice.",
+            '{subject}, the same normal exposure, in muted, desaturated colours. ||| {subject}, the same normal exposure, in vivid, saturated colours.',
+            '{subject}, evenly exposed, a low-saturation colour grade. ||| {subject}, evenly exposed, a high-saturation colour grade.',
+            '{subject}, mid-tone brightness, greyish colours. ||| {subject}, mid-tone brightness, strongly coloured.',
+            'A city street at normal exposure, its colours dull and greyish. ||| A city street at normal exposure, its colours rich and saturated.',
+            'A small kitchen at normal exposure, its colours dull and greyish. ||| A small kitchen at normal exposure, its colours rich and saturated.',
+            'A forest path at normal exposure, its colours dull and greyish. ||| A forest path at normal exposure, its colours rich and saturated.',
+            'A boxing gym at normal exposure, its colours dull and greyish. ||| A boxing gym at normal exposure, its colours rich and saturated.',
+            'A dance studio at normal exposure, its colours dull and greyish. ||| A dance studio at normal exposure, its colours rich and saturated.',
+            'A train platform at normal exposure, its colours dull and greyish. ||| A train platform at normal exposure, its colours rich and saturated.',
+            '![brightness] {subject}, in a dim, dark scene. ||| {subject}, in a bright, well-lit scene.',
+            '![brightness] {subject}, the image underexposed. ||| {subject}, the image overexposed.',
+            '![brightness] {subject} in low light. ||| {subject} in strong bright light.',
+            '![contrast] {subject}, in soft low-contrast light. ||| {subject}, in hard high-contrast light.',
+            '![contrast] {subject}, lit by flat, even light. ||| {subject}, lit by hard light with deep shadows.',
+            '![contrast] {subject} with gentle shadows. ||| {subject} with harsh, dark shadows.',
+            '![warmth] {subject}, in cool bluish light. ||| {subject}, in warm golden light.',
+            '![warmth] {subject}, a cold colour temperature. ||| {subject}, a warm colour temperature.',
+            '![warmth] {subject} under icy blue tones. ||| {subject} under amber orange tones.',
+            '![time] {subject}, in daytime. ||| {subject}, at night.',
+            '![time] {subject}, in bright daylight. ||| {subject}, in the dark of night.',
+            '![time] {subject} at noon. ||| {subject} at midnight.',
+            '![motion] {subject}, standing completely still. ||| {subject}, running fast.',
+            '![motion] {subject}, their body motionless the whole time. ||| {subject}, their body moving quickly the whole time.',
+            '![motion] {subject} in a shot with no movement at all. ||| {subject} in a shot full of fast movement.',
+            '![crowd] {subject}, alone in the frame. ||| {subject}, surrounded by a large crowd of people.',
+            '![crowd] {subject}, the only person in the scene. ||| {subject}, one of many people filling the scene.',
+            '![crowd] {subject} in an empty place. ||| {subject} in a packed, crowded place.',
+            '![distance] {subject}, seen in a close-up shot. ||| {subject}, seen in a wide shot.',
+            '![distance] {subject}, framed tightly on their face. ||| {subject}, framed loosely with the whole room visible.',
+            '![distance] A close shot of {subject}, the camera right next to them. ||| A distant shot of {subject}, the camera far away from them.',
         ]),
     },
-    "texture_tactile": {
-        "file": "htc_texture_tactile.safetensors",
-        "neg_label": "Smooth / Airbrushed",
-        "pos_label": "Tactile / Textured",
+    'texture_tactile': {
+        "file": 'htc_texture_tactile.safetensors',
+        "neg_label": 'Smooth / Airbrushed',
+        "pos_label": 'Tactile / Textured',
         "pairs": "\n".join([
-            "{subject} with smooth, airbrushed, plastic-looking skin and clean featureless surfaces. ||| {subject} with tactile real skin texture, visible pores and fine hairs, and richly textured surfaces.",
-            "A glossy, smooth, polished, CG-clean frame of {subject}. ||| A tactile, richly textured frame of {subject} with woven fabric threads, rough worn stone, scuffed leather and fine film grain.",
-            "{subject} in waxy, uniform, poreless rendering. ||| {subject} in gritty, detailed material texture with weathered surfaces and natural imperfections.",
-            "{subject} wearing smooth, flat, seamless clothing. ||| {subject} wearing clothing with visible weave, creases, stitching and worn texture.",
-            "![color] {subject} in muted, desaturated colours. ||| {subject} in vivid, saturated colours.",
-            "![contrast] {subject} lit with soft low contrast. ||| {subject} lit with harsh high contrast and deep black shadows.",
-            "![speech] {subject} keeps closed lips without speaking. ||| {subject} speaks in a loud booming voice.",
+            '{subject}, their skin smooth and airbrushed. ||| {subject}, their skin with natural pores and fine texture.',
+            '{subject}, their clothes smooth and flat. ||| {subject}, their clothes with visible weave and creases.',
+            'A city street, every surface smooth and glossy. ||| A city street, every surface rough and tactile.',
+            'A small kitchen, every surface smooth and glossy. ||| A small kitchen, every surface rough and tactile.',
+            'A forest path, every surface smooth and glossy. ||| A forest path, every surface rough and tactile.',
+            'A boxing gym, every surface smooth and glossy. ||| A boxing gym, every surface rough and tactile.',
+            'A dance studio, every surface smooth and glossy. ||| A dance studio, every surface rough and tactile.',
+            'A train platform, every surface smooth and glossy. ||| A train platform, every surface rough and tactile.',
+            '![colour] {subject}, in muted colours. ||| {subject}, in vivid colours.',
+            '![colour] {subject}, a desaturated colour grade. ||| {subject}, a saturated colour grade.',
+            '![colour] {subject} in pale, washed-out colours. ||| {subject} in rich, bold colours.',
+            '![contrast] {subject}, in soft low-contrast light. ||| {subject}, in hard high-contrast light.',
+            '![contrast] {subject}, lit by flat, even light. ||| {subject}, lit by hard light with deep shadows.',
+            '![contrast] {subject} with gentle shadows. ||| {subject} with harsh, dark shadows.',
+            '![age] {subject}, in a modern setting. ||| {subject}, in an old historic setting.',
+            '![age] {subject}, in the present day. ||| {subject}, a hundred years ago.',
+            '![age] {subject} among new, modern things. ||| {subject} among old, antique things.',
+            '![motion] {subject}, standing completely still. ||| {subject}, running fast.',
+            '![motion] {subject}, their body motionless the whole time. ||| {subject}, their body moving quickly the whole time.',
+            '![motion] {subject} in a shot with no movement at all. ||| {subject} in a shot full of fast movement.',
+            '![crowd] {subject}, alone in the frame. ||| {subject}, surrounded by a large crowd of people.',
+            '![crowd] {subject}, the only person in the scene. ||| {subject}, one of many people filling the scene.',
+            '![crowd] {subject} in an empty place. ||| {subject} in a packed, crowded place.',
         ]),
     },
 }
@@ -490,7 +657,7 @@ def _make_block_text_hook(delta_f64: torch.Tensor, sign: float, prev_patch, frac
     def _hook(args: dict, orig: dict):
         to = args.get("transformer_options") or {}
         lay = args.get("layout") or to.get("minimax_h3_layout")
-        if lay is not None and step_active(to, fraction):
+        if lay is not None and not to.get(DIALS_OFF_OPT) and step_active(to, fraction):
             args = dict(args)
             args["img"] = _add_text_span(args["img"], lay, delta_f64, sign,
                                          tags=to.get(TEXT_TAGS_OPT))
@@ -500,12 +667,51 @@ def _make_block_text_hook(delta_f64: torch.Tensor, sign: float, prev_patch, frac
     return _hook
 
 
+_PROTECT_LOGGED: list = [None]
+
+
+def _protect_log(to, msg):
+    """Print `msg` once per sampling run (keyed on the run's sigma schedule)."""
+    ss = to.get("sample_sigmas")
+    key = (id(ss), msg)
+    if _PROTECT_LOGGED[0] != key:
+        _PROTECT_LOGGED[0] = key
+        print(f"[{TAG}] {msg}", flush=True)
+
+
+def _audio_protect_wrapper(executor, x, t, c_concat, c_crossattn, control, transformer_options, **kwargs):
+    """Audio protect: on the steps a dial acts, run the model twice on the same latent,
+    with the dial and without it, and keep the dialled PICTURE with the undialled SOUND.
+    The sound stream still attends to the dialled picture inside the dialled pass, but
+    the sound the sampler takes comes from the clean pass. Only HTC's block-hook dials
+    switch off (DIALS_OFF_OPT); every other patch runs in both passes."""
+    to = transformer_options or {}
+    # H3 does not get latent_shapes as a cond: the sampler sets it on the model
+    # (BaseModel.latent_shapes), which is the executor's class_obj here.
+    shapes = kwargs.get("latent_shapes") or getattr(getattr(executor, "class_obj", None), "latent_shapes", None)
+    if PROTECT_OPT in to and not to.get(DIALS_OFF_OPT) and (not shapes or len(shapes) < 2):
+        _protect_log(to, "audio protect SKIPPED: this model has no separate sound stream")
+    if (PROTECT_OPT not in to or to.get(DIALS_OFF_OPT) or not shapes or len(shapes) < 2
+            or not step_active(to, to.get(PROTECT_OPT))):
+        return executor(x, t, c_concat, c_crossattn, control, transformer_options, **kwargs)
+    _protect_log(to, "audio protect on: picture from the dialled pass, sound from the plain pass")
+    import comfy.utils as _cu  # noqa: PLC0415
+    dialled = executor(x, t, c_concat, c_crossattn, control, transformer_options, **kwargs)
+    clean_to = dict(to)
+    clean_to[DIALS_OFF_OPT] = True
+    clean = executor(x, t, c_concat, c_crossattn, control, clean_to, **kwargs)
+    streams = list(_cu.unpack_latents(dialled, shapes))
+    streams[1] = _cu.unpack_latents(clean, shapes)[1]
+    return _cu.pack_latents(streams)[0]
+
+
 def apply_steering_dials(
     model,
     specs: list[tuple[Any, ...]],
     *,
     scope: str = SCOPE_MODES[0],
     steps: str = STEP_MODES[0],
+    audio_protect: bool = False,
 ) -> tuple[Any, str]:
     """Clone `model` with stacked steering dials (and optional post-refiner `!`/Rack holds) applied cleanly.
 
@@ -538,7 +744,8 @@ def apply_steering_dials(
 
     use_early = str(scope or "").startswith("blocks_0_24")
     fraction = _STEP_FRACTION.get(str(steps or ""))
-    if use_early or fraction is not None:
+    protect = bool(audio_protect)
+    if use_early or fraction is not None or protect:
         # blocks_0_24 is a pair of `double_block` patches; core calls a replaced block
         # with `attention=`, which an old KJNodes block forward cannot take.
         try:
@@ -550,8 +757,10 @@ def apply_steering_dials(
                   "block forward has no `attention` argument); using all_blocks on every step.", flush=True)
             use_early = False
             fraction = None
+            protect = False
     scope_tag = ("blocks_0_24" if use_early else "all_blocks") + (
-        "" if fraction is None else f", first {fraction:.0%} of steps")
+        "" if fraction is None else f", first {fraction:.0%} of steps") + (
+        ", audio protect" if protect else "")
 
     for nm, fp, strength, is_hold in combined_raw:
         seam, vec, sha16, _meta = load_dial_file(fp)
@@ -591,7 +800,8 @@ def apply_steering_dials(
     to = m.model_options.setdefault("transformer_options", {})
     to[RAW_OPT_KEY] = combined_raw
     to[OPT_KEY] = tuple(fp_records)
-    to[CFG_OPT_KEY] = (str(scope or SCOPE_MODES[0]), str(steps or STEP_MODES[0]))
+    to[CFG_OPT_KEY] = (str(scope or SCOPE_MODES[0]), str(steps or STEP_MODES[0]), bool(audio_protect))
+    to.pop(PROTECT_OPT, None)
 
     dm = getattr(getattr(m, "model", None), "diffusion_model", None)
     if dm is None:
@@ -609,7 +819,7 @@ def apply_steering_dials(
         if int(post_sum.numel()) != hidden_dim:
             raise ValueError(f"{TAG}: dial dim {int(post_sum.numel())} != model hidden_size {hidden_dim}")
         n_blocks = len(getattr(dm, "blocks", ()) or ())
-        if (use_early or fraction is not None) and n_blocks > 25:
+        if (use_early or fraction is not None or protect) and n_blocks > 25:
             # Strip any previous steering hooks if stacking multiple HTCSteeringDials nodes
             dit_rep = dict((to.get("patches_replace") or {}).get("dit") or {})
             prev0 = dit_rep.get(("double_block", 0))
@@ -630,12 +840,23 @@ def apply_steering_dials(
                 m.set_model_patch_replace(h25, "dit", "double_block", 25)
             elif prev25 is not None:
                 m.set_model_patch_replace(prev25, "dit", "double_block", 25)
-            else:   # a stacked earlier blocks_0_24 node's take-back hook: nothing under it
+            # set_model_patch_replace swaps in a COPY of transformer_options: the `to` taken
+            # above is stale from here on (12-20: the protect flag landed in the orphan, live
+            # protect never ran). Re-read the live dict before writing anything else.
+            to = m.model_options.setdefault("transformer_options", {})
+            if not use_early and prev25 is None:
+                # a stacked earlier blocks_0_24 node's take-back hook: nothing under it
                 ((to.get("patches_replace") or {}).get("dit") or {}).pop(("double_block", 25), None)
             if hasattr(m, "add_wrapper_with_key"):
                 import comfy.patcher_extension as _pe  # noqa: PLC0415
                 m.add_wrapper_with_key(_pe.WrappersMP.DIFFUSION_MODEL,
                                        "htc_steering_text_tags", _text_tags_wrapper)
+                if protect:
+                    # one wrapper per model: a stacked second dials node re-uses it
+                    m.remove_wrappers_with_key(_pe.WrappersMP.APPLY_MODEL, PROTECT_WRAPPER_KEY)
+                    m.add_wrapper_with_key(_pe.WrappersMP.APPLY_MODEL, PROTECT_WRAPPER_KEY,
+                                           _audio_protect_wrapper)
+                    to[PROTECT_OPT] = fraction
             orig_tr_fwd = _unwrap_module(m.get_model_object("diffusion_model.token_refiner.forward"))
             m.add_object_patch("diffusion_model.token_refiner.forward", orig_tr_fwd)
         else:
@@ -653,8 +874,11 @@ def strip_steering(model):
         return model
     m = model.clone()
     to = m.model_options.setdefault("transformer_options", {})
-    for k in (RAW_OPT_KEY, OPT_KEY, CFG_OPT_KEY):
+    for k in (RAW_OPT_KEY, OPT_KEY, CFG_OPT_KEY, PROTECT_OPT):
         to.pop(k, None)
+    if hasattr(m, "remove_wrappers_with_key"):
+        import comfy.patcher_extension as _pe  # noqa: PLC0415
+        m.remove_wrappers_with_key(_pe.WrappersMP.APPLY_MODEL, PROTECT_WRAPPER_KEY)
     for name in ("diffusion_model.condition_proj.forward", "diffusion_model.token_refiner.forward"):
         try:
             cur = m.get_model_object(name)
@@ -712,7 +936,9 @@ def apply_hop_dials(model, hop_dials: dict) -> tuple[Any, str]:
     `hop_dials` = plan.parse_dials_tag output. Scope comes from the dials node (or
     blocks_0_24); steps from the tag, else the node's."""
     to = (getattr(model, "model_options", None) or {}).get("transformer_options") or {}
-    node_scope, node_steps = to.get(CFG_OPT_KEY) or (SCOPE_MODES[0], STEP_MODES[0])
+    cfg = tuple(to.get(CFG_OPT_KEY) or (SCOPE_MODES[0], STEP_MODES[0]))
+    node_scope, node_steps = cfg[0], cfg[1]
+    node_protect = bool(cfg[2]) if len(cfg) > 2 else False
     base = strip_steering(model)
     if hop_dials.get("off"):
         return base, "dials off (neutral)"
@@ -726,7 +952,8 @@ def apply_hop_dials(model, hop_dials: dict) -> tuple[Any, str]:
     for nm in missing:
         print(f"[{TAG}] hop dial '{nm}' SKIPPED: no dial file matches (mint it, or check the name)", flush=True)
     steps = HOP_STEPS.get(str(hop_dials.get("steps") or ""), node_steps)
-    m, summary = apply_steering_dials(base, specs, scope=node_scope, steps=steps)
+    m, summary = apply_steering_dials(base, specs, scope=node_scope, steps=steps,
+                                      audio_protect=node_protect)
     if missing:
         summary += "; SKIPPED " + ", ".join(missing)
     return m, summary
@@ -1050,6 +1277,7 @@ class _HTCSteeringDialsImpl:
         rack_json: str = "[]",
         sound: float = 0.0,
         dial_steps: str = STEP_MODES[0],
+        audio_protect: bool = False,
     ):
         specs: list[tuple[Any, ...]] = []
         notes: list[str] = []
@@ -1093,7 +1321,8 @@ class _HTCSteeringDialsImpl:
                 notes.append(msg)
 
         specs.extend(_parse_rack_json(rack_json))
-        patched, summary = apply_steering_dials(model, specs, scope=scope, steps=dial_steps)
+        patched, summary = apply_steering_dials(model, specs, scope=scope, steps=dial_steps,
+                                                audio_protect=audio_protect)
         if specs:
             print(f"[{TAG}] {summary}", flush=True)
         if notes:
@@ -1198,6 +1427,17 @@ class HTCSteeringDials(io.ComfyNode, _HTCSteeringDialsImpl):
                         "of the steps, where H3 decides motion, layout and camera: keeps the pace and energy a "
                         "dial buys while the plain prompt finishes detail, particles, lips and sound (stacked "
                         "dials otherwise thin the sound and drift off the shot list). early 33% = lighter still.",
+                ),
+                io.Boolean.Input(
+                    'audio_protect',
+                    default=False,
+                    optional=True,
+                    tooltip="Keep the dials off the generated sound: on the steps a dial acts, H3 runs twice "
+                        "(with and without the dials) and the sound comes from the plain pass, the picture from "
+                        "the dialled one. Costs one extra model call on every dialled step: about 2x sampling time "
+                        "with dial_steps 'all' (measured 118 s vs 62 s), about 1.5x with 'early 50%'. "
+                        "Sound still hears the dialled picture, so a little change remains (market test: "
+                        "camera dial bass +11.6 dB -> +4.9 dB).",
                 ),
             ],
             outputs=[
