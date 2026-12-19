@@ -8,6 +8,7 @@ from .. import planner as _pl
 from .. import standard as _std
 from . import beat_grid as _bg
 from . import catalogs as _cat
+from . import camera_schema as _cs
 from . import dialogue as _dlg
 from . import director_cards as _dir
 from . import finisher as _fin
@@ -43,18 +44,18 @@ def build_system_prompt(
     out.append("- **Precedence Ladder:** When asks collide, resolve top-down: `<scene_brief>` (when present) -> PRIMARY STAGING & the other dial rules below -> camera motion -> lighting, style, colour & audio boilerplate. A lower rung never overrides a higher one.")
     if llm_stage == "plan":
         if use_structured_schema:
-            out.append("- **Storyboard Output (`Stage: plan`):** Populate `shots[]` (`opening_camera` + chronological `beats[]`) matching `[Shot N]` cut boundaries and `Carried State Into Shot` invariants.")
+            out.append(_camtxt("- **Storyboard Output (`Stage: plan`):** Populate `shots[]` (`opening_camera` + chronological `beats[]`) matching `[Shot N]` cut boundaries and `Carried State Into Shot` invariants."))
         else:
             out.append("- **Storyboard Output (`Stage: plan`):** Output ONLY `[Shot 1] ...`, `[Shot N] At MM:SS.mmm, ...`, and `At MM:SS.mmm-MM:SS.mmm, ...` storyboard beats inside `{\"plan\": \"...\"}`.")
     elif mode == "Ref2VA":
         if use_structured_schema:
-            out.append("- **Ref2VA JSON Structure (~2,200–3,200 chars total, crisp & scannable):** Fill `subject_definitions` (static identities, no cross-subject positions, no emojis/`Anchor:`), concise `summary` (1–2 sentences), `retention_analysis`, `shots[]` (`opening_camera` without `[Shot N]` + chronological `beats[]` without `At MM:SS` prefixes), `overall_soundscape`, and `non_diegetic_music`.")
+            out.append(_camtxt("- **Ref2VA JSON Structure (~2,200–3,200 chars total, crisp & scannable):** Fill `subject_definitions` (static identities, no cross-subject positions, no emojis/`Anchor:`), concise `summary` (1–2 sentences), `retention_analysis`, `shots[]` (`opening_camera` without `[Shot N]` + chronological `beats[]` without `At MM:SS` prefixes), `overall_soundscape`, and `non_diegetic_music`."))
         else:
             out.append("- **Ref2VA Fields (exact order, ~2,200–3,200 chars total, crisp & scannable):** `subject_definitions:`, `summary:`, `retention_analysis:`, `detailed_description:`, `overall_soundscape:`, `non_diegetic_music:`.")
         out.append("- **Reference Binding & Brevity (Anti-Frame-0-Bleed):** Use ONLY the exact `<Picture N>`, `<Subject N>`, and `<Audio N>` labels listed below; keep `<Subject N>` whitespace-separated (`<Subject 1> Name` or `the shoulder of <Subject 1>`, zero `<Subject N>'s`). Keep `subject_definitions:` concise (`<Subject N> is Name, the <ethnicity/role> in <Picture N>...`) with ZERO reference-sheet/portrait container words (`character reference sheet`, `turnaround sheet`, `portrait`) and ZERO copied wardrobe when overridden. Do NOT repeat portrait-face bios (`cheeks`, `blush`, `bangs`, `glasses`, `lips`, `jawline`, `facial pores`) across `retention_analysis:` or `[Shot 1]`, especially when a subject faces away or is out-of-frame POV—repeated front-face tokens cause H3 to flash `<Picture 1>` on frame 0 before cutting into the scene. Open `detailed_description:` with the setting/lighting before `[Shot 1]` and keep `<Subject 1> Name` in `[Shot 1]` to 3–5 concrete cues.")
     else:
         if use_structured_schema:
-            out.append("- **T2VA JSON Structure (<7,000 chars total):** Fill `shots[]` (`opening_camera` without `[Shot N]` + chronological `beats[]`), `overall_soundscape`, and `non_diegetic_music`.")
+            out.append(_camtxt("- **T2VA JSON Structure (<7,000 chars total):** Fill `shots[]` (`opening_camera` without `[Shot N]` + chronological `beats[]`), `overall_soundscape`, and `non_diegetic_music`."))
         else:
             out.append("- **T2VA Fields (exact order, <7,000 chars total):** `integrated_multimodal_description:`, `overall_soundscape:`, `non_diegetic_music:`.")
     if not use_structured_schema:
@@ -1252,6 +1253,45 @@ def _extract_json_field(raw: str, key: str) -> str:
     return txt
 
 
+# The summary's `[task type]` prefix as an enum the model picks (code writes the brackets).
+# 12-20 Muse Glimmer: free text wrote "reference generation of <Subject 1> ..." without
+# brackets in 4/20 writes, both with and without the structured camera -> contract error.
+STRUCTURED_SUMMARY_TASK = True
+SUMMARY_TASK_HINT = '"summary_task": ["<task enum>"], '
+
+
+def summary_task_enum() -> list[str]:
+    """The contract's own allowed task tags, so schema and lint can never disagree."""
+    return sorted(_std._ALLOWED_TASK_TAGS)
+
+
+def compose_summary(obj: dict) -> str:
+    """`[task + task] sentence` from `summary_task` + `summary`; a free-text summary is
+    returned as written (servers that ignore the schema)."""
+    summ = str(obj.get("summary") or "").strip()
+    tasks = obj.get("summary_task")
+    if not isinstance(tasks, list):
+        return summ
+    allowed = set(_std._ALLOWED_TASK_TAGS)
+    tags = list(dict.fromkeys(str(t).strip().lower() for t in tasks if str(t).strip().lower() in allowed))
+    if not tags:
+        return summ
+    body = re.sub(r"^\s*\[[^\]]*\]\s*", "", summ)
+    # the model often repeats its task in words ("reference generation of <Subject 1> ...")
+    lead = "|".join(re.escape(t) for t in sorted(allowed, key=len, reverse=True))
+    body = re.sub(rf"^(?:(?:{lead})(?:\s*(?:\+|and)\s*)?)+\s*(?:of|from|using|with|for|:)?\s*", "", body, flags=re.I)
+    return f"[{' + '.join(tags)}] {body}".strip()
+
+
+def _camtxt(text: str) -> str:
+    """Prompt text naming `opening_camera` -> the structured camera fields when they are on."""
+    if STRUCTURED_SUMMARY_TASK:
+        text = text.replace('"summary": "..."', SUMMARY_TASK_HINT + '"summary": "..."')
+        text = text.replace("concise `summary` (1–2 sentences)",
+                            "`summary_task` (task type enum) + concise `summary` (1–2 sentences, no `[task]` prefix)")
+    return _cs.patch_prompt_text(text) if _cs.STRUCTURED_CAMERA else text
+
+
 def _ref_label_choices(lab: dict) -> list[str]:
     choices: list[str] = []
     for sn in sorted((lab.get("subjects") or {}).keys()):
@@ -1336,13 +1376,13 @@ def build_stage_schema(
         "items": {
             "type": "object",
             "additionalProperties": False,
-            "required": ["shot_n", "opening_camera", "beats"],
+            "required": (list(_cs.SHOT_REQUIRED) if _cs.STRUCTURED_CAMERA else ["shot_n", "opening_camera", "beats"]),
             "properties": {
                 "shot_n": {"type": "integer", "description": "1-based shot index."},
-                "opening_camera": {
+                **(_cs.shot_properties() if _cs.STRUCTURED_CAMERA else {"opening_camera": {
                     "type": "string",
                     "description": "Opening framing, distance/angle, move/lock, set/light, & displaced garments (omit `[Shot N]` / `At MM:SS`).",
-                },
+                }}),
                 "beats": {
                     "type": "array",
                     "minItems": min_b,
@@ -1411,6 +1451,7 @@ def build_stage_schema(
             "additionalProperties": False,
             "required": [
                 "subject_definitions",
+                *(["summary_task"] if STRUCTURED_SUMMARY_TASK else []),
                 "summary",
                 "retention_analysis",
                 "shots",
@@ -1422,10 +1463,19 @@ def build_stage_schema(
                     "type": "string",
                     "description": "Static `<Subject N>`, scene `<Picture N>`, & `<Audio N>` definitions (one per line, no cross-subject positions/emojis).",
                 },
-                "summary": {
+                **({"summary_task": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "description": "H3 task type(s) of this generate; code writes them as the summary's `[...]` prefix.",
+                    "items": {"type": "string", "enum": summary_task_enum()},
+                }, "summary": {
+                    "type": "string",
+                    "description": "One concise sentence using `<Subject N>` / `<Picture N>`, WITHOUT a `[task]` prefix.",
+                }} if STRUCTURED_SUMMARY_TASK else {"summary": {
                     "type": "string",
                     "description": "One concise `[reference generation ...]` sentence using `<Subject N>` / `<Picture N>`.",
-                },
+                }}),
                 "retention_analysis": {
                     "type": "array",
                     "minItems": max(1, len(ref_choices)) if ref_choices else 1,
@@ -1556,7 +1606,10 @@ def _render_structured_shots(
                 lines.append(norm_sh)
             continue
 
-        cam = str(sh_obj.get("opening_camera") or sh_obj.get("camera") or "").strip()
+        if _cs.has_structured(sh_obj):
+            cam = _cs.render_opening_camera(sh_obj)
+        else:
+            cam = str(sh_obj.get("opening_camera") or sh_obj.get("camera") or "").strip()
         cam = re.sub(r"^\[\s*Shot\s+\d+\s*\](?:\s*At\s+\d+:\d+(?:\.\d+)?\s*,?)?\s*", "", cam, flags=re.I).strip() or "framed cleanly inside the scene"
         beats_raw = [b for b in (sh_obj.get("beats") or []) if isinstance(b, dict) and str(b.get("action") or "").strip()]
         shot_t0_str = _bg.stamp(t0_s)
@@ -1660,7 +1713,7 @@ def assemble_structured_or_text(
             mus = str(obj.get("non_diegetic_music") or "N/A").strip()
             if mode == "Ref2VA":
                 sdefs = str(obj.get("subject_definitions") or "").strip()
-                summ = str(obj.get("summary") or "").strip()
+                summ = compose_summary(obj)
                 ret_raw = obj.get("retention_analysis")
                 if isinstance(ret_raw, list):
                     ret_lines = []
@@ -1973,7 +2026,7 @@ async def run_sandtie_write(
                 '{"shots": [{"shot_n": 1, "opening_camera": "...", "beats": [{"action": "...", "spoken_dialogue": ""}]}], '
                 '"overall_soundscape": "...", "non_diegetic_music": "..."}'
             )
-        lines.append(f"Return ONLY valid JSON matching this schema shape: {shape_hint}")
+        lines.append(f"Return ONLY valid JSON matching this schema shape: {_camtxt(shape_hint)}")
     else:
         stage_schema = None
         if llm_stage == "plan":

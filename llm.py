@@ -435,6 +435,8 @@ def _inspect_ninfer(path):
     try:
         with open(path, "rb") as fh:
             magic = fh.read(8)
+            if magic == b"NINFER\x00\x04":
+                return _inspect_ninfer_v4(fh)
             if magic != b"NINFER\x00\x03":
                 return None
             hlen = struct.unpack("<Q", fh.read(8))[0]
@@ -462,6 +464,27 @@ def _inspect_ninfer(path):
         "has_proposal": bool(text_meta.get("proposal")),
         "name": str(meta.get("name") or "").strip(),
     }
+
+
+def _inspect_ninfer_v4(fh):
+    """v4 `.ninfer` (ninfer-all 2026-12): a binary tensor table, no JSON
+    `components`. What it holds is read from the tensor-name groups in the
+    header. The drafter is NOT guessed: v4 artifacts carry their own drafter
+    and ninfer-serve picks the right one when no `--spec` is given (Muse
+    Glimmer refuses `--spec mtp` and only drafts with its DFlash2 assistant).
+    `spec_auto` tells `_server_args` to pass no `--spec`/`--lm-head-draft`."""
+    import re
+    import struct
+    try:
+        hlen = struct.unpack("<Q", fh.read(8))[0]
+        if hlen <= 0 or hlen > 64 * 1024 * 1024:
+            return None
+        raw = fh.read(hlen)
+    except (OSError, struct.error):
+        return None
+    groups = {m.group(1).decode("ascii", "replace").lower()
+              for m in re.finditer(rb"(?:^|\x00)([a-z_]+)/", raw)}
+    return {"components": groups, "has_proposal": False, "name": "", "spec_auto": True}
 
 
 def _find_ninfer_in_dir(mdir):
@@ -562,7 +585,52 @@ def _server_port(name):
     return BACKENDS.get(name, {}).get("default_base", ":8080").rsplit(":", 1)[-1]
 
 
-def _server_args(name, model_file=None, ctx_size=None):
+_STRUCTURED_FLAG_CACHE: dict = {}
+
+
+def _ninfer_has_structured_flag(exe):
+    """Whether this ninfer-serve build knows `--structured-output` (read from its
+    `--help`, cached per exe + mtime). Without the flag nInfer REFUSES every request
+    that carries a response_format, and the writer banked that refusal as "no
+    structured output" (12-20: the SandTie writer's schemas never reached nInfer).
+    An older build that lacks the flag is started exactly as before."""
+    import os
+    import subprocess  # noqa: PLC0415
+    if not exe or not os.path.isfile(exe):
+        return False
+    key = (os.path.abspath(exe), os.path.getmtime(exe))
+    if key not in _STRUCTURED_FLAG_CACHE:
+        try:
+            out = subprocess.run([exe, "--help"], capture_output=True, text=True, timeout=20,  # noqa: S603
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            _STRUCTURED_FLAG_CACHE[key] = "--structured-output" in ((out.stdout or "") + (out.stderr or ""))
+        except Exception:  # noqa: BLE001
+            _STRUCTURED_FLAG_CACHE[key] = False
+    return _STRUCTURED_FLAG_CACHE[key]
+
+
+def _forget_no_structured(name):
+    """A server this pack just started WITH structured output: drop the banked
+    refusal for its address (memory + settings file), or the writer would keep
+    skipping schemas the server now enforces."""
+    entry = dict((CONN.get("servers") or {}).get(name) or {})
+    addrs = {a for a in (entry.get("no_structured"), entry.get("server_url")) if isinstance(a, str) and a}
+    addrs |= {normalise_base(a) for a in list(addrs)}
+    cleared = sorted(a for a in addrs if a in _NO_STRUCTURED) + ([entry["no_structured"]] if entry.get("no_structured") else [])
+    for a in addrs:
+        _NO_STRUCTURED.discard(a)
+    if entry.pop("no_structured", None) is not None:
+        servers = dict(CONN.get("servers") or {})
+        servers[name] = entry
+        CONN["servers"] = servers
+        try:
+            save_conn({})
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{TAG}] could not update {CONN_FILE}: {exc}", flush=True)
+    return sorted(set(cleared))
+
+
+def _server_args(name, model_file=None, ctx_size=None, exe=None):
     """The command line for a server this pack starts.
 
     Deliberately short and deliberately explicit rather than clever. Every flag
@@ -599,7 +667,11 @@ def _server_args(name, model_file=None, ctx_size=None):
         is_ternary = "ternary" in low or "bonsai" in low
         info = _inspect_ninfer(model)
 
-        if info is not None:
+        if info is not None and info.get("spec_auto"):
+            has_vision = "vision" in info["components"]
+            spec = []
+            use_lm_head_draft = False
+        elif info is not None:
             comps = info["components"]
             has_vision = "vision" in comps
             if "dflash" in low and "dflash2" in comps:
@@ -630,6 +702,10 @@ def _server_args(name, model_file=None, ctx_size=None):
         args.extend(spec)
         if use_lm_head_draft:
             args.append("--lm-head-draft")
+        if _ninfer_has_structured_flag(exe):
+            # enforce JSON Schema (grammar) so the writer's schemas are honoured,
+            # not refused; 12-20 Muse Glimmer: 20/20 valid, ~0.5 s per write
+            args.append("--structured-output")
         return args
     return []
 
@@ -853,7 +929,7 @@ def start_process(model_file=None, name=None, already_checked=False, ctx_size=No
         model, err_msg = _resolve_ninfer_model(model, exe)
         if not model:
             return False, err_msg
-    args = _server_args(n, model or None, ctx_size=ctx_size)
+    args = _server_args(n, model or None, ctx_size=ctx_size, exe=exe)
     try:
         logdir = os.path.dirname(exe)
         out = open(os.path.join(logdir, "server.out"), "ab")
@@ -874,6 +950,11 @@ def start_process(model_file=None, name=None, already_checked=False, ctx_size=No
                 save_conn({"backend": n})
         except Exception:
             pass
+        if "--structured-output" in args:
+            cleared = _forget_no_structured(n)
+            print(f"[{TAG}] {backend_spec(n)['label']} started with --structured-output"
+                  + (f"; cleared the old 'no structured output' note for {', '.join(cleared)}" if cleared else ""),
+                  flush=True)
         print(f"[{TAG}] started {backend_spec(n)['label']}: {os.path.basename(exe)}"
               + (f" (max-context {_server_ctx_size(n, ctx_size=ctx_size)})" if n == "ninfer" else ""),
               flush=True)
@@ -1834,6 +1915,7 @@ async def complete_stream(base_url, model, messages, *, schema=None,
     base = normalise_base(base_url)
     if not base:
         raise LLMError("no server URL is set -- open Settings in the panel")
+    model = await _adopt_served_model(base, model)
     if not model:
         raise LLMError("no model is selected -- open Settings in the panel")
     url = base + "/v1/chat/completions"
@@ -1917,6 +1999,28 @@ async def complete_stream(base_url, model, messages, *, schema=None,
             raise LLMError(_clean(exc, url)) from exc
 
 
+async def _adopt_served_model(base, model):
+    """A server that serves exactly ONE model, and not the saved one, gets that
+    one. nInfer serves a single artifact and 404s any other id
+    (`model_not_found`), so swapping the .ninfer file left the writer asking
+    for the old model forever (12-19: swift-1.5 saved, Muse Glimmer served).
+    The adopted id is saved, so the Settings dropdown follows. Never switches
+    between several served models: that choice stays the user's."""
+    try:
+        ids = [r["id"] for r in await models(base)]
+    except Exception:
+        return model
+    if len(ids) == 1 and ids[0] != model:
+        print(f"[{TAG}] writer: the server serves '{ids[0]}', not the saved "
+              f"'{model or '(none)'}' -- using '{ids[0]}' and saving it", flush=True)
+        try:
+            save_conn({"model": ids[0]})
+        except Exception:
+            pass
+        return ids[0]
+    return model
+
+
 async def complete(base_url, model, messages, *, schema=None,
                    temperature=0.35, max_tokens=MAX_TOKENS, timeout=GEN_TIMEOUT):
     """One chat completion. Returns the reply text.
@@ -1935,6 +2039,7 @@ async def complete(base_url, model, messages, *, schema=None,
     base = normalise_base(base_url)
     if not base:
         raise LLMError("no server URL is set -- open Settings in the panel")
+    model = await _adopt_served_model(base, model)
     if not model:
         raise LLMError("no model is selected -- open Settings in the panel")
     url = base + "/v1/chat/completions"
