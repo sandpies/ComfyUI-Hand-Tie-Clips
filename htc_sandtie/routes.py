@@ -750,7 +750,11 @@ def register_sandtie_routes(instance, web) -> None:
                                 "rationale": {"type": "string"},
                                 "dials": {
                                     "type": "object",
-                                    "properties": {dk: {"type": "string"} for dk in cands.keys()},
+                                    # each dial = an enum of the exact menu IDs (same opts[:12] the menu shows), so a
+                                    # treatment can never carry an ID the filter below would silently drop
+                                    "properties": {dk: {"type": "string", "enum": [o["id"] for o in opts[:12]]}
+                                                   for dk, opts in cands.items() if opts},
+                                    "additionalProperties": False,
                                 },
                             },
                             "required": ["title", "rationale", "dials"],
