@@ -3,10 +3,33 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## 4.0.0 hotfixes — 2026-11-17 to 2026-12-19
+## 4.0.0 hotfixes — 2026-11-17 to 2026-12-20
 
-Sixteen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
+Seventeen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
 The newest is first.
+
+### Hotfix 17 — 2026-12-20
+- **Steering dials: audio protect.** New `audio_protect` switch (last input on HTC Steering
+  Dials, off by default). On the steps a dial acts, H3 runs twice and keeps the picture from
+  the dialled pass and the sound from the plain one, so dials stop pumping the bass and
+  shifting voices (a camera dial on a busy market scene: bass +11.6 dB -> +4.9 dB). Costs
+  about 2x sampling time with dial steps "all".
+- **Re-minted dial set.** Every built-in dial's prompt pairs now differ only in the quality
+  they steer, with held lines for what the dial must not move (pose for camera, exposure for
+  colour, silence for expression). Dials leak far less into motion, crowd, framing and sound;
+  colour now raises saturation instead of re-staging the shot. Dials you minted yourself are
+  untouched; the shipped `htc_*` files and built-in recipes are replaced.
+- **Scribe writer: camera and task type picked from lists.** Each shot's opening camera is
+  chosen from shot size, angle and H3 camera moves (push in, pan, arc, tracking...) and written
+  by code, and the summary's `[task type]` comes from the allowed list, so it no longer fails
+  the prompt check. Director Vision's dial picks are limited to the menu's own options.
+- **nInfer writer now gets the writer's schemas.** nInfer refuses structured requests unless
+  started with `--structured-output`; HTC now starts it that way (when the build supports it)
+  and clears the old "no structured output" note, so Scribe's answers come back in shape
+  instead of through the free-text fallback. Restart the writer once after updating.
+- **nInfer v4 model files.** Newer `.ninfer` files (v4 format, e.g. Muse Glimmer) are read
+  correctly: the server picks its own drafter, and when it serves a different model than the
+  one saved, the writer uses and saves the served one.
 
 ### Hotfix 16 — 2026-12-19
 - **Token LoRA works beside any attention node.** With H3-SLA's streaming engine (and
