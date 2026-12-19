@@ -1023,6 +1023,7 @@ def register_sandtie_routes(instance, web) -> None:
                 director_arc=director_arc,
                 dial_hints=dial_hints,
                 pov=pov_mode,
+                auto_moves=not str(flavors.get("pose") or "").strip(),
             )
             res["woke_writer"] = str(wake_msg or "").startswith("auto-started")
             return web.json_response(res)

@@ -1391,28 +1391,147 @@ async def extract_video_to_plan(
     return res
 
 
+_SB_PANEL_ITEM = {
+    "type": "object",
+    "properties": {
+        "n": {"type": "integer"},
+        "shot": {"type": "string"},
+        "ts_label": {"type": "string"},
+        "caption": {"type": "string"},
+        "camera": {"type": "string"},
+        "pose": {"type": "string"},
+        "expression": {"type": "string"},
+    },
+    "required": ["n", "shot", "ts_label", "caption", "camera", "pose", "expression"],
+}
+
+# brief -> beats -> panels. `beats` comes BEFORE `panels` so a structured-output
+# server writes the story spine first and then turns each beat into one frame.
+# The Qwen prompt is assembled by code from camera + pose + look (12-20: one-call
+# prompts buried an 8-word "dance pose" inside 70 words of shared look, Qwen fell
+# back to the character picture's pose and boards came out as near-duplicates).
 STORYBOARD_PLAN_SCHEMA = {
     "type": "object",
     "properties": {
         "title": {"type": "string"},
         "setting_summary": {"type": "string"},
-        "panels": {
+        "beats": {
             "type": "array",
             "items": {
                 "type": "object",
-                "properties": {
-                    "n": {"type": "integer"},
-                    "shot": {"type": "string"},
-                    "ts_label": {"type": "string"},
-                    "caption": {"type": "string"},
-                    "prompt": {"type": "string"},
-                },
-                "required": ["n", "shot", "ts_label", "caption", "prompt"],
+                "properties": {"n": {"type": "integer"}, "action": {"type": "string"}},
+                "required": ["n", "action"],
             },
         },
+        "panels": {"type": "array", "items": _SB_PANEL_ITEM},
     },
+    "required": ["setting_summary", "beats", "panels"],
+}
+
+STORYBOARD_REPAIR_SCHEMA = {
+    "type": "object",
+    "properties": {"panels": {"type": "array", "items": _SB_PANEL_ITEM}},
     "required": ["panels"],
 }
+
+_SB_DANCE_RE = re.compile(r"\b(danc\w*|choreo\w*|groov\w*|twerk\w*|k-?pop|tiktok|shuffl\w*|vogu\w*|hip[- ]?hop|"
+                          r"breakdanc\w*|ballet|salsa|tango|bachata|waltz|krump\w*|popping|locking)\b", re.I)
+_SB_MOVE_GROUPS_CORE = ("Street, Shuffle & House", "Latin, Ballroom & Contemporary")
+_SB_MOVE_GROUPS_IDOL = ("Dance Vocabulary", "K-Pop Idol", "TikTok Viral", "Douyin & TikTok", "Viral Dance", "Club, Twerk, Pole & Heels",
+                        "Gravure & Idol")
+_SB_IDOL_RE = re.compile(r"\b(k-?pop|idol|tiktok|douyin|viral|club|twerk|pole|heels|sexy|gravure)\b", re.I)
+_SB_STOP = set("a an the and or of to in on at with her his their its from into onto over under while as by for "
+               "is are one both left right side".split())
+
+
+def pick_storyboard_moves(brief: str, n: int, rng=None) -> list[dict]:
+    """N distinct solo dance moves from the pose catalog for a dance brief, else [].
+
+    A one-line brief ("she dances on this rooftop") gives the planner nothing to
+    vary, so the moves are chosen here, the same way the camera arc is. Only solo,
+    location-free (`domain` general) moves; the idol / club groups only when the
+    brief asks for that register."""
+    import random as _rnd
+    if not _SB_DANCE_RE.search(str(brief or "")):
+        return []
+    try:
+        from . import catalogs as _cat
+        opts = _cat.dial_options("pose")
+    except Exception:
+        return []
+    groups = _SB_MOVE_GROUPS_CORE + (_SB_MOVE_GROUPS_IDOL if _SB_IDOL_RE.search(brief) else ())
+    pool = [o for o in opts
+            if isinstance(o, dict) and o.get("rule")
+            and str(o.get("domain") or "general") == "general"
+            and int(o.get("people") or 1) == 1
+            and any(g in str(o.get("group") or "") for g in groups)]
+    if len(pool) < n:
+        return []
+    r = rng or _rnd
+    # One style per board: a dance that mixes flamenco, house footwork and a floor
+    # stretch reads as random. A family with enough moves wins; else the union.
+    fams = [[o for o in pool if g in str(o.get("group") or "")] for g in groups]
+    fams = [f for f in fams if len(f) >= n]
+    return r.sample(r.choice(fams) if fams else pool, n)
+
+
+def _sb_words(txt: str) -> list[str]:
+    return re.findall(r"[a-z']+", str(txt or "").lower())
+
+
+def storyboard_pose_garbled(pose: str) -> bool:
+    """A pose a painter cannot draw: too short, or word salad ("three-quarter and
+    spaghetti-strap and high-cut pink-orange", seen live 12-20)."""
+    w = _sb_words(pose)
+    if len(w) < 10:
+        return True
+    if w.count("and") / len(w) > 0.18:
+        return True
+    return len(set(w)) / len(w) < 0.45
+
+
+def storyboard_pose_overlap(a: str, b: str) -> float:
+    wa = {x for x in _sb_words(a) if x not in _SB_STOP and len(x) > 2}
+    wb = {x for x in _sb_words(b) if x not in _SB_STOP and len(x) > 2}
+    if not wa or not wb:
+        return 0.0
+    return len(wa & wb) / len(wa | wb)
+
+
+def storyboard_flag_panels(panels: list[dict], dup_at: float = 0.55) -> dict[int, str]:
+    """{index: reason} for panels to re-ask: garbled pose, or a pose that nearly
+    repeats an earlier panel's."""
+    bad = {}
+    for i, p in enumerate(panels):
+        pose = str(p.get("pose") or "")
+        if storyboard_pose_garbled(pose):
+            bad[i] = "the pose text is too short or garbled"
+            continue
+        for j in range(i):
+            if j not in bad and storyboard_pose_overlap(pose, panels[j].get("pose") or "") >= dup_at:
+                bad[i] = f"the pose nearly repeats panel {j + 1}"
+                break
+    return bad
+
+
+def compose_storyboard_prompt(panel: dict, look: str, *, idx: int, has_img2: bool, chain_room: bool) -> str:
+    """camera -> pose -> expression -> shared look: the body comes before the scenery."""
+    def _clean(t):
+        return re.sub(r"\s+", " ", str(t or "")).strip().rstrip(".")
+    cam, pose, expr, look = _clean(panel.get("camera")), _clean(panel.get("pose")), _clean(panel.get("expression")), _clean(look)
+    parts = []
+    if cam:
+        parts.append(cam[:1].upper() + cam[1:] + ".")
+    parts.append(f"Full-bleed single photograph of the one person from `<image1>`, {pose}." if pose
+                 else "Full-bleed single photograph of the one person from `<image1>`.")
+    if expr:
+        parts.append(expr[:1].upper() + expr[1:] + ".")
+    parts.append("Head and face sit in the upper third with clear headroom.")
+    if look:
+        parts.append(look[:1].upper() + look[1:] + ".")
+    if has_img2 or (chain_room and idx > 0):
+        parts.append("Set in the location from `<image2>`.")
+    return " ".join(parts)
 
 
 async def plan_storyboard_panels(
@@ -1428,8 +1547,12 @@ async def plan_storyboard_panels(
     director_arc: str = "auto",
     dial_hints: str = "",
     pov: str = "",
+    auto_moves: bool = True,
 ) -> dict:
-    """Vision `<image1>` (+ optional `<image2>`) and generate N sequential Qwen 2.1 / RedQW i2i panel prompts."""
+    """Vision `<image1>` (+ optional `<image2>`): brief -> N beats -> N panels -> Qwen i2i prompts.
+
+    `auto_moves`: the user left the Dance/Pose dial on Auto, so a dance brief gets
+    N distinct catalog moves (one per beat)."""
     n_panels = max(4, min(9, int(count or 6)))
     dur = max(5.0, min(30.0, float(duration_s or 20.0)))
     step = dur / n_panels
@@ -1478,39 +1601,36 @@ async def plan_storyboard_panels(
         "Frame EVERY panel strictly through the viewer's own 24-28mm subjective eye-level eyes looking directly at `<image1>` centered ahead with direct-to-lens eye contact (never third-person side-by-side).\n"
         if is_pov_sb else ""
     )
+    moves = pick_storyboard_moves(brief, n_panels) if auto_moves else []
+    move_block = ""
+    if moves:
+        move_block = ("Dance moves for the beats, one per beat in this order (beat k uses move k; in the panel, freeze the move at its strongest, most readable instant):\n"
+                      + "\n".join(f"{k + 1}. {re.sub(r'^[^A-Za-z0-9]+', '', str(m.get('label') or m['id']))}: {str(m.get('rule') or '')[:240]}"
+                                  for k, m in enumerate(moves)) + "\n")
 
     sys_txt = (
         f"You are the SandTie Storyboard Forge Planner for Qwen 2.1 / RedQW i2i -> MiniMax H3 Ref2VA.\n"
-        f"Plan EXACTLY {n_panels} chronological storyboard panels covering {dur:.0f} seconds "
-        f"(exact `ts_label` values: {', '.join(ts_slots)}).\n"
         f"User story brief: {str(brief or '').strip() or 'Cinematic character showcase progression.'}\n"
-        f"{dial_block}"
-        f"{pov_block}"
+        f"Board: EXACTLY {n_panels} chronological panels covering {dur:.0f} seconds (ts_label values: {', '.join(ts_slots)}).\n"
+        f"{dial_block}{pov_block}{move_block}"
         f"Reference wiring rule: {ref_rule}\n"
         f"Pacing rule: {pace_rule}\n"
         f"Directorial camera arc for THIS board (invent fresh, brief-specific shot titles — never reuse generic 'Wide Entry' / 'Hero Finale' cliches): {chosen_arc}\n"
-        f"For each panel output:\n"
-        f"- `n`: 1..{n_panels}\n"
-        f"- `shot`: crisp 2-4 word brief-specific shot title\n"
-        f"- `ts_label`: exact timestamp string from the list above (e.g. '{ts_slots[0]}', no panel-number prefix)\n"
-        f"- `caption`: 1 short visual sentence (under 14 words) suitable for a panel footer caption\n"
-        f"- `prompt`: complete, affirmative Qwen 2.1 i2i image prompt (45-80 words) citing `<image1>`"
-        f"{' and `<image2>` on Panels 2..' + str(n_panels) if chain_room else (' and `<image2>`' if has_img2 else '')}, "
-        f"explicit camera distance/angle, subject pose, expression, gaze, wardrobe, room, and lighting. "
-        f"CRITICAL Qwen coherence, anti-clone & dynamic staging rules:\n"
-        f"1. SHARED WORLD LOCK: First establish `setting_summary` with the exact location, time-of-day, weather, key lighting palette, and subject wardrobe; "
-        f"repeat those exact shared environment, lighting, weather, and wardrobe cues in EVERY panel 1..{n_panels} so time-of-day and set stay 100% locked across the whole sheet.\n"
-        f"2. ONE SOLO SUBJECT PER FRAME: EVERY panel is ONE single candid film still of ONE single person in ONE frozen mid-action moment "
-        f"(unless the brief explicitly requests multiple people) — open with the NEW camera angle/distance first, then 'full-bleed single photograph of a single solo subject from `<image1>`' and describe one exact frozen pose filling the entire frame edge-to-edge, "
-        f"never multi-pose sequences, turnarounds, collage insets, motion-trail clones, or split frames; "
-        f"mention `<image2>` at most ONCE lightly at the end for location/lighting mood (e.g. 'set in the location from `<image2>`') — NEVER write 'locked to `<image2>`' or 'matching `<image2>`' twice (that forces Qwen-Image-Edit to copy `<image2>`'s pose/layout verbatim).\n"
-        f"3. RADICAL POSE & CAMERA VARIETY (ZERO REPEATED STANCES): Vary BOTH vertical body level (e.g. crouched/low drop, floor/kneeling, leaning toward lens, twisting side-profile, rear-3/4 turn, tight portrait) AND camera height/angle (worm's-eye, Dutch tilt, high-angle/overhead, over-shoulder, tight close-up, wide off-center). "
-        f"Every panel 1..{n_panels} MUST have a completely distinct body silhouette, facing direction, and camera distance/angle — never two similar standing wide/medium shots.\n"
-        f"4. FRESH FINALE: Panel {n_panels} MUST end on a distinct angle and decisive climax or intimate aftermath pose — "
-        f"NEVER return to Panel 1's framing, pose, or stance.\n"
-        f"5. SAFE HEADROOM: Explicitly place the subject's full head and face cleanly inside the upper third of the frame with generous headroom above the crown on every wide, medium, and close-up shot. "
-        f"Zero negative words (no, not, never, without) inside each panel's `prompt`.\n"
-        f"Reply ONLY with a valid JSON object: {{\"title\": \"...\", \"setting_summary\": \"...\", \"panels\": [{{\"n\": 1, \"shot\": \"...\", \"ts_label\": \"...\", \"caption\": \"...\", \"prompt\": \"...\"}}]}}."
+        f"Work in three steps, in this order:\n"
+        f"1. `setting_summary`: the shared look, at most 40 words: place, time of day, weather, light, and the subject's wardrobe from `<image1>`. Code repeats it in every panel, so keep it short and concrete.\n"
+        f"2. `beats` (exactly {n_panels}): the story of the brief as a sequence of moments. Each `action` is one sentence saying what the person DOES in that moment, "
+        f"starting from where the previous beat ended (position in the place, direction, what changed). Every beat is a different body action; together they build to a finish. "
+        f"A short brief is your cue to invent the in-between moments, not to repeat one action.\n"
+        f"3. `panels` (exactly {n_panels}): panel k draws beat k as one frozen still.\n"
+        f"   - `shot`: crisp 2-4 word brief-specific title. `ts_label`: from the list above. `caption`: under 14 words.\n"
+        f"   - `camera`: camera distance and angle for this panel, following the arc (e.g. 'Low worm's-eye full-body shot from the front-left').\n"
+        f"   - `pose`: 20-45 words, the exact body position at that instant: feet and weight, legs, hips, torso turn, each arm and hand, head tilt, gaze direction, "
+        f"hair or clothing motion. Write it so a painter could draw it with no other context. Every panel's pose is a different silhouette and facing direction.\n"
+        f"   - `expression`: face and mood in under 12 words.\n"
+        f"Write camera, pose and expression affirmatively (zero 'no', 'not', 'never', 'without'), about ONE single person, never multi-pose sequences, collages or split frames. "
+        f"Leave the shared look out of the panels; code adds it. Panel {n_panels} ends on a fresh angle and a decisive final pose, never back at panel 1's framing.\n"
+        f"Reply ONLY with a valid JSON object: {{\"title\": \"...\", \"setting_summary\": \"...\", \"beats\": [{{\"n\": 1, \"action\": \"...\"}}], "
+        f"\"panels\": [{{\"n\": 1, \"shot\": \"...\", \"ts_label\": \"...\", \"caption\": \"...\", \"camera\": \"...\", \"pose\": \"...\", \"expression\": \"...\"}}]}}."
     )
 
     content = [{"type": "text", "text": "=== <image1> (Primary Character Reference) ==="}]
@@ -1520,13 +1640,9 @@ async def plan_storyboard_panels(
         content.append({"type": "text", "text": "=== <image2> (Optional Room / Outfit Reference) ==="})
         content.append({"type": "image_url", "image_url": {"url": encode_image_mp(image2_path, mp=1.2)}})
     content.append({"type": "text", "text": sys_txt})
+    user_msg = {"role": "user", "content": content}
 
-    obj, raw = await _extract_json_with_repair(
-        complete_fn,
-        {"role": "user", "content": content},
-        STORYBOARD_PLAN_SCHEMA,
-        max_tokens=2800,
-    )
+    obj, raw = await _extract_json_with_repair(complete_fn, user_msg, STORYBOARD_PLAN_SCHEMA, max_tokens=4200)
     if not (isinstance(obj, dict) and isinstance(obj.get("panels"), list) and obj["panels"]):
         # Accept bare JSON array `[ { "n": 1, ... } ]` (fenced or raw) if the VLM omitted the outer wrapper.
         txt = re.sub(r"<think>.*?</think>", "", str(raw or ""), flags=re.S | re.I).strip()
@@ -1543,24 +1659,65 @@ async def plan_storyboard_panels(
         snippet = re.sub(r"\s+", " ", str(raw or "")).strip()[:180]
         raise ValueError(f"Vision model did not return storyboard panels JSON. ({snippet or 'empty reply'})")
 
+    look = str(obj.get("setting_summary") or "").strip()
+    beats_in = [b for b in (obj.get("beats") or []) if isinstance(b, dict)]
+    beats = [str((beats_in[i] if i < len(beats_in) else {}).get("action") or "").strip() for i in range(n_panels)]
+    raw_panels = [dict(obj["panels"][i]) if i < len(obj["panels"]) and isinstance(obj["panels"][i], dict) else {}
+                  for i in range(n_panels)]
+
+    # Check: a garbled pose or a near-repeat gets ONE re-ask for just those panels.
+    redone = {}
+    bad = storyboard_flag_panels(raw_panels) if any(p.get("pose") for p in raw_panels) else {}
+    if bad:
+        keep = "\n".join(f"Panel {i + 1}: {raw_panels[i].get('pose') or ''}" for i in range(n_panels) if i not in bad)
+        ask = "\n".join(f"Panel {i + 1} (beat: {beats[i] or 'see the brief'}): {why}." for i, why in sorted(bad.items()))
+        repair_txt = (
+            f"Rewrite ONLY these storyboard panels; every other panel stays as it is.\n{ask}\n"
+            f"Poses already used on the board (yours must be a clearly different body position, silhouette and facing direction):\n{keep}\n"
+            f"Same fields and rules as before: camera, a 20-45 word pose (feet and weight, legs, hips, torso, each arm and hand, head, gaze), expression; "
+            f"affirmative wording, one single person. Reply ONLY with {{\"panels\": [...]}} holding exactly the panels listed above, with their `n`."
+        )
+        fix_obj, _ = await _extract_json_with_repair(
+            complete_fn, {"role": "user", "content": content + [{"type": "text", "text": repair_txt}]},
+            STORYBOARD_REPAIR_SCHEMA, max_tokens=2400)
+        for fp in (fix_obj or {}).get("panels") or []:
+            try:
+                k = int(fp.get("n")) - 1
+            except Exception:
+                continue
+            if k in bad and isinstance(fp, dict) and fp.get("pose") and not storyboard_pose_garbled(fp.get("pose")):
+                merged = dict(raw_panels[k]); merged.update({kk: v for kk, v in fp.items() if v})
+                raw_panels[k] = merged
+                redone[k] = bad[k]
+
     panels_out = []
     for i in range(n_panels):
-        src = obj["panels"][i] if i < len(obj["panels"]) and isinstance(obj["panels"][i], dict) else {}
+        src = raw_panels[i]
+        if src.get("pose"):
+            prompt = compose_storyboard_prompt(src, look, idx=i, has_img2=has_img2, chain_room=chain_room)
+        else:
+            prompt = str(src.get("prompt") or "").strip()     # an old-style reply still paints
         panels_out.append({
             "n": i + 1,
             "shot": str(src.get("shot") or f"Shot {i + 1}").strip(),
             "ts_label": re.sub(r"^\d+/\d+\s+", "", str(src.get("ts_label") or ts_slots[i]).strip()) or ts_slots[i],
             "caption": str(src.get("caption") or "").strip(),
-            "prompt": str(src.get("prompt") or "").strip(),
+            "beat": beats[i],
+            "pose": str(src.get("pose") or "").strip(),
+            "prompt": prompt,
         })
 
     return {
         "ok": True,
         "title": str(obj.get("title") or "Storyboard").strip(),
-        "setting_summary": str(obj.get("setting_summary") or "").strip(),
+        "setting_summary": look,
         "count": n_panels,
         "duration_s": dur,
         "pacing": pacing,
+        "beats": beats,
+        "moves": [m.get("id") for m in moves],
+        "redone": {str(k + 1): v for k, v in redone.items()},
+        "still_flagged": {str(k + 1): v for k, v in storyboard_flag_panels(raw_panels).items()} if bad else {},
         "panels": panels_out,
     }
 
