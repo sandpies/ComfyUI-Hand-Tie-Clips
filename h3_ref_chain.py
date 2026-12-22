@@ -79,6 +79,7 @@ from . import voice_sep as _voice_sep
 from . import vit_cache as _vit_cache
 from . import mc_tier_b as _mcb
 from . import ht_v2 as _htv2
+from . import hop_fix as _hop_fix
 from . import store as _store
 from . import cond_store as _cond_store
 from . import media as _media
@@ -6558,6 +6559,19 @@ def _shift_timestamps(text, seconds):
     return _TIMESTAMP_RE.sub(_one, text)
 
 
+def _shift_timestamps_back(text, seconds):
+    """The beat times of a delivered hop: `_shift_timestamps` undone (its lead-in is cut off)."""
+    shift_ms = int(round(float(seconds) * 1000.0))
+    if not text or shift_ms <= 0:
+        return text
+
+    def _one(m):
+        ms = max(0, (int(m.group(1)) * 60 + int(m.group(2))) * 1000 + int(m.group(3)) - shift_ms)
+        return "%02d:%02d.%03d" % (ms // 60000, (ms // 1000) % 60, ms % 1000)
+
+    return _TIMESTAMP_RE.sub(_one, text)
+
+
 def _bridge_motion_seam(master_imgs, seam_idx, keep_n, pre_n=16, post_n=28):
     """Smooth any residual end-of-clip tail dip and opening rebound across `seam_idx`.
 
@@ -7087,6 +7101,7 @@ class _HandTieClipsImpl:
                     out += "|levers:" + hashlib.sha256(_fh.read()).hexdigest()[:12]
         except Exception:  # noqa: BLE001
             pass
+        out += _hop_fix.stamp(_store.cache_root(loc) for loc in ("user", "temp"))
         return out
 
     def run(self, model, clip, vae, audio_vae, prompt,
@@ -11929,6 +11944,37 @@ class _HandTieClipsImpl:
                     # keys its previs on this hop's frames.
                     if not _hop_deferred:
                         imgs, wav = _store.as_stored(imgs, wav)
+
+            # Kept fixes of this hop (hop_fix.py, the Timeline's "Fix a part"). After the
+            # store, so the cached hop stays as rendered and no key moves; the frames the
+            # next hop continues from are never touched, so the hand-off below is unchanged.
+            if hop_store is not None and hop_key is not None:
+                if not (ht or windowed or swap or locked_served):
+                    # a locked hop may be served under another prompt than this one
+                    try:
+                        _hop_fix.save_source(
+                            hop_store, hop_key,
+                            _shift_timestamps_back(block, _lead / float(FPS)), hop_images,
+                            {"sampler_name": str(sampler_name), "scheduler": str(scheduler),
+                             "steps": int(shot.get("steps") or steps),
+                             "shift_video": float(shift_video), "shift_audio": float(shift_audio),
+                             "ref_image_size": str(ref_image_size)})
+                    except Exception as _e:  # noqa: BLE001 -- the film does not depend on it
+                        print(f"[{TAG}] hop {i + 1}: cannot be fixed later ({_e!r})", flush=True)
+                _next_on = i + 1 < n and str(shots[i + 1].get("anchor") or "") != "restart"
+                imgs, wav, _fix_notes, _fix_lat = _hop_fix.apply(
+                    hop_store, hop_key, imgs, wav, tail=int(overlap_n) if _next_on else 0,
+                    frames=not _hop_deferred)
+                if _fix_notes:
+                    audio = {"waveform": wav, "sample_rate": sr}
+                    for _fn in _fix_notes:
+                        print(f"[{TAG}] hop {i + 1}: {_fn}", flush=True)
+                if _fix_lat:
+                    if up_latent is not None:
+                        up_latent = _hop_fix.splice(up_latent, _fix_lat)
+                    if _hop_deferred and deferred_decodes:
+                        deferred_decodes[-1]["latent"] = _hop_fix.splice(
+                            deferred_decodes[-1]["latent"], _fix_lat)
 
             # Tone compensation, at the one point both the render and the
             # cache-hit paths have converged.

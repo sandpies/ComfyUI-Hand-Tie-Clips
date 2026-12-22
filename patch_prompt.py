@@ -253,6 +253,41 @@ def build(prompt, change, *, start_s, end_s, window_s, clip_s, to_end=False):
     return "".join(out).strip(), notes
 
 
+# -- a chain hop's own prompt ------------------------------------------------------------
+
+_NEXT = "What happens next:\n"
+# what _assemble_next says about the pinned opening and the ending: true of the hop, not of a window
+_JOIN_TALK = re.compile(
+    r"The clip opens already in progress from the pinned frames\. The incoming arrangement holds.*?"
+    r"next action begins\.\s*|The clip opens on the pinned frames, the last moment.*?at once\.\s*|"
+    r"(?:The same (?:person|people) holds?|The incoming frame holds).*?continues from exactly there\.\s*",
+    re.S)
+_CLOSER = re.compile(r"\n\n(?:Faces and hair follow the identity|Clothing follows |Clothing, room and |"
+                     r"Wardrobe, room, and |After a brief hold on )")
+
+
+def hop_text(block):
+    """A hop's prompt with the sections `build` needs. The first hop has them; a later hop is one
+    paragraph around "What happens next:", which becomes the detailed_description."""
+    text = str(block or "").replace("\r\n", "\n")
+    if any(f in _BODY for f, _ in split_fields(text)) or _NEXT not in text:
+        return text
+    head, beat = text.split(_NEXT, 1)
+    end = _CLOSER.search(beat)
+    beat = (beat[:end.start()] if end else beat).strip()
+    i = head.find("The clip opens ")
+    pre, talk = (head[:i], head[i:]) if i >= 0 else ("", head)
+    who = _JOIN_TALK.sub("", talk)
+    who = re.sub(r"(<Picture \d+>) is the live frame at the start of this clip, already in progress "
+                 r"from the pinned tail\.", r"\1 shows the same scene a moment earlier.", who)
+    who = re.sub(r"<Video \d+> is the pinned tail of the previous clip.*?speed it already has\.\s*",
+                 "", who, flags=re.S).strip()
+    pre = re.sub(r"[ \t]*\b(retention_analysis:)", r"\n\n\1", pre).strip()
+    shot = "" if re.search(r"\[Shot\s+\d+\]", beat) else "[Shot 1] "
+    return "\n\n".join(x for x in (
+        pre, "detailed_description:\n" + "\n".join(y for y in (who, shot + beat) if y)) if x)
+
+
 # -- one line spelled out by the writer LLM ---------------------------------------------
 
 EXPAND_KEYS = ("begin", "hold", "return")
@@ -264,13 +299,16 @@ Write it as three consecutive steps a video model can draw. Answer with JSON: be
 
 begin: the change starts, while everything else the person is doing at that moment goes on.
 hold: the change at its fullest. Say what the lens sees: which way the head, face, eyes, chin, hands \
-or body point, and against what (over the right shoulder, toward the lens, at the ground behind).
+or body point, and at what place in the scene.
 return: the person comes back to exactly what they were doing before the change.
 
 Rules:
 - One present-tense sentence per step, 12 to 35 words.
 - Only the user's change. No new event, person, prop, cut or camera move.
 - Name the action that goes on under it (running, sitting, singing) in every step.
+- A look, turn or reach goes to a real place around the person (what is behind, beside, above or \
+below them), named in begin and hold. It goes to the lens only when the user says so.
+- Make a big move big: far enough to be plain from where the camera is, held to its limit.
 - Say what is there, never what stops or is missing.
 - When the user leaves a side open, pick one and keep it.
 - A small change stays small: a wink is one eyelid.

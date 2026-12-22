@@ -1,0 +1,152 @@
+"""The run behind the Timeline's "Fix a part": draw one attempt for a stretch of a cached hop.
+
+The browser queues this node on the wires of the chain node itself (model, clip, vae,
+audio_vae); everything else comes from what the hop was drawn from (hop_fix.save_source).
+The result is stored as the hop's `try`; nothing joins the film until it is kept.
+"""
+import re
+
+from comfy_api.latest import io
+
+from . import hop_fix as _fix
+from . import htc_patch as _patch
+from . import patch_prompt as _pp
+
+TAG = "HTCHopFix"
+FPS = _patch.FPS
+# whole 4-frame tokens + the blend outside them: how far a fix can reach past its end
+REACH = 4 + _patch.FADE_FRAMES
+
+
+def find_store(key):
+    from . import store as _store  # noqa: PLC0415
+    import os  # noqa: PLC0415
+    for loc in ("user", "temp"):
+        root = _store.cache_root(loc)
+        if os.path.isdir(root):
+            hs = _store.HopStore(root)
+            if hs.has(key):
+                return hs
+    return None
+
+
+def last_second(n, tail):
+    """The latest end of a fix in a hop of `n` frames whose last `tail` carry on into the next."""
+    return n / FPS if not tail else max(0.0, (n - int(tail) - REACH) / FPS)
+
+
+def changed_latent(new, old, l0, a0):
+    """The redrawn latents only: a second fix's window must not put the original back over this one."""
+    v1, s1 = new
+    v0, s0 = old
+    v, s = v0[:, :, l0:l0 + v1.shape[2]].to(v1), s0[..., a0:a0 + s1.shape[-1]].to(s1)
+    va, vb = _fix._span((v1 != v).flatten(3).any(-1).any(1).any(0))
+    sa, sb = _fix._span((s1 != s).flatten(0, 2).any(0))
+    return v1[:, :, va:vb], s1[..., sa:sb], l0 + va, a0 + sa
+
+
+def make_try(hs, key, model, clip, vae, audio_vae, *, start_s, end_s, change, seed, tail=0,
+             mode="picture", sample=None):
+    """Draw one attempt and store it. -> report. `sample(info, positive)` replaces the model in tests."""
+    from . import latents as _latents  # noqa: PLC0415
+    from .h3_ref_chain import (  # noqa: PLC0415
+        MiniMaxH3ReferenceToVideo, MiniMaxH3SigmaShift, _core_call, _result)
+    src = _fix.load_source(hs, key)
+    if src is None:
+        raise ValueError(f"{TAG}: this hop was rendered before fixes existed (or under sand_tie / "
+                         "hand_tie, which cannot be fixed yet). Queue the film once: cached hops are "
+                         "only read, not rendered again, and then it can be fixed.")
+    info, pics = src
+    images, wav, sr, lat = hs.get(key)
+    n, h, w = (int(v) for v in images.shape[:3])
+    if tail and float(end_s) > last_second(n, tail) + 1e-6:
+        raise ValueError(f"{TAG}: the next hop was drawn from the end of this one, so a fix can run "
+                         f"to {last_second(n, tail):.2f} s at most")
+    parts = _latents.from_dict(lat) if lat is not None else None
+    latents = ((parts[0].float().cpu(), parts[1].float().cpu())
+               if parts and len(parts) >= 2 and parts[0].ndim == 5 and parts[1].ndim == 4 else None)
+    a, b = _patch.frame_range(n, start_s, end_s)
+    f0, length = _patch.plan_window(n, a, b)
+    text, notes = _pp.build(_pp.hop_text(info["prompt"]), change, start_s=a / FPS, end_s=b / FPS,
+                            window_s=(f0 / FPS, (f0 + length) / FPS), clip_s=n / FPS, to_end=b == n)
+    asked = {int(x) for x in re.findall(r"<Picture (\d+)>", text)}
+    if asked and max(asked) > len(pics):
+        raise ValueError(f"{TAG}: the hop's prompt names <Picture {max(asked)}> but {len(pics)} "
+                         "picture(s) were saved with it")
+    if re.search(r"<(?:Audio|Video) \d+>", text):
+        notes.append("the prompt names a reference voice or video; only pictures are used here")
+    _patch._log(f"fix of hop {key[:8]}, {a / FPS:.2f}-{b / FPS:.2f} s, seed {int(seed)}: "
+                + " / ".join(str(change).split("\n"))[:160])
+    if sample is None:
+        positive = _result(_core_call(
+            MiniMaxH3ReferenceToVideo, "the fix prompt", clip=clip, vae=vae, audio_vae=audio_vae,
+            prompt=text, width=-(-w // _patch.PATCH) * _patch.PATCH,
+            height=-(-h // _patch.PATCH) * _patch.PATCH, length=length,
+            ref_image_size=info["ref_image_size"], ref_images=pics or None))[0]
+        model = _result(_core_call(
+            MiniMaxH3SigmaShift, "the sigma shift", model=model,
+            shift_video=float(info["shift_video"]), shift_audio=float(info["shift_audio"])))[0]
+        fn = _patch._sample_h3(model, positive, info["sampler_name"], info["scheduler"],
+                               int(info["steps"]), 1.0, int(seed))
+    else:
+        fn = sample(info, text, pics)
+    audio = {"waveform": _patch._stereo(wav)[None], "sample_rate": int(sr)}
+    img, aud, new, rep = _patch.patch_clip(images, audio, vae, audio_vae, fn, start_s=start_s,
+                                           end_s=end_s, mode=mode, latents=latents)
+    piece = None
+    if latents is not None and "cached hop latent" in rep:
+        v1, s1 = list(new["samples"].unbind())[:2]
+        l0 = f0 // _patch.GRID * 5
+        a0 = min(int(round(f0 / FPS * _patch.AUDIO_HZ)), int(latents[1].shape[-1]) - int(s1.shape[-1]))
+        piece = changed_latent((v1, s1), latents, l0, a0)
+    # the same channel layout as the stored sound, or every sample would count as changed
+    before = audio["waveform"]
+    head = _fix.save_try(hs, key, (images, before), (img, aud["waveform"]), sr, latent=piece,
+                         info={"change": str(change).strip(), "start_s": float(start_s),
+                               "end_s": float(end_s), "seed": int(seed), "mode": mode})
+    if tail and head["b"] > n - int(tail):
+        _fix.drop(hs, key)
+        raise RuntimeError(f"{TAG}: the redrawn frames reach the next hop's opening; end it earlier")
+    return "\n".join([rep] + [f"note: {x}" for x in notes] + ["", text])
+
+
+class HTCHopFix(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(
+            node_id="HTCHopFix", display_name="HTC Hop Fix (queued by the Timeline)",
+            category="HandTieClips", is_output_node=True, is_dev_only=True, not_idempotent=True,
+            description="Runs when you press Fix it in the Timeline tab. Not meant to be placed by hand; "
+                        "for a finished video file use HTC Patch.",
+            inputs=[
+                io.Model.Input("model"), io.Clip.Input("clip"), io.Vae.Input("vae"),
+                io.Vae.Input("audio_vae"),
+                io.String.Input("key", default=""),
+                io.Float.Input("start_s", default=0.0, min=0.0, max=600.0, step=0.01),
+                io.Float.Input("end_s", default=1.0, min=0.0, max=600.0, step=0.01),
+                io.String.Input("change", default="", multiline=True),
+                io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff),
+                io.Int.Input("tail", default=0, min=0, max=200),
+                io.Combo.Input("mode", options=list(_patch.MODES), default="picture"),
+            ], outputs=[])
+
+    @classmethod
+    def execute(cls, model, clip, vae, audio_vae, key, start_s, end_s, change, seed, tail=0,
+                mode="picture"):
+        key = str(key or "").strip().lower()
+        if not re.fullmatch(r"[0-9a-f]{8,128}", key):
+            raise ValueError(f"{TAG}: press Fix it in the Timeline tab; this node does not run by hand")
+        from . import llm as _llm  # noqa: PLC0415
+        note = _llm.free_for_render()
+        if note:
+            _patch._log(note)
+        hs = find_store(key)
+        if hs is None:
+            raise ValueError(f"{TAG}: this hop is no longer in the cache. Queue the film again first.")
+        rep = make_try(hs, key, model, clip, vae, audio_vae, start_s=start_s, end_s=end_s,
+                       change=change, seed=seed, tail=int(tail), mode=mode)
+        return io.NodeOutput(ui={"text": [rep]})
+
+
+NODE_CLASS_MAPPINGS = {"HTCHopFix": HTCHopFix}
+NODE_DISPLAY_NAME_MAPPINGS = {"HTCHopFix": "HTC Hop Fix (queued by the Timeline)"}

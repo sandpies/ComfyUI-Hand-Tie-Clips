@@ -1,0 +1,368 @@
+/**
+ * "Fix a part" (Timeline tab): redraw one stretch of a rendered hop from a line of text.
+ *
+ * Fix it queues HTCHopFix on the chain node's own wires; the result is kept beside the cached
+ * hop (hop_fix.py) and joins the film on Keep. The hop itself is never changed.
+ */
+import { app } from "../../../scripts/app.js";
+import { api } from "../../../scripts/api.js";
+import { el } from "../editor/widget_utils.js";
+import { hopKey, timelineRec, clipURL, spriteURL } from "./r2_store.js";
+
+const FPS = 24;
+const ROUTE = "/h3_ref_chain/hop_fix";
+/* whole 4-frame tokens + the blend outside them (hop_fix_node.REACH) */
+const REACH = 8;
+const MIN_S = 0.3;
+const MAX_S = 12;
+const WIRES = ["model", "clip", "vae", "audio_vae"];
+
+/** The part of hop `i` a fix may cover: not the opening the film drops, not the ending the
+ *  next hop was drawn from. */
+export function fixRange(frames, overlap, trimsHead, nextContinues) {
+    const from = trimsHead ? overlap / FPS : 0;
+    const to = nextContinues ? Math.max(from, (frames - overlap - REACH) / FPS) : frames / FPS;
+    return { from, to, tail: nextContinues ? overlap : 0 };
+}
+
+/** The queued graph: the fix node on the chain node's wires and only what feeds them. */
+export function fixPrompt(output, nodeId, inputs) {
+    const id = Object.keys(output).find((k) => output[k]?.class_type === "HandTieClips"
+        && (k === String(nodeId) || k.endsWith(`:${nodeId}`)));
+    if (!id) throw new Error("The chain node is muted or bypassed: enable it first.");
+    const fix = { class_type: "HTCHopFix", inputs: { ...inputs } };
+    for (const w of WIRES) {
+        const link = output[id].inputs?.[w];
+        if (!Array.isArray(link)) throw new Error(`Wire ${w} on the chain node first.`);
+        fix.inputs[w] = link;
+    }
+    const out = {};
+    const todo = WIRES.map((w) => String(fix.inputs[w][0]));
+    while (todo.length) {
+        const k = todo.pop();
+        if (out[k] || !output[k]) continue;
+        out[k] = output[k];
+        for (const v of Object.values(output[k].inputs || {})) {
+            if (Array.isArray(v) && v.length === 2 && output[String(v[0])]) todo.push(String(v[0]));
+        }
+    }
+    out.htc_hop_fix = fix;
+    return out;
+}
+
+function waitFor(promptId, onProgress) {
+    return new Promise((resolve, reject) => {
+        const mine = (e) => !e?.detail?.prompt_id || e.detail.prompt_id === promptId;
+        const subs = {
+            progress: (e) => { if (mine(e)) onProgress(e.detail?.value || 0, e.detail?.max || 1); },
+            execution_error: (e) => { if (mine(e)) done(new Error(e.detail?.exception_message || "The fix failed.")); },
+            execution_interrupted: (e) => { if (mine(e)) done(new Error("Stopped.")); },
+        };
+        // the history is the record; events can be missed while the tab sleeps
+        const timer = setInterval(async () => {
+            try {
+                const r = await api.fetchApi(`/history/${encodeURIComponent(promptId)}`);
+                const entry = (await r.json())?.[promptId];
+                if (!entry) return;
+                if (entry.status?.status_str === "error") done(new Error("The fix failed; see the ComfyUI console."));
+                else if (entry.status?.completed) done(null);
+            } catch (_) { /* server busy: ask again */ }
+        }, 1500);
+        function done(err) {
+            clearInterval(timer);
+            for (const [k, f] of Object.entries(subs)) api.removeEventListener(k, f);
+            if (err) reject(err); else resolve();
+        }
+        for (const [k, f] of Object.entries(subs)) api.addEventListener(k, f);
+    });
+}
+
+/**
+ * `stage`: { node, video, shots(), active(), reload() } from r2_stage.
+ * Returns { root, toggle, clip(key), refresh() }.
+ */
+export function buildFixPanel(stage) {
+    const { node, video } = stage;
+    const root = el("div", "r2-fix");
+    root.hidden = true;
+    const bar = el("div", "r2-fixbar");
+    const headOff = el("div", "r2-fixoff");
+    const tailOff = el("div", "r2-fixoff");
+    tailOff.title = "The next hop was drawn from these frames, so they stay as they are.";
+    headOff.title = "The film uses the previous hop's frames here.";
+    const kept = el("div", "r2-fixkept");
+    const range = el("div", "r2-fixrange");
+    const hA = el("div", "r2-fixh a");
+    const hB = el("div", "r2-fixh b");
+    const needle = el("div", "r2-fixneedle");
+    range.append(hA, hB);
+    bar.append(headOff, tailOff, kept, range, needle);
+
+    const text = el("textarea", "r2-fixtext");
+    text.rows = 2;
+    text.placeholder = "What should happen there? e.g. she winks her right eye";
+    const btn = (label, cls, title, fn) => {
+        const b = el("button", `r2-mini${cls ? ` ${cls}` : ""}`, label);
+        b.type = "button";
+        b.title = title;
+        b.addEventListener("click", (e) => { e.stopPropagation(); fn(); });
+        return b;
+    };
+    const times = el("span", "r2-timecode");
+    const status = el("div", "r2-fixstatus r2-muted");
+    const spellB = btn("Spell it out", "", "For a bigger move: your writer LLM splits the line into "
+        + "begin / hold / return. You can edit the three lines.", () => spell());
+    const goB = btn("Fix it", "r2-primary", "Redraw the marked part. The rest of the clip is held.", () => run());
+    const keepB = btn("Keep", "r2-primary", "Put this version in the film.", () => post("keep"));
+    const undoB = btn("Undo", "", "Throw this version away. The original was never changed.", () => post("drop"));
+    const abB = btn("show original", "", "Compare with the original.", () => {
+        st.original = !st.original;
+        paint();
+        stage.reload();
+    });
+    const row = el("div", "r2-transport");
+    row.append(times, el("span", "spacer"), abB, spellB, goB, keepB, undoB);
+    const list = el("div", "r2-fixlist");
+    root.append(bar, text, row, list, status);
+
+    const st = { key: null, info: null, a: 1, b: 2.5, busy: false, original: false, said: "", lines: new Map() };
+
+    const lim = () => {
+        const i = stage.active();
+        const shots = stage.shots();
+        const rec = timelineRec(node)?.hops?.[i] || {};
+        const next = shots[i + 1];
+        return fixRange(st.info?.frames || 1, Number(rec.overlap) || 22,
+            i > 0 && shots[i]?.anchor !== "restart", Boolean(next) && next.anchor !== "restart");
+    };
+    const say = (msg, bad) => {
+        st.said = msg || "";
+        status.classList.toggle("r2-warn", Boolean(bad));
+        status.textContent = st.said || hint();
+    };
+    function hint() {
+        if (!st.key) return "Render this hop first.";
+        if (!st.info) return "";
+        if (!st.info.ready) {
+            return "This hop cannot be fixed yet. Queue the film once more: finished hops are read from the "
+                + "cache, not rendered again. (sand_tie and hand_tie hops are not supported.)";
+        }
+        const t = st.info.try;
+        if (t) {
+            const gone = (st.info.kept || []).filter((k) => (k.a < t.b && t.a < k.b) || (k.s < t.e && t.s < k.e));
+            return gone.length
+                ? `This is the new version. It touches your kept fix at ${gone.map((k) => (k.a / FPS).toFixed(1)).join(", ")} s: Keep replaces that one.`
+                : "This is the new version. Keep it, try again, or undo.";
+        }
+        return "Small changes work from one line. Big moves are hit and miss: use Spell it out, and Try again.";
+    }
+
+    function clamp() {
+        const L = lim();
+        const room = L.to - L.from;
+        const len = Math.max(Math.min(MIN_S, room), Math.min(st.b - st.a, MAX_S, room));
+        st.a = Math.max(L.from, Math.min(st.a, L.to - len));
+        st.b = st.a + len;
+    }
+
+    function paint() {
+        const dur = (st.info?.frames || 1) / FPS;
+        const pct = (s) => `${Math.max(0, Math.min(100, (s / dur) * 100))}%`;
+        const L = lim();
+        const usable = Boolean(st.info?.ready) && L.to - L.from >= MIN_S;
+        range.hidden = !usable;
+        headOff.style.left = "0";
+        headOff.style.width = pct(L.from);
+        tailOff.style.left = pct(L.to);
+        tailOff.style.width = pct(dur - L.to);
+        range.style.left = pct(st.a);
+        range.style.width = pct(st.b - st.a);
+        needle.style.left = pct(video.currentTime || 0);
+        times.textContent = usable ? `${st.a.toFixed(1)} \u2013 ${st.b.toFixed(1)} s` : "";
+        kept.replaceChildren(...(st.info?.kept || []).map((k) => {
+            const m = el("div", "r2-fixmark");
+            m.style.left = pct(k.a / FPS);
+            m.style.width = pct((k.b - k.a) / FPS);
+            return m;
+        }));
+        list.replaceChildren(...(st.info?.kept || []).map((k) => {
+            const c = el("span", "r2-fixchip", `\u2713 ${(k.a / FPS).toFixed(1)} s  ${String(k.change || "").split("\n")[0].slice(0, 46)}`);
+            c.title = k.change || "";
+            c.append(btn("\u2715", "", "Take this fix out of the film.", () => post("drop", k.name)));
+            return c;
+        }));
+        const hasTry = Boolean(st.info?.try);
+        const typed = Boolean(text.value.trim());
+        goB.textContent = hasTry ? "Try again" : "Fix it";
+        goB.classList.toggle("r2-primary", !hasTry);
+        goB.disabled = st.busy || !usable || !typed;
+        spellB.disabled = st.busy || !usable || !typed;
+        text.disabled = st.busy;
+        keepB.hidden = undoB.hidden = !hasTry;
+        keepB.disabled = undoB.disabled = st.busy;
+        abB.hidden = !hasTry && !(st.info?.kept || []).length;
+        abB.textContent = st.original ? "show fixed" : "show original";
+        if (!st.said) say("");
+    }
+
+    /** The clip the monitor should play for this hop. */
+    function clip(key) {
+        const url = clipURL(key);
+        if (key !== st.key || !st.info || st.original) return url;
+        const stamp = (h) => Math.round(Number(h.written || 0) * 1000) % 1e12;
+        const all = [...(st.info.kept || []), ...(st.info.try ? [st.info.try] : [])];
+        if (!all.length) return url;
+        const v = `${all.length}${all.reduce((s, h) => (s + stamp(h)) % 1e12, 0)}`;
+        return `${url}&fix=${st.info.try ? "try" : "kept"}&v=${v}`;
+    }
+
+    async function refresh() {
+        const key = hopKey(node, stage.active());
+        if (key !== st.key) {
+            if (st.key) st.lines.set(st.key, { text: text.value, a: st.a, b: st.b });
+            const back = st.lines.get(key);
+            text.value = back?.text || "";
+            st.a = back?.a ?? 1;
+            st.b = back?.b ?? 2.5;
+            Object.assign(st, { key, info: null, original: false, said: "" });
+            bar.style.backgroundImage = key ? `url("${spriteURL(key, 12)}")` : "none";
+        }
+        if (!key) { say(""); paint(); return; }
+        try {
+            const r = await api.fetchApi(`${ROUTE}?key=${encodeURIComponent(key)}`);
+            const d = await r.json();
+            if (key !== st.key) return;
+            st.info = d.ok ? d : null;
+            if (!d.ok) say(d.error, true);
+        } catch (e) {
+            say(String(e.message || e), true);
+        }
+        clamp();
+        paint();
+        if (st.info?.try || st.info?.kept?.length) stage.reload();
+    }
+
+    async function send(body) {
+        const r = await api.fetchApi(ROUTE, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+        });
+        const d = await r.json();
+        if (!d.ok) throw new Error(d.error || "It did not work.");
+        return d;
+    }
+
+    async function guarded(fn) {
+        if (st.busy) return;
+        st.busy = true;
+        paint();
+        try { await fn(); } catch (e) { say(String(e.message || e), true); }
+        st.busy = false;
+        paint();
+    }
+
+    const post = (action, name) => guarded(async () => {
+        const key = st.key;
+        const d = await send({ action, key, name });
+        if (key !== st.key) return;
+        Object.assign(st.info, { try: d.try, kept: d.kept });
+        st.original = false;
+        say(action === "keep"
+            ? "Kept. Queue the film to write it into the video; no hop is rendered again." : "");
+        stage.reload();
+    });
+
+    const spell = () => guarded(async () => {
+        const key = st.key;
+        say("Asking the writer\u2026");
+        const d = await send({ action: "spell", key, change: text.value, start_s: st.a, end_s: st.b });
+        if (key !== st.key) return;
+        text.value = d.change;
+        text.rows = 5;
+        say("Three steps: begin, hold, return. Change any line you like, then Fix it.");
+    });
+
+    const run = () => guarded(async () => {
+        const key = st.key;
+        const L = lim();
+        say("Queueing\u2026");
+        const graph = await app.graphToPrompt();
+        const prompt = fixPrompt(graph.output, node.id, {
+            key, start_s: st.a, end_s: st.b, change: text.value.trim(), tail: L.tail, mode: "picture",
+            seed: Math.floor(Math.random() * 2 ** 48),
+        });
+        const r = await api.fetchApi("/prompt", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ prompt, client_id: api.clientId }),
+        });
+        const d = await r.json();
+        if (!r.ok || !d.prompt_id) {
+            const first = Object.values(d.node_errors || {})[0]?.errors?.[0];
+            throw new Error(first?.details || first?.message || d.error?.message || "ComfyUI refused the graph.");
+        }
+        say("Waiting for its turn\u2026");
+        await waitFor(d.prompt_id, (v, m) => { if (key === st.key) say(`Drawing\u2026 step ${v} of ${m}`); });
+        if (key !== st.key) return;
+        st.original = false;
+        st.said = "";
+        await refresh();
+        video.currentTime = Math.max(0, st.a - 0.7);
+    });
+
+    function drag(handle, move) {
+        handle.addEventListener("pointerdown", (e) => {
+            if (st.busy || !st.info) return;
+            e.preventDefault();
+            e.stopPropagation();
+            handle.setPointerCapture?.(e.pointerId);
+            const box = bar.getBoundingClientRect();
+            const from = { x: e.clientX, a: st.a, b: st.b };
+            const on = (ev) => {
+                ev.stopPropagation();
+                const d = ((ev.clientX - from.x) / Math.max(1, box.width)) * (st.info.frames / FPS);
+                const at = move(from, d, lim());
+                video.pause?.();
+                try { video.currentTime = at; } catch (_) { /* not loaded yet */ }
+                paint();
+            };
+            const off = () => {
+                handle.removeEventListener("pointermove", on);
+                handle.removeEventListener("pointerup", off);
+                handle.removeEventListener("pointercancel", off);
+            };
+            handle.addEventListener("pointermove", on);
+            handle.addEventListener("pointerup", off);
+            handle.addEventListener("pointercancel", off);
+        });
+    }
+    drag(hA, (f, d, L) => {
+        st.a = Math.max(L.from, f.b - MAX_S, Math.min(f.a + d, f.b - MIN_S));
+        return st.a;
+    });
+    drag(hB, (f, d, L) => {
+        st.b = Math.min(L.to, f.a + MAX_S, Math.max(f.b + d, f.a + MIN_S));
+        return st.b;
+    });
+    drag(range, (f, d, L) => {
+        const len = f.b - f.a;
+        st.a = Math.max(L.from, Math.min(f.a + d, L.to - len));
+        st.b = st.a + len;
+        return st.a;
+    });
+    bar.addEventListener("click", (e) => {
+        if (range.contains(e.target) || !st.info) return;
+        const box = bar.getBoundingClientRect();
+        video.currentTime = ((e.clientX - box.left) / Math.max(1, box.width)) * (st.info.frames / FPS);
+    });
+    video.addEventListener("timeupdate", () => { if (!root.hidden) paint(); });
+    text.addEventListener("input", () => { st.said = ""; paint(); });
+    text.addEventListener("keydown", (e) => e.stopPropagation());
+
+    return {
+        root, clip, refresh,
+        toggle() {
+            root.hidden = !root.hidden;
+            if (!root.hidden) refresh();
+            return !root.hidden;
+        },
+    };
+}

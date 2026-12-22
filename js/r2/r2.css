@@ -1139,3 +1139,28 @@
 .r2-ext-runwarn { margin: 0 0 6px; padding: 5px 8px; font-size: 11px; color: var(--h3-error); cursor: pointer;
     border: 1px solid var(--h3-error); border-radius: var(--h3-radius); background: rgba(255,59,48,.08); }
 .r2-ext-runwarn[hidden] { display: none; }
+
+/* "Fix a part" (r2_fix.js) */
+.r2-fix { flex: 0 0 auto; display: flex; flex-direction: column; gap: 5px; padding: 6px;
+          border: 1px solid var(--h3-border); border-radius: 3px; background: var(--h3-panel); }
+.r2-fix[hidden], .r2-fix [hidden] { display: none; }
+.r2-fixbar { position: relative; height: 40px; border: 1px solid var(--h3-border); border-radius: 3px;
+             background: #101214 center / 100% 100% no-repeat; overflow: hidden; touch-action: none; }
+.r2-fixoff { position: absolute; top: 0; bottom: 0;
+             background: repeating-linear-gradient(45deg, rgba(0,0,0,.82) 0 4px, rgba(40,40,40,.82) 4px 8px); }
+.r2-fixrange { position: absolute; top: 0; bottom: 0; cursor: grab; background: rgba(232,255,71,.2);
+               box-shadow: 0 0 0 1px var(--h3-accent) inset; touch-action: none; }
+.r2-fixh { position: absolute; top: 0; bottom: 0; width: 9px; cursor: ew-resize; background: var(--h3-accent);
+           touch-action: none; }
+.r2-fixh.a { left: 0; }
+.r2-fixh.b { right: 0; }
+.r2-fixneedle { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; pointer-events: none; }
+.r2-fixmark { position: absolute; bottom: 0; height: 5px; background: var(--h3-ok); pointer-events: none; }
+.r2-root .r2-fixtext, .r2-fixtext { width: 100%; box-sizing: border-box; resize: vertical; padding: 5px 6px;
+    border: 1px solid var(--h3-border); border-radius: 3px; background: var(--h3-bg); color: var(--h3-text);
+    font: inherit; font-size: 11px; }
+.r2-fixlist { display: flex; flex-wrap: wrap; gap: 4px; }
+.r2-fixchip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 2px 1px 6px; font-size: 9.5px;
+              border: 1px solid #23331f; border-radius: 3px; color: var(--h3-ok); }
+.r2-fixstatus { font-size: 10px; }
+.r2-fixstatus.r2-warn { color: var(--h3-warn); }

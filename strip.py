@@ -85,6 +85,25 @@ def build_hop_clip(hs, key, path):
     return True
 
 
+def build_fixed_clip(hs, key, path, with_try=False):
+    """The hop with its kept fixes (and the latest try) as a small MP4: what the film will show."""
+    import torch
+    import torch.nn.functional as F
+    from . import hop_fix as _fix
+    frames, sound = hs.frames(key, CLIP_H), hs.audio(key)
+    if frames is None or sound is None:
+        return False
+    frames, wav = frames.copy(), torch.from_numpy(sound[0].copy())
+    for a, b, px, s, e, snd in _fix.pieces(hs, key, with_try):
+        if b > a:
+            small = F.interpolate(px.permute(0, 3, 1, 2), size=frames.shape[1:3], mode="area")
+            frames[a:b] = (small.permute(0, 2, 3, 1).clamp(0, 1) * 255).round().byte().numpy()
+        if e > s:
+            wav[..., s:e] = snd.reshape(wav[..., s:e].shape).to(wav.dtype)
+    encode_clip(frames, wav.numpy(), sound[1], path, fps=hs.fps)
+    return True
+
+
 def submit_preview(path, build):
     """Queue `build(path) -> bool` on the preview pool once per path; returns the Future.
     A path already on disk resolves at once; a path already queued returns that build."""

@@ -58,6 +58,7 @@ UNLOAD_ROUTE = "/h3_ref_chain/llm/unload"
 HOP_SPRITE_ROUTE = "/h3_ref_chain/hop_sprite"
 HOP_CACHE_ROUTE = "/h3_ref_chain/hop_cache"
 HOP_CLIP_ROUTE = "/h3_ref_chain/hop_clip"
+HOP_FIX_ROUTE = "/h3_ref_chain/hop_fix"
 SEAM_CLIP_ROUTE = "/h3_ref_chain/seam_clip"
 MONITOR_ROUTE = "/h3_ref_chain/monitor"
 MONITOR_STATE_ROUTE = "/h3_ref_chain/monitor/state"
@@ -2298,12 +2299,86 @@ def register():
         def build(hs, path):
             return _strip.build_hop_clip(hs, key, path)
 
+        name = _strip.hop_clip_name(key)
+        # `fix` = "kept" or "try", `v` = the fixes' own time stamp, so a new try is a new file
+        fix = str(request.query.get("fix") or "")
+        if fix in ("kept", "try"):
+            ver = "".join(c for c in str(request.query.get("v") or "") if c.isdigit())[:20]
+            name = f"{name}_{fix}{ver}"
+
+            def build(hs, path):  # noqa: F811
+                return _strip.build_fixed_clip(hs, key, path, with_try=fix == "try")
+
         try:
-            resp = await _serve_clip(_strip.hop_clip_name(key), build, key)
+            resp = await _serve_clip(name, build, key)
         except Exception as exc:  # noqa: BLE001
             print(f"[{TAG}] hop_clip failed for {key[:8]}: {exc!r}", flush=True)
             return web.json_response({"ok": False, "error": str(exc)}, status=500)
         return resp or _missing(f"hop {key[:8]}")
+
+    @instance.routes.get(HOP_FIX_ROUTE)
+    async def _hop_fix_get(request):
+        """The fixes of one cached hop, and whether it can take one."""
+        from . import hop_fix as _fix
+        key = _key_arg(request)
+        if key is None:
+            return web.json_response({"ok": False, "error": "bad key"}, status=400)
+        hs = _hop_store(key)
+        if hs is None:
+            return _missing(f"hop {key[:8]}")
+        meta = hs.meta(key) or {}
+        return web.json_response({"ok": True, "ready": _fix.has_source(hs, key),
+                                  "frames": int(meta.get("frames") or 0), **_fix.describe(hs, key)})
+
+    @instance.routes.post(HOP_FIX_ROUTE)
+    async def _hop_fix_post(request):
+        """keep the latest try / drop a fix / spell one line out as three steps."""
+        from . import hop_fix as _fix
+        try:
+            body = await request.json()
+        except Exception:  # noqa: BLE001
+            body = None
+        body = body if isinstance(body, dict) else {}
+        key = str(body.get("key") or "").strip().lower()
+        if not key or len(key) > 128 or any(c not in "0123456789abcdef" for c in key):
+            return web.json_response({"ok": False, "error": "bad key"}, status=400)
+        hs = _hop_store(key)
+        if hs is None:
+            return _missing(f"hop {key[:8]}")
+        action = body.get("action")
+        try:
+            if action == "keep":
+                _fix.keep(hs, key)
+            elif action == "drop":
+                if not _fix.drop(hs, key, str(body.get("name") or _fix.TRY)):
+                    return web.json_response({"ok": False, "error": "that fix is already gone"})
+            elif action == "spell":
+                from . import llm as _llm
+                from . import patch_prompt as _pp
+                line = " ".join(str(body.get("change") or "").split())
+                src = _fix.load_source(hs, key)
+                if not line or src is None:
+                    return web.json_response({"ok": False, "error": (
+                        "Write what should happen first." if not line
+                        else "Queue the film once more, then this hop can be fixed.")})
+                if not await _llm.server_running_async():
+                    return web.json_response({"ok": False, "error": (
+                        "The writer is not running. Start it in the WRITE tab, or type the steps "
+                        "yourself, one per line.")})
+                conn = _llm.load_conn()
+                raw = await _llm.complete(
+                    conn["server_url"], conn["model"],
+                    _pp.expand_messages(_pp.hop_text(src[0]["prompt"]), line,
+                                        float(body.get("start_s") or 0), float(body.get("end_s") or 0),
+                                        int((hs.meta(key) or {}).get("frames") or 0) / 24.0),
+                    schema=_pp.EXPAND_SCHEMA, max_tokens=700)
+                return web.json_response({"ok": True, "change": _pp.parse_expansion(raw)})
+            else:
+                return web.json_response({"ok": False, "error": "unknown action"}, status=400)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[{TAG}] hop_fix {action} failed: {exc!r}", flush=True)
+            return web.json_response({"ok": False, "error": str(exc)})
+        return web.json_response({"ok": True, **_fix.describe(hs, key)})
 
     # -- render monitor: a phone-friendly page that follows a run from the hop cache --
     # (works whoever queued the run; open http://<pc>:8188/h3_ref_chain/monitor with --listen)

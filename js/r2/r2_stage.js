@@ -16,6 +16,7 @@ import {
     forecastText, snapshotNow, nodeResolutionInfo,
 } from "./r2_store.js";
 import { extendFile, extendTotals } from "./r2_extend.js";
+import { buildFixPanel } from "./r2_fix.js";
 
 export function createStage(node, { getShots, getActive, onSelect } = {}) {
     const shots = () => getShots() || [];
@@ -138,9 +139,28 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     prevBtn.type = smallPlay.type = nextBtn.type = "button";
     const tc2 = el("span", "r2-timecode", "00:00.0");
     const totalTc = el("span", "r2-muted", "/ 01:41.4");
-    transport.append(prevBtn, smallPlay, nextBtn, tc2, totalTc, el("span", "spacer"),
+    const fixBtn = el("button", "r2-mini", "Fix a part");
+    fixBtn.type = "button";
+    fixBtn.title = "Redraw one stretch of this hop from a line of text.";
+    transport.append(prevBtn, smallPlay, nextBtn, tc2, totalTc, fixBtn, el("span", "spacer"),
         el("span", "r2-muted", "space play \u00b7 \u2190\u2192 frame"));
     side.appendChild(transport);
+    const fix = buildFixPanel({
+        node, video, shots: () => currentShots(), active: () => active(),
+        reload: () => {
+            const key = hopKey(node, active());
+            if (!key || video.dataset.key !== key) return;
+            const url = fix.clip(key);
+            if (video.getAttribute("src") === url) return;
+            const at = video.currentTime || 0;
+            video.src = url;
+            video.addEventListener("loadedmetadata", () => { video.currentTime = at; }, { once: true });
+            video.load?.();
+        },
+    });
+    let fixStale = false;
+    side.appendChild(fix.root);
+    fixBtn.addEventListener("click", () => fixBtn.classList.toggle("on", fix.toggle()));
 
     const joins = el("div", "r2-joins");
     side.appendChild(joins);
@@ -432,7 +452,8 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         if (key) {
             if (video.dataset.key !== key) {
                 video.dataset.key = key;
-                video.src = clipURL(key);
+                video.src = fix.clip(key);
+                fixStale = true;
                 video.load?.();
             }
             video.hidden = false;
@@ -446,6 +467,8 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
             placeholder.hidden = false;
             placeholder.textContent = `hop ${idx + 1} \u00b7 not cached yet`;
         }
+        // kept fixes show in the monitor even with the panel closed; an open panel stays current
+        if (fixStale || !fix.root.hidden) { fixStale = false; fix.refresh(); }
         Array.from(film.children || []).forEach((c, j) => c.classList.toggle("sel", j === idx));
         Array.from(hoplist.children || []).forEach((r, j) => r.classList.toggle("sel", j === idx));
         paint();

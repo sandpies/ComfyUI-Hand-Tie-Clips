@@ -34,6 +34,7 @@ import safetensors
 import torch
 from safetensors.torch import save_file as _st_save
 
+from . import hop_fix as _hop_fix
 from . import latents as _latents
 
 
@@ -759,6 +760,7 @@ class HopStore:
                        if fn.endswith(LATENT_EXT) and not fn.endswith(self.PENDING_EXT)
                        and fn[: -len(LATENT_EXT)] not in have_video
                        and fn[: -len(LATENT_EXT)] + META_EXT in names}
+        extra = _hop_fix.extra_bytes(self.root, names)
         for key in sorted(have_video) + sorted(latent_only):
             main = VIDEO_EXT if key in have_video else LATENT_EXT
             try:
@@ -770,7 +772,7 @@ class HopStore:
                     st = os.stat(self._p(key, META_EXT))   # LRU touch lands here
                 except OSError:
                     continue
-            size = 0 if main == LATENT_EXT else st.st_size
+            size = (0 if main == LATENT_EXT else st.st_size) + extra.get(key, 0)
             for e in (AUDIO_EXT, META_EXT, LATENT_EXT, LEGACY_LATENT_EXT):
                 try:
                     size += os.path.getsize(self._p(key, e))
@@ -791,7 +793,8 @@ class HopStore:
             return 0
         keep = set(keep)
         freed = 0
-        for key, size, _ in sorted(items, key=lambda r: r[2]):
+        # hops with a kept fix go last: the fix is work the next run would not redo
+        for key, size, _ in sorted(items, key=lambda r: (bool(_hop_fix.names(self, r[0])), r[2])):
             if total - freed <= self.budget:
                 break
             if key in keep:
@@ -802,6 +805,7 @@ class HopStore:
                     os.remove(self._p(key, e))
                 except OSError:
                     pass
+            _hop_fix.drop_all(self.root, key)
             freed += size
         if freed:
             print(f"[{TAG}] cache: evicted {freed / 1024 ** 3:.2f} GB "
