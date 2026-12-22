@@ -5706,6 +5706,12 @@ def _wt_song(locked, audio_vae, lat, pos, pl, t):
     return z.to(dtype=parts[1].dtype).cpu()
 
 
+def _cond_unpinned(cond):
+    """`cond` without its pinned frames, for the upsampler and the 2nd pass: they re-draw
+    the finished take, as a chained hop does from its conditioning before the pin."""
+    return [[emb, {k: v for k, v in d.items() if k != "minimax_keyframes"}] for emb, d in cond]
+
+
 def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, scheduler,
                      steps, overlap_n, width, height, hop_store, salt, up_out=None,
                      locked=None):
@@ -5832,7 +5838,8 @@ def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, s
             else:
                 _tv, _ta = list(_latents.from_dict(_tl))[:2]
                 up_out.extend(_wt.upsample_entries(
-                    pl, _tv.detach().cpu(), _ta.detach().cpu(), [h["cond"] for h in hops],
+                    pl, _tv.detach().cpu(), _ta.detach().cpu(),
+                    [_cond_unpinned(h["cond"]) for h in hops],
                     [h["hop"] for h in hops], overlap_n))
         keys.append(key)
         nf = min(int(imgs.shape[0]), int(master_imgs.shape[0]) - pos)
@@ -8769,7 +8776,7 @@ class _HandTieClipsImpl:
             _w_off = [nm for nm, on in (
                 ("hop_refine", str(hop_refine) != "off"), ("realism_boost", bool(boost_on)),
                 ("dialogue_lock", dlg is not None),
-                ("start image", start_image is not None),
+                ("last_frame_guide", str(last_frame_guide) == "still"),
                 ("render_from", int(start_at) > 0),
                 ("shot locked", any((_s or {}).get("locked") for _s in shots)),
                 ("contact_sheet", str(contact_sheet) == "on")) if on]
@@ -10811,9 +10818,23 @@ class _HandTieClipsImpl:
                          **({"audio_latent": r["audio_latent_digest"]} if r.get("audio_latent_digest") else {}),
                          **({"looks": r["looks_digest"]} if r.get("looks_digest") else {})}
                         for r in hop_active if r.get("source") == "refmod"]
+                _w_cond, _w_lat = _hop_ref2va()[:2]
+                if _w_first and start_image is not None:
+                    # The take opens on the start image, pinned as a chain start is. The
+                    # digest names it: takes cached before 2026-12-23 skipped the picture
+                    # under the same key.
+                    _w_cond = _result(_core_call(
+                        MiniMaxH3AddGuide, "the sand_tie start image",
+                        positive=_w_cond, latent=_w_lat, frame_idx=0,
+                        vae=vae, audio_vae=None,
+                        image=start_image[:1], audio=None,
+                    ))[0]
+                    _w_extra["start"] = _store.tensor_digest(start_image[:1])
+                    print(f"[{TAG}] sand_tie: the take from hop {i + 1} opens on the start image",
+                          flush=True)
                 win_hops.append({
                     "hop": i + 1,
-                    "cond": _cond_cpu(_hop_ref2va()[0], keep_refs=True),
+                    "cond": _cond_cpu(_w_cond, keep_refs=True),
                     "len": int(render_length),
                     "restart": bool(hop_start),
                     "seed": _w_seed,
