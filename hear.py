@@ -14,21 +14,38 @@ _SR = 16000
 _state = {"tried": False, "pipe": None, "name": None, "path": None}
 
 
+def _cached(repo):
+    """The repo's cache folder when it holds a config and one set of weights, else None.
+    Not snapshot_download(local_files_only=True): since huggingface_hub 1.x it refuses a
+    snapshot without every file of the repo, and this one carries the weights four times."""
+    import os  # noqa: PLC0415
+    from huggingface_hub import try_to_load_from_cache  # noqa: PLC0415
+    cfg = try_to_load_from_cache(repo, "config.json")
+    if not isinstance(cfg, str) or not os.path.isfile(cfg):
+        return None
+    root = os.path.dirname(cfg)
+    for w in ("model.safetensors", "pytorch_model.bin"):
+        if os.path.isfile(os.path.join(root, w)):
+            return root
+    return None
+
+
 def available():
     """The cached model this machine would use, or None. Reads the cache only."""
     if _state["path"] is None and not _state["tried"]:
         try:
-            from huggingface_hub import snapshot_download  # noqa: PLC0415
+            import huggingface_hub  # noqa: F401,PLC0415
         except Exception:
             _state["tried"] = True
             return None
         for repo in MODELS:
             try:
-                _state["path"] = snapshot_download(repo, local_files_only=True)
-                _state["name"] = repo
-                break
+                _state["path"] = _cached(repo)
             except Exception:
                 continue
+            if _state["path"]:
+                _state["name"] = repo
+                break
         if _state["path"] is None:
             _state["tried"] = True
     return _state["name"]
