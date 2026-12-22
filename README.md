@@ -82,7 +82,7 @@ Missing a file? The **⤓ Downloads** tab (or `python htc_fetch.py`) shows what 
 |---|---|
 | **🎬 Script** | **`Simple`** (`chains = 1`): paste a standard 6-field H3 `ref2va` / `t2va` prompt (passed through untouched) or plain prose. **`Shots`**: one card per hop (5–15 s) with camera, framing, pace and join. |
 | **🖼️ Refs** | Up to 9 stills on the node, no `Load Image` chains: `@tags`, subject numbers, per-photo megapixel caps (plus an optional `qwen` size for the text encoder), per-hop schedules, per-character voices. |
-| **🎞️ Timeline** | Scrub every hop, inspect the join frames, **lock** keepers, or `⏵` re-roll one shot while the rest load from the lossless cache. |
+| **🎞️ Timeline** | Scrub every hop, inspect the join frames, **lock** keepers, or `⏵` re-roll one shot while the rest load from the lossless cache. **Fix a part** redraws just one stretch of a finished hop from a line of text (needs `cache_hops` on). |
 | **🎵 Media** | Start frame, up to 3 reference videos and 3 voice clips, a ducked music bed, or a **Master Audio File** that locks lip sync across the film. |
 | **✍️ Write** *(WIP)* | A local OpenAI-compatible LLM drafts films, shot cards, single-hop edits and bar-synced music videos. A drafting aid: review beats before rendering. |
 | **🎭 Swap** | One-hop character or head swap driven by a reference video's motion and audio (`replace_person`, `head_swap`, `face_only`, `keep_person`), wardrobe override, Swap LoRAs loaded for you. |
@@ -201,6 +201,7 @@ Full guide: **[PROMPTING.md](PROMPTING.md)**.
 - **H3 Cache (`HTCH3Cache`)**: residual step cache ([silveroxides](https://github.com/silveroxides) / [PlagueKind](https://github.com/PlagueKind)).
 - **SandTie PromptRig (H3) (`SandTiePromptRig`)**: standalone prompt rig (`Ref2VA`, `T2VA`, `I2VA`/`FL2VA`/`L2VA`, Start-Frame Prep, 0-VRAM `CPU Tie`); outputs `prompt`, or `positive` + `latent` in Direct H3 Conditioning mode.
 - **HTC Sparse Attention (`HTCSparseAttention`)**: sparse / low-VRAM attention on Comfy Kitchen kernels; presets `turbo_sla_*`, `native_sol_*`, `*_spark_balanced`, `dense_low_vram` (the rest behind Show Advanced).
+- **HTC Patch (`HTCPatch`)**: redraw part of a finished H3 video from one line of text: wire Load Video, set `start_s` / `end_s`, write `change`. Best for small changes; the rest of the clip is held and pasted back.
 - **HTC Steering Dials (`HTCSteeringDials`) / Make Steering Dial (`HTCMakeSteeringDial`)**: push motion, expression, energy and look (lineart, sakuga, camera, impact, colour, texture) in prompt space; eleven dials ship in `dials/`, your own from `A ||| B` pairs go in `models/loras/dials/`. `dial_steps` early 50% keeps detail and sound clean; `audio_protect` keeps the generated sound off the dials entirely (about 2x sampling time); `[dials: ...]` in a beat sets one hop.
 - **HTC De-Roper (`HTCDeRoper`)**: finds smeared fast-motion bursts in a sampled clip and redraws only them, sharp; untouched frames and sound pass through. Also `derope` on the chain node.
 - **HTC AdaLN LoRA Fix (`HTCAdaLNFix`)**: ports dense LoRAs' AdaLN keys onto pruned H3 checkpoints for other loaders (adapted from [PlagueKind](https://github.com/PlagueKind)'s MIT fix).

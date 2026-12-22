@@ -6,8 +6,8 @@
  */
 import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
-import { el } from "../editor/widget_utils.js";
-import { hopKey, timelineRec, clipURL, spriteURL } from "./r2_store.js";
+import { el, widgetByName } from "../editor/widget_utils.js";
+import { hopKey, timelineRec, clipURL, spriteURL, readPlan, snapshotNow } from "./r2_store.js";
 
 const FPS = 24;
 const ROUTE = "/h3_ref_chain/hop_fix";
@@ -50,6 +50,40 @@ export function fixPrompt(output, nodeId, inputs) {
     return out;
 }
 
+/** Put back and hold the seed the hop was made with: a seed that moved on after the run would
+ *  render another clip instead of writing the kept fix into this one. -> did it change anything */
+export function holdSeed(widgetOf, seed) {
+    const n = Number(seed);
+    if (seed === "" || seed == null || !Number.isSafeInteger(n)) return false;
+    let moved = false;
+    for (const [name, value] of [["seed", n], ["control_after_generate", "fixed"]]) {
+        const w = widgetOf(name);
+        if (!w || w.value === value) continue;
+        w.value = value;
+        w.callback?.(value);
+        moved = true;
+    }
+    return moved;
+}
+
+/** Did anything on the node change since the run? Then queuing would render, not just save. */
+export function sameSettings(then, now) {
+    if (!then) return true;
+    const flat = (s) => JSON.stringify([s.shots || {}, s.refs || {}, s.subjects || "",
+        Object.entries(s.widgets || {}).sort(([a], [b]) => (a < b ? -1 : 1))]);
+    // runs recorded before `simple` existed cannot be compared on it
+    const typed = then.simple === undefined || JSON.stringify(then.simple) === JSON.stringify(now.simple ?? null);
+    return typed && flat(then) === flat(now);
+}
+
+/** The video files a finished run wrote, from its history entry. */
+export function savedFiles(entry) {
+    return Object.values(entry?.outputs || {}).flatMap((o) => Object.values(o || {}))
+        .filter(Array.isArray).flat()
+        .filter((f) => f?.type === "output" && /\.(mp4|webm|mov|mkv)$/i.test(f.filename || ""))
+        .map((f) => f.filename);
+}
+
 function waitFor(promptId, onProgress) {
     return new Promise((resolve, reject) => {
         const mine = (e) => !e?.detail?.prompt_id || e.detail.prompt_id === promptId;
@@ -65,13 +99,13 @@ function waitFor(promptId, onProgress) {
                 const entry = (await r.json())?.[promptId];
                 if (!entry) return;
                 if (entry.status?.status_str === "error") done(new Error("The fix failed; see the ComfyUI console."));
-                else if (entry.status?.completed) done(null);
+                else if (entry.status?.completed) done(null, entry);
             } catch (_) { /* server busy: ask again */ }
         }, 1500);
-        function done(err) {
+        function done(err, entry) {
             clearInterval(timer);
             for (const [k, f] of Object.entries(subs)) api.removeEventListener(k, f);
-            if (err) reject(err); else resolve();
+            if (err) reject(err); else resolve(entry);
         }
         for (const [k, f] of Object.entries(subs)) api.addEventListener(k, f);
     });
@@ -113,7 +147,7 @@ export function buildFixPanel(stage) {
     const spellB = btn("Spell it out", "", "For a bigger move: your writer LLM splits the line into "
         + "begin / hold / return. You can edit the three lines.", () => spell());
     const goB = btn("Fix it", "r2-primary", "Redraw the marked part. The rest of the clip is held.", () => run());
-    const keepB = btn("Keep", "r2-primary", "Put this version in the film.", () => post("keep"));
+    const keepB = btn("Keep & save", "r2-primary", "Put this version in the film and save the full video.", () => keep());
     const undoB = btn("Undo", "", "Throw this version away. The original was never changed.", () => post("drop"));
     const abB = btn("show original", "", "Compare with the original.", () => {
         st.original = !st.original;
@@ -151,8 +185,8 @@ export function buildFixPanel(stage) {
         if (t) {
             const gone = (st.info.kept || []).filter((k) => (k.a < t.b && t.a < k.b) || (k.s < t.e && t.s < k.e));
             return gone.length
-                ? `This is the new version. It touches your kept fix at ${gone.map((k) => (k.a / FPS).toFixed(1)).join(", ")} s: Keep replaces that one.`
-                : "This is the new version. Keep it, try again, or undo.";
+                ? `This is the new version. It touches your kept fix at ${gone.map((k) => (k.a / FPS).toFixed(1)).join(", ")} s: keeping it replaces that one.`
+                : "This is a draft. Keep & save writes the full video; or try again, or undo.";
         }
         return "Small changes work from one line. Big moves are hit and miss: use Spell it out, and Try again.";
     }
@@ -266,9 +300,32 @@ export function buildFixPanel(stage) {
         if (key !== st.key) return;
         Object.assign(st.info, { try: d.try, kept: d.kept });
         st.original = false;
-        say(action === "keep"
-            ? "Kept. Queue the film to write it into the video; no hop is rendered again." : "");
+        say(name ? "Taken out. The video you already saved still has it; the next one will not." : "");
         stage.reload();
+    });
+
+    const keep = () => guarded(async () => {
+        const key = st.key;
+        const d = await send({ action: "keep", key });
+        if (key === st.key) {
+            Object.assign(st.info, { try: d.try, kept: d.kept });
+            st.original = false;
+            stage.reload();
+        }
+        if (holdSeed((n) => widgetByName(node, n), st.info.seed)) node.graph?.setDirtyCanvas?.(true, true);
+        if (!sameSettings(timelineRec(node)?.snapshot, snapshotNow(node, readPlan(node).shots))) {
+            say("Kept, but not saved: you changed settings since this clip was made, so saving now would render "
+                + "it again. Change them back, or press Run when you want the new render.", true);
+            return;
+        }
+        say("Kept. Saving the full video\u2026");
+        // the whole graph, exactly as Run sends it: the hops come from the cache
+        const r = await api.queuePrompt(0, await app.graphToPrompt());
+        if (!r?.prompt_id) throw new Error("Kept, but ComfyUI refused the save. Press Run to save the video.");
+        const entry = await waitFor(r.prompt_id, () => {});
+        const files = savedFiles(entry);
+        say(files.length ? `Saved: ${files.join(", ")}` : "Kept, and the workflow ran, but it saved no video file.",
+            !files.length);
     });
 
     const spell = () => guarded(async () => {

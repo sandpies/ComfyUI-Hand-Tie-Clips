@@ -11955,7 +11955,8 @@ class _HandTieClipsImpl:
                         _hop_fix.save_source(
                             hop_store, hop_key,
                             _shift_timestamps_back(block, _lead / float(FPS)), hop_images,
-                            {"sampler_name": str(sampler_name), "scheduler": str(scheduler),
+                            {"seed": int(seed),
+                             "sampler_name": str(sampler_name), "scheduler": str(scheduler),
                              "steps": int(shot.get("steps") or steps),
                              "shift_video": float(shift_video), "shift_audio": float(shift_audio),
                              "ref_image_size": str(ref_image_size)})

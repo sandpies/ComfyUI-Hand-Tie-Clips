@@ -11,7 +11,7 @@ import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import { el, findNodeByQualifiedId } from "../editor/widget_utils.js";
 import {
-    RUN_PROP, PENDING_PROP, hopKey, timelineRec, clipURL, seamURL, spriteURL,
+    RUN_PROP, PENDING_PROP, recordedShots, hopKey, timelineRec, clipURL, seamURL, spriteURL,
     durationOf, deliveredSeconds, chainSeconds, hopStarts, fmtTime, cachedCount,
     forecastText, snapshotNow, nodeResolutionInfo,
 } from "./r2_store.js";
@@ -252,8 +252,14 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     /* -- state ------------------------------------------------------------ */
     const st = { t: 0, hop: 0, playing: false, timer: 0, key: null };
 
-    function currentShots() { return shots(); }
-    function active() { return Math.max(0, Math.min(getActive?.() ?? 0, currentShots().length - 1)); }
+    /* Simple mode has no shot plan: the stage then plays the last run's recorded hops, and
+       which one is open is its own business (the Script tab has nothing to select). */
+    function currentShots() { const s = shots(); return s.length ? s : recordedShots(node); }
+    function active() {
+        const at = shots().length ? (getActive?.() ?? 0) : st.hop;
+        return Math.max(0, Math.min(at, currentShots().length - 1));
+    }
+    function select(i, from) { if (shots().length) onSelect?.(i, from); }
 
     function setPlayGlyph() {
         const glyph = st.playing ? "\u275a\u275a" : "\u25b6";
@@ -342,7 +348,8 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         }
         paintAspect();
         mright.textContent = `${cached} cached`;
-        forecast.textContent = forecastText(node, list);
+        forecast.textContent = shots().length || !list.length
+            ? forecastText(node, list) : "Simple mode \u00b7 showing the last run";
 
         segs.textContent = "";
         list.forEach((s, i) => {
@@ -479,7 +486,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         if (!list.length) return;
         const idx = Math.max(0, Math.min(i, list.length - 1));
         show(idx);
-        onSelect?.(idx, "stage");
+        select(idx, "stage");
     }
 
     function chainAt(t) {
@@ -499,7 +506,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         const at = chainAt(st.t);
         if (at.hop !== active()) {
             show(at.hop);
-            onSelect?.(at.hop, "stage");
+            select(at.hop, "stage");
         }
         if (st.key && !String(st.key).startsWith("seam:") && video.readyState >= 1) {
             try { video.currentTime = Math.min(at.offset, video.duration || at.offset); } catch (_) { /* */ }
@@ -529,7 +536,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
             if (at.hop !== st.hop) {
                 const key = hopKey(node, at.hop);
                 show(at.hop);
-                onSelect?.(at.hop);
+                select(at.hop);
                 if (key) { stop(); return; }
             }
             const total = chainSeconds(node, currentShots());
@@ -588,7 +595,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
 
     const onQueued = () => {
         node.properties ??= {};
-        node.properties[PENDING_PROP] = snapshotNow(node, currentShots());
+        node.properties[PENDING_PROP] = snapshotNow(node, shots());
     };
 
     const onPreview = (ev) => {

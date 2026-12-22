@@ -110,6 +110,25 @@ def make_try(hs, key, model, clip, vae, audio_vae, *, start_s, end_s, change, se
     return "\n".join([rep] + [f"note: {x}" for x in notes] + ["", text])
 
 
+def draft_video(hs, key):
+    """The clip with this attempt in it, for ComfyUI's job list. A small temp file: the film
+    itself is written by the chain node once the fix is kept."""
+    import os  # noqa: PLC0415
+    import time  # noqa: PLC0415
+    import folder_paths  # noqa: PLC0415
+    from . import strip as _strip  # noqa: PLC0415
+    name = f"hop_fix_draft_{key[:8]}_{time.time_ns() // 1000000}.mp4"
+    try:
+        d = folder_paths.get_temp_directory()
+        os.makedirs(d, exist_ok=True)
+        if not _strip.build_fixed_clip(hs, key, os.path.join(d, name), with_try=True):
+            return {}
+    except Exception as e:  # noqa: BLE001 -- the attempt is stored; only its thumbnail is missing
+        _patch._log(f"no draft video for the job list: {e!r}")
+        return {}
+    return {"images": [{"filename": name, "subfolder": "", "type": "temp"}], "animated": (True,)}
+
+
 class HTCHopFix(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -145,7 +164,7 @@ class HTCHopFix(io.ComfyNode):
             raise ValueError(f"{TAG}: this hop is no longer in the cache. Queue the film again first.")
         rep = make_try(hs, key, model, clip, vae, audio_vae, start_s=start_s, end_s=end_s,
                        change=change, seed=seed, tail=int(tail), mode=mode)
-        return io.NodeOutput(ui={"text": [rep]})
+        return io.NodeOutput(ui={"text": [rep], **draft_video(hs, key)})
 
 
 NODE_CLASS_MAPPINGS = {"HTCHopFix": HTCHopFix}

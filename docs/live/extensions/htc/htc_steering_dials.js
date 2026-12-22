@@ -130,8 +130,9 @@ function mountSteeringDialsNode(node) {
     const wScope = widgetByName(node, "scope");
     const wRack = widgetByName(node, "rack_json");
     const wSteps = widgetByName(node, "dial_steps");
+    const wProtect = widgetByName(node, "audio_protect");
 
-    for (const w of [wMotion, wExpr, wEnergy, wSound, wMood, wMoodStr, wScope, wRack, wSteps]) {
+    for (const w of [wMotion, wExpr, wEnergy, wSound, wMood, wMoodStr, wScope, wRack, wSteps, wProtect]) {
         if (w) hideWidget(w);
     }
 
@@ -471,8 +472,20 @@ function mountSteeringDialsNode(node) {
     stepsSel.addEventListener("change", () => { if (wSteps) commit(wSteps, stepsSel.value); });
     if (!wSteps) stepsSel.disabled = true;
 
+    // audio_protect: the panel hides the native widgets, so the toggle lives here.
+    const protectBox = el("input");
+    protectBox.type = "checkbox";
+    protectBox.addEventListener("change", () => { if (wProtect) commit(wProtect, protectBox.checked); });
+    if (!wProtect) protectBox.disabled = true;
+    const protectLbl = el("label", "htcsd-sub");
+    protectLbl.title = "Protect sound: keep the dials off the generated sound. H3 runs a dialled and a plain "
+        + "pass on each dialled step; picture from the dialled pass, sound from the plain one. "
+        + "About 2x sampling time with Steps 'all', about 1.5x with 'early 50%'.";
+    protectLbl.append(protectBox, document.createTextNode(" Protect sound"));
+    protectLbl.style.cursor = "pointer";
+
     foot.append(el("span", "htcsd-sub", "Scope:"), scopeSel, el("span", "htcsd-sub", "Steps:"), stepsSel,
-        el("span", "htcsd-sub", "Extra:"), moodSel, addRackBtn);
+        protectLbl, el("span", "htcsd-sub", "Extra:"), moodSel, addRackBtn);
     root.appendChild(foot);
 
     function syncMoodOptions() {
@@ -496,6 +509,7 @@ function mountSteeringDialsNode(node) {
         leftCol.textContent = "";
         scopeSel.value = wScope?.value || "blocks_0_24 (voice safe)";
         stepsSel.value = wSteps?.value || "all";
+        protectBox.checked = Boolean(wProtect?.value);
         syncMoodOptions();
         syncAxisSelects();
 
@@ -570,7 +584,7 @@ function mountSteeringDialsNode(node) {
     }).catch(() => {});
 
     node._htcSteeringPaint = paint;
-    for (const w of [wMotion, wExpr, wEnergy, wSound, wMood, wMoodStr, wScope, wRack, wSteps]) {
+    for (const w of [wMotion, wExpr, wEnergy, wSound, wMood, wMoodStr, wScope, wRack, wSteps, wProtect]) {
         if (!w || w._htcSteeringHooked) continue;
         w._htcSteeringHooked = true;
         const origCb = w.callback;

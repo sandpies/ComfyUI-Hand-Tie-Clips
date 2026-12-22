@@ -3,10 +3,32 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## 4.0.0 hotfixes — 2026-11-17 to 2026-12-20
+## 4.0.0 hotfixes — 2026-11-17 to 2026-12-23
 
-Seventeen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
+Eighteen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.
 The newest is first.
+
+### Hotfix 18 — 2026-12-23
+- **Timeline: Fix a part.** Redraw one stretch of a finished hop instead of the whole clip. Turn
+  `cache_hops` on, render, then in the Timeline press **Fix a part**, drag the range over the bad
+  moment, type one line ("she winks her right eye") and press **Fix it**. The result is a draft
+  you can compare with the original, try again or undo. **Keep & save** puts it in the film and
+  writes the full video; finished hops come from the cache, so nothing is rendered again.
+  - One line suits small changes. Big body moves are hit and miss: **Spell it out** has your
+    writer LLM split the line into begin / hold / return, which you can edit.
+  - Picture only for now; the sound stays as it was. Not available for `sand_tie`, `hand_tie` or
+    SWAP hops. The last frames of a hop stay locked when the next hop continues from them.
+  - Fixes live in the hop cache. With `cache_location` on temp they go when ComfyUI restarts, so
+    save first. Films rendered before this update need one more queue to become fixable.
+- **New node: HTC Patch (fix part of a clip).** The same repair for a finished H3 video file: wire
+  Load Video, give a start and end second and one line in `change`. It reads the clip's prompt and
+  reference pictures from the workflow saved in the file. Takes 24 fps clips and `frame_gen`
+  x2 / x3 / x4 saves. A box and a sound-only mode are there too, but lightly tested.
+- **Timeline plays in Simple mode.** Without a shot list the monitor said "no shots"; it now plays
+  the hops of the last run.
+- **Steering dials: Protect sound** has its own checkbox in the panel (`audio_protect`).
+- **Storyboard planner.** Plans the story beat by beat before drawing panels, gives a dance brief
+  different moves per panel, and asks again for poses that repeat or cannot be drawn.
 
 ### Hotfix 17 — 2026-12-20
 - **Steering dials: audio protect.** New `audio_protect` switch (last input on HTC Steering

@@ -2328,6 +2328,8 @@ def register():
             return _missing(f"hop {key[:8]}")
         meta = hs.meta(key) or {}
         return web.json_response({"ok": True, "ready": _fix.has_source(hs, key),
+                                  # as text: a seed can be larger than a browser number holds
+                                  "seed": str(_fix.source_info(hs, key).get("seed", "")),
                                   "frames": int(meta.get("frames") or 0), **_fix.describe(hs, key)})
 
     @instance.routes.post(HOP_FIX_ROUTE)

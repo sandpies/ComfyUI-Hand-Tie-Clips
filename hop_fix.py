@@ -68,7 +68,7 @@ def save_source(store, key, prompt, pictures, info):
     """What a hop was drawn from: its whole prompt and exactly the pictures the encoder saw, so a
     fix can ask for the same people without rebuilding the plan. Written once per key."""
     path = os.path.join(store.root, key + SRC_EXT)
-    if os.path.exists(path):
+    if source_info(store, key).get("seed") is not None:
         return False
     out = {}
     order = sorted((pictures or {}).items(), key=lambda kv: int(str(kv[0]).rsplit("_", 1)[-1]))
@@ -92,6 +92,15 @@ def load_source(store, key):
                           for i in range(int(info["n"]))}
     except Exception:  # noqa: BLE001 -- absent or unreadable: the caller says what to do
         return None
+
+
+def source_info(store, key):
+    """load_source without the pictures: {} when there is none."""
+    try:
+        with safetensors.safe_open(os.path.join(store.root, key + SRC_EXT), framework="pt") as fh:
+            return json.loads((fh.metadata() or {})["src"])
+    except Exception:  # noqa: BLE001
+        return {}
 
 
 def has_source(store, key):

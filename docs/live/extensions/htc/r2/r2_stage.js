@@ -11,11 +11,12 @@ import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import { el, findNodeByQualifiedId } from "../editor/widget_utils.js";
 import {
-    RUN_PROP, PENDING_PROP, hopKey, timelineRec, clipURL, seamURL, spriteURL,
+    RUN_PROP, PENDING_PROP, recordedShots, hopKey, timelineRec, clipURL, seamURL, spriteURL,
     durationOf, deliveredSeconds, chainSeconds, hopStarts, fmtTime, cachedCount,
     forecastText, snapshotNow, nodeResolutionInfo,
 } from "./r2_store.js";
 import { extendFile, extendTotals } from "./r2_extend.js";
+import { buildFixPanel } from "./r2_fix.js";
 
 export function createStage(node, { getShots, getActive, onSelect } = {}) {
     const shots = () => getShots() || [];
@@ -138,9 +139,28 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     prevBtn.type = smallPlay.type = nextBtn.type = "button";
     const tc2 = el("span", "r2-timecode", "00:00.0");
     const totalTc = el("span", "r2-muted", "/ 01:41.4");
-    transport.append(prevBtn, smallPlay, nextBtn, tc2, totalTc, el("span", "spacer"),
+    const fixBtn = el("button", "r2-mini", "Fix a part");
+    fixBtn.type = "button";
+    fixBtn.title = "Redraw one stretch of this hop from a line of text.";
+    transport.append(prevBtn, smallPlay, nextBtn, tc2, totalTc, fixBtn, el("span", "spacer"),
         el("span", "r2-muted", "space play \u00b7 \u2190\u2192 frame"));
     side.appendChild(transport);
+    const fix = buildFixPanel({
+        node, video, shots: () => currentShots(), active: () => active(),
+        reload: () => {
+            const key = hopKey(node, active());
+            if (!key || video.dataset.key !== key) return;
+            const url = fix.clip(key);
+            if (video.getAttribute("src") === url) return;
+            const at = video.currentTime || 0;
+            video.src = url;
+            video.addEventListener("loadedmetadata", () => { video.currentTime = at; }, { once: true });
+            video.load?.();
+        },
+    });
+    let fixStale = false;
+    side.appendChild(fix.root);
+    fixBtn.addEventListener("click", () => fixBtn.classList.toggle("on", fix.toggle()));
 
     const joins = el("div", "r2-joins");
     side.appendChild(joins);
@@ -232,8 +252,14 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     /* -- state ------------------------------------------------------------ */
     const st = { t: 0, hop: 0, playing: false, timer: 0, key: null };
 
-    function currentShots() { return shots(); }
-    function active() { return Math.max(0, Math.min(getActive?.() ?? 0, currentShots().length - 1)); }
+    /* Simple mode has no shot plan: the stage then plays the last run's recorded hops, and
+       which one is open is its own business (the Script tab has nothing to select). */
+    function currentShots() { const s = shots(); return s.length ? s : recordedShots(node); }
+    function active() {
+        const at = shots().length ? (getActive?.() ?? 0) : st.hop;
+        return Math.max(0, Math.min(at, currentShots().length - 1));
+    }
+    function select(i, from) { if (shots().length) onSelect?.(i, from); }
 
     function setPlayGlyph() {
         const glyph = st.playing ? "\u275a\u275a" : "\u25b6";
@@ -322,7 +348,8 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         }
         paintAspect();
         mright.textContent = `${cached} cached`;
-        forecast.textContent = forecastText(node, list);
+        forecast.textContent = shots().length || !list.length
+            ? forecastText(node, list) : "Simple mode \u00b7 showing the last run";
 
         segs.textContent = "";
         list.forEach((s, i) => {
@@ -432,7 +459,8 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         if (key) {
             if (video.dataset.key !== key) {
                 video.dataset.key = key;
-                video.src = clipURL(key);
+                video.src = fix.clip(key);
+                fixStale = true;
                 video.load?.();
             }
             video.hidden = false;
@@ -446,6 +474,8 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
             placeholder.hidden = false;
             placeholder.textContent = `hop ${idx + 1} \u00b7 not cached yet`;
         }
+        // kept fixes show in the monitor even with the panel closed; an open panel stays current
+        if (fixStale || !fix.root.hidden) { fixStale = false; fix.refresh(); }
         Array.from(film.children || []).forEach((c, j) => c.classList.toggle("sel", j === idx));
         Array.from(hoplist.children || []).forEach((r, j) => r.classList.toggle("sel", j === idx));
         paint();
@@ -456,7 +486,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         if (!list.length) return;
         const idx = Math.max(0, Math.min(i, list.length - 1));
         show(idx);
-        onSelect?.(idx, "stage");
+        select(idx, "stage");
     }
 
     function chainAt(t) {
@@ -476,7 +506,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         const at = chainAt(st.t);
         if (at.hop !== active()) {
             show(at.hop);
-            onSelect?.(at.hop, "stage");
+            select(at.hop, "stage");
         }
         if (st.key && !String(st.key).startsWith("seam:") && video.readyState >= 1) {
             try { video.currentTime = Math.min(at.offset, video.duration || at.offset); } catch (_) { /* */ }
@@ -506,7 +536,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
             if (at.hop !== st.hop) {
                 const key = hopKey(node, at.hop);
                 show(at.hop);
-                onSelect?.(at.hop);
+                select(at.hop);
                 if (key) { stop(); return; }
             }
             const total = chainSeconds(node, currentShots());
@@ -565,7 +595,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
 
     const onQueued = () => {
         node.properties ??= {};
-        node.properties[PENDING_PROP] = snapshotNow(node, currentShots());
+        node.properties[PENDING_PROP] = snapshotNow(node, shots());
     };
 
     const onPreview = (ev) => {

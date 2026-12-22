@@ -157,6 +157,21 @@ export function timelineRec(node) {
     return node.properties?.[RUN_PROP] || null;
 }
 
+/** The last run's hops as shots, for a node without a shot plan (Simple mode: the prompt drives
+ *  the run, but its hops are recorded and playable like any other). */
+export function recordedShots(node) {
+    const rec = timelineRec(node);
+    return (rec?.hops || []).slice(0, rec?.total || undefined).map((h, i) => {
+        const trims = i > 0 && !h?.restart;
+        const net = h?.delivered ? h.delivered / (h.fps || 24)
+            : seconds(widgetByName(node, "duration")?.value) - (trims ? overlapOf(node) : 0);
+        return {
+            id: h?.shot_id || `s${i + 1}`, directives: {}, anchor: h?.restart ? "restart" : "",
+            duration: `${Number((net + (trims ? overlapOf(node) : 0)).toFixed(2))} s`,
+        };
+    });
+}
+
 export function hopKey(node, index) {
     return timelineRec(node)?.hops?.[index]?.key || null;
 }
@@ -218,6 +233,9 @@ export function snapshotNow(node, shots) {
         subjects: JSON.stringify(refs.subjects || {}),
         widgets,
         seed: widgetByName(node, "seed")?.value ?? null,
+        // Simple mode: the prompt box drives the run, and `widgets` leaves it out
+        simple: list.length ? null : ["prompt", "chains", "hop_script"]
+            .map((n) => String(widgetByName(node, n)?.value ?? "")),
     };
 }
 
