@@ -5057,10 +5057,13 @@ def _encoded_pin(sampled, imgs, vae, hop_no):
     return out
 
 
-def _wt_sample(lat, plan, conds, *, model, sampler, sigmas, seed, label, song=None):
+def _wt_sample(lat, plan, conds, *, model, sampler, sigmas, seed, label, song=None, voice=None):
     """Sample one (sub-)take latent over its windows. `conds`: one conditioning list per
     window, in window order. One window = the plain model on that window's conditioning.
-    `song`: the take's audio latent from master_audio_file, frozen (see _wt_sample_seq)."""
+    `song`: the take's audio latent from master_audio_file, frozen (see _wt_sample_seq).
+    `voice`: (audio latent, steps mask) of dialogue_lock, frozen where the mask is < 1."""
+    if voice is not None:
+        lat = _splice_dialogue_audio(lat, *voice)
     if song is not None:
         import comfy.nested_tensor as nt  # noqa: PLC0415
         lat = _wt_song_lat(lat, song)
@@ -5329,7 +5332,7 @@ def _wt_tone_lock(dv, ov, ref, *, start, sigma):
 
 
 def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, song=None,
-                   seeds=None, holds=None, anchor0=None, anchor_from=1):
+                   seeds=None, holds=None, anchor0=None, anchor_from=1, voice=None):
     """Sample a take: steps 1..K window by window in order, each overlap held to the
     previous window's clean estimate, then the last steps blended over all windows.
 
@@ -5337,6 +5340,9 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
     It is the sound of every window, frozen (noise_mask 0 on audio, as the motion_context
     song lock), so the picture is drawn to the song; the finished take's sound is the
     song again, whatever the blended finish did to it.
+
+    `voice` (dialogue_lock): (audio latent, steps mask) on the take's audio steps. Where the
+    mask is < 1 every window holds that latent, as it holds a song; the rest is generated.
 
     `seeds`: per window, a shot's own seed or None. Window k's own frames (past the overlap
     it is held on) take their noise from it, so a hop seed set on a shot reaches a fresh
@@ -5357,11 +5363,21 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
     k_sw = n - fin
     if len(wins) == 1 or k_sw < 1:
         return _wt_sample(lat, plan, conds, model=model, sampler=sampler, sigmas=sigmas,
-                          seed=seed, label=label, song=song)
+                          seed=seed, label=label, song=song, voice=voice)
     full_v, full_a = list(lat["samples"].unbind())[:2]
     if song is not None:
         full_a = song.to(device=full_a.device, dtype=full_a.dtype)
         print(f"[{TAG}] sand_tie {label}: sound = the song, frozen in every window", flush=True)
+    vz = vm_a = None
+    if voice is not None:
+        vz = voice[0].to(device="cpu", dtype=torch.float32)
+        vm_a = voice[1].to(device="cpu", dtype=torch.float32).reshape(-1)
+
+    def _voiced(a, a0, a1):      # the held lines put back into a clean estimate of a0..a1
+        if vz is None:
+            return a
+        m = vm_a[a0:a1].to(device=a.device, dtype=a.dtype)
+        return a * m + vz[..., a0:a1].to(device=a.device, dtype=a.dtype) * (1 - m)
     nv, na = list(cs.prepare_noise(lat["samples"], int(seed)).unbind())[:2]
     if any(sd is not None for sd in list(seeds or [])[1:len(wins)]):
         nv, na = nv.clone(), na.clone()
@@ -5400,6 +5416,10 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
             sv[:, :, :ovl] = x0_v[:, :, l0:l0 + ovl].to(sv.dtype)
             if song is None:
                 sa[..., :ova] = x0_a[..., a0:a0 + ova].to(sa.dtype)
+        if vz is not None:       # the overlap already carries its lines in x0_a
+            _vk = vm_a[a0:a1] < 1.0
+            _vk[:ova] = False
+            sa = torch.where(_vk.to(sa.device), vz[..., a0:a1].to(device=sa.device, dtype=sa.dtype), sa)
         _hv, _ha = [], []
         if holds:
             _hv = [(max(x, l0) - l0, min(y, l1) - l0) for x, y in holds.get("hold_v", ())
@@ -5410,7 +5430,7 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
                 sv[:, :, x:y] = holds["v"][:, :, l0 + x:l0 + y].to(device=sv.device, dtype=sv.dtype)
             for x, y in _ha:
                 sa[..., x:y] = holds["a"][..., a0 + x:a0 + y].to(device=sa.device, dtype=sa.dtype)
-        if k > 0 or song is not None or _hv or _ha:
+        if k > 0 or song is not None or vz is not None or _hv or _ha:
             vm = torch.ones((1, 1) + tuple(sv.shape[2:]), dtype=torch.float32)
             am = torch.ones((1, 1) + tuple(sa.shape[2:]), dtype=torch.float32)
             pin_off = (max(0, ovl - 2) if (str(WT_PIN_MODE) == "tail5" and ovl > 2) else 0)
@@ -5418,6 +5438,8 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
             am[..., :ova] = 0.0
             if song is not None:
                 am[...] = 0.0
+            if vz is not None:
+                am = torch.minimum(am, vm_a[a0:a1].expand_as(am))
             for x, y in _hv:
                 vm[:, :, x:y] = 0.0
             for x, y in _ha:
@@ -5488,6 +5510,7 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
             del _fz, _fm
         if song is not None:
             da = full_a[..., a0:a1].float().cpu()   # the clean estimate of the sound is the song
+        da = _voiced(da, a0, a1)
         if WT_TONE_LOCK:
             if k == 0:
                 tone_ref = _wt_tone_stats(dv)
@@ -5550,6 +5573,10 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
         out["samples"] = _latents.rebuild(out["samples"], [fv, fa])
         print(f"[{TAG}] sand_tie {label}: {len(wins) - 1} overlap(s) kept as the next window "
               "continued from them", flush=True)
+    if vz is not None:
+        # The blended finish runs unmasked: the lines go back as they were held.
+        fv, fa = [t for t in list(out["samples"].unbind())[:2]]
+        out["samples"] = _latents.rebuild(out["samples"], [fv, _voiced(fa, 0, int(fa.shape[-1]))])
     if holds and (holds.get("hold_v") or holds.get("hold_a")):
         # The blended finish runs unmasked: the kept neighbours' overlaps go back as stored.
         fv, fa = [t.clone() for t in list(out["samples"].unbind())[:2]]
@@ -5564,9 +5591,11 @@ def _wt_sample_seq(lat, plan, conds, *, model, sampler, sigmas, seed, label, son
     return out
 
 
-def _wt_retake(lat, pl, a, b, hops, *, overlap_n, model, sampler, sigmas, song=None):
+def _wt_retake(lat, pl, a, b, hops, *, overlap_n, model, sampler, sigmas, song=None, voice=None):
     """Re-draw hops a..b of a stored take: cut their windows out of the take latent, hold
-    the overlaps shared with the kept neighbours (noise_mask 0), sample, put back."""
+    the overlaps shared with the kept neighbours (noise_mask 0), sample, put back.
+    `voice` (dialogue_lock) is on the whole take's audio steps; the held overlaps keep the
+    stored sound."""
     import comfy.nested_tensor as nt  # noqa: PLC0415
     sp = _wt.sub_plan(pl, a, b, overlap_n)
     parts = list(_latents.from_dict(lat))
@@ -5583,6 +5612,11 @@ def _wt_retake(lat, pl, a, b, hops, *, overlap_n, model, sampler, sigmas, song=N
     for x, y in sp["hold_a"]:
         amask[..., x:y] = 0.0
     sub = {"samples": nt.NestedTensor((sv, sa)), "noise_mask": nt.NestedTensor((vmask, amask))}
+    if voice is not None:
+        _vm = voice[1][sp["a0"]:sp["a1"]].clone()
+        for x, y in sp["hold_a"]:
+            _vm[x:y] = 1.0
+        voice = (voice[0][..., sp["a0"]:sp["a1"]], _vm)
     _anc = v[:, :, 0:1].clone() if WT_TAKE_ANCHOR else None
     if WT_RETAKE_SEQUENTIAL and len(sp["plan"]["windows"]) > 1:
         # The way the take itself was drawn: window by window, the first continuing the
@@ -5603,7 +5637,7 @@ def _wt_retake(lat, pl, a, b, hops, *, overlap_n, model, sampler, sigmas, song=N
             song=(song[..., sp["a0"]:sp["a1"]] if song is not None else None),
             seeds=[h.get("seed_x") for h in hops[a:b + 1]], holds=holds,
             anchor0=_anc.to(v.dtype) if _anc is not None else None,
-            anchor_from=0 if a > 0 else 1)
+            anchor_from=0 if a > 0 else 1, voice=voice)
         op = list(_latents.from_dict(out))
         v = v.clone()
         au = au.clone()
@@ -5618,7 +5652,8 @@ def _wt_retake(lat, pl, a, b, hops, *, overlap_n, model, sampler, sigmas, song=N
     out = _wt_sample(sub, sp["plan"], _rc, model=model,
                      sampler=sampler, sigmas=sigmas, seed=hops[a]["seed"],
                      label=f"retake of hop(s) {hops[a]['hop']}-{hops[b]['hop']}",
-                     song=(song[..., sp["a0"]:sp["a1"]] if song is not None else None))
+                     song=(song[..., sp["a0"]:sp["a1"]] if song is not None else None),
+                     voice=voice)
     op = list(_latents.from_dict(out))
     v = v.clone()
     au = au.clone()
@@ -5706,6 +5741,153 @@ def _wt_song(locked, audio_vae, lat, pos, pl, t):
     return z.to(dtype=parts[1].dtype).cpu()
 
 
+def _wav32(wav, sr):
+    """An AUDIO waveform as [C, T] at the audio VAE's rate, on the CPU."""
+    w = wav.detach().float().cpu()
+    while w.dim() > 2:
+        w = w[0]
+    return _resample_wav(w, int(sr), _alock.VAE_SR)
+
+
+def _wt_dialogue(dlg, hops, pl, pos, *, overlap_n, model, audio_vae, sampler, sigmas, label,
+                 run=None, old=None):
+    """dialogue_lock on a sand_tie take: the sound its lines are held to, on the take's clock.
+    -> {"src32": [C, T], "lines": every line it carries, "new": the lines to freeze now,
+    "bab": babble to freeze silent, "full": spans frozen whole} in seconds, or None.
+
+    A file is cut to the take. Without one the take is drafted small, as a sand_tie take of
+    its own, so its voices carry over the hops the way the picture does; Whisper checks every
+    hop against its own words and only a hop that missed is drafted again, between its kept
+    neighbours. A hop that never passes stays generated.
+
+    `run` = (a, b), a retake: only those hops are drafted, opening on the kept sound before
+    them; the rest of `src32` and `lines` comes from `old` {"src32", "lines", "audio"}."""
+    import comfy.nested_tensor as nt  # noqa: PLC0415
+    from comfy_extras.nodes_minimax_h3 import _empty_av_latent  # noqa: PLC0415
+    sr32 = _alock.VAE_SR
+    span = int(pl["frames"]) / float(FPS)
+    if dlg["src"] is not None:
+        t0 = float(pos) / FPS
+        s0, s1 = _alock.sample_range(t0, t0 + span, sr32)
+        lines = _dlg.hop_local(dlg["spans"], t0, t0 + span)
+        full = dlg["mode"] == "full"
+        return {"src32": _alock.fit_samples(dlg["src"]["wav32"], s1)[..., s0:s1], "lines": lines,
+                "new": lines, "bab": [], "full": [(0.0, span)] if full else []}
+    a, b = run if run is not None else (0, len(hops) - 1)
+    wins = pl["windows"]
+    ov_s = int(overlap_n) / float(FPS)
+    r0 = wins[a]["f0"] / float(FPS) + (ov_s if a > 0 else 0.0)
+    r1 = wins[b]["f1"] / float(FPS) - (ov_s if b < len(hops) - 1 else 0.0)
+    base = old_lines = None
+    if old is not None:
+        base = _alock.fit_samples(old["src32"], int(round(span * sr32)))
+        old_lines = _dlg.outside(old["lines"], [(r0, r1)])
+    sel = hops[a:b + 1]
+    if not any(h.get("say") for h in sel):
+        return None if old is None else {"src32": base, "lines": old_lines, "new": [], "bab": [],
+                                         "full": []}
+    sub = _wt.plan([h["len"] for h in sel], overlap_n)
+    lat, _fc = _empty_av_latent(int(dlg["size"][0]), int(dlg["size"][1]), int(sub["frames"]))
+    holds = None
+    if a > 0 and old is not None and old.get("audio") is not None:
+        sv, sa = [t.clone() for t in list(lat["samples"].unbind())[:2]]
+        oa = old["audio"][..., wins[a]["a0"]:wins[a - 1]["a1"]]
+        k0 = min(int(oa.shape[-1]), int(sa.shape[-1]))
+        sa[..., :k0] = oa[..., :k0].to(device=sa.device, dtype=sa.dtype)
+        vm = torch.ones((1, 1) + tuple(sv.shape[2:]), dtype=torch.float32)
+        am = torch.ones((1, 1) + tuple(sa.shape[2:]), dtype=torch.float32)
+        am[..., :k0] = 0.0
+        lat = {"samples": nt.NestedTensor((sv, sa)), "noise_mask": nt.NestedTensor((vm, am))}
+        holds = {"v": sv, "a": sa, "hold_v": [], "hold_a": [(0, k0)]}
+    draft = [dict(h, cond=h["dcond"]) for h in sel]
+    print(f"[{TAG}] sand_tie {label}: dialogue draft at {dlg['size'][0]}x{dlg['size'][1]}, "
+          f"hop(s) {sel[0]['hop']}-{sel[-1]['hop']}", flush=True)
+    lat = _wt_sample_seq(lat, sub, [h["cond"] for h in draft], model=model, sampler=sampler,
+                         sigmas=sigmas, seed=draft[0]["seed"], label=f"{label} dialogue draft",
+                         seeds=[h.get("seed_x") for h in draft], holds=holds)
+
+    def _own(k):        # hop k's own stretch of the draft: past the overlap it was held on
+        w = sub["windows"][k]
+        return (w["f0"] / float(FPS) + (ov_s if (k > 0 or a > 0) else 0.0), w["f1"] / float(FPS))
+
+    def _judge(wav, k, t):
+        h = draft[k]
+        s, e = _own(k)
+        heard = _hear.transcribe_words(wav[..., int(round(s * sr32)):int(round(e * sr32))], sr32,
+                                       h.get("lang"))
+        if heard is None:        # nothing listens: no line is known, none is held
+            return (True, 0.0, [], [])
+        ln, bb = _dlg.match_words(heard[1], h["say"])
+        ok, score, note = _ht.judge_sound(h["say"], heard[0])
+        print(f"[{TAG}] hop {h['hop']}: dialogue draft {t}: {note} -- heard "
+              f"\"{heard[0][:120]}\"", flush=True)
+        return (ok, score, [(x + s, min(y + s, e)) for x, y in ln],
+                [(x + s, min(y + s, e)) for x, y in bb])
+
+    def _wave(la):
+        au = vae_decode_audio(audio_vae, la)
+        return _wav32(au["waveform"], au["sample_rate"])
+
+    wav = _wave(lat)
+    best = {k: _judge(wav, k, 1) for k in range(len(draft)) if draft[k].get("say")}
+    for t in range(1, int(_ht.SOUND_TRIES)):
+        for k in [k for k in best if not best[k][0]]:
+            again = [dict(h) for h in draft]
+            again[k]["seed"] = (int(draft[k]["seed"]) + t * _ht.SOUND_RETRY_STRIDE) & 0x7FFFFFFF
+            cand = _wt_retake(lat, sub, k, k, again, overlap_n=overlap_n, model=model,
+                              sampler=sampler, sigmas=sigmas)
+            cwav = _wave(cand)
+            got = _judge(cwav, k, t + 1)
+            if (got[0], got[1]) > (best[k][0], best[k][1]):
+                best[k], lat, wav = got, cand, cwav
+    lines, bab, full = [], [], []
+    for k, (ok, _score, ln, bb) in sorted(best.items()):
+        if not ok:
+            print(f"[{TAG}] WARNING: hop {draft[k]['hop']}: no dialogue draft passed in "
+                  f"{_ht.SOUND_TRIES}; the lock is off on this hop, its sound is generated",
+                  flush=True)
+            continue
+        lines += ln
+        bab += bb
+        if dlg["mode"] == "full":
+            full.append(_own(k))
+    wav = _alock.fit_samples(_dlg.silence(wav, sr32, bab), int(round(sub["frames"] / float(FPS) * sr32)))
+    off = wins[a]["f0"] / float(FPS)
+
+    def _on_take(spans):         # the draft's clock -> the take's, inside what is re-drawn
+        return [(max(x + off, r0), min(y + off, r1)) for x, y in spans
+                if min(y + off, r1) > max(x + off, r0)]
+    lines, bab, full = _on_take(lines), _on_take(bab), _on_take(full)
+    if base is None:
+        return {"src32": wav, "lines": lines, "new": lines, "bab": bab, "full": full}
+    base = base.clone()
+    s0, s1 = int(round(r0 * sr32)), min(int(round(r1 * sr32)), int(base.shape[-1]))
+    if int(wav.shape[0]) != int(base.shape[0]):
+        wav = wav.mean(0, keepdim=True).expand(int(base.shape[0]), -1)
+    seg = wav[..., int(round((r0 - off) * sr32)):]
+    base[..., s0:s1] = _alock.fit_samples(seg, s1 - s0)
+    return {"src32": base, "lines": sorted(old_lines + lines), "new": lines, "bab": bab, "full": full}
+
+
+def _wt_voice(d, mode, audio_vae, lat, pl, label):
+    """`_wt_dialogue`'s result as the sampler's `voice`: (audio latent, steps mask), or None."""
+    if d is None or not (d["new"] or d["bab"] or d["full"]):
+        return None
+    au = list(_latents.from_dict(lat))[1]
+    n = int(au.shape[-1])
+    z = _encode_locked_slice(audio_vae, d["src32"], 0.0, int(pl["frames"]) / float(FPS), n)
+    while z.dim() > au.dim():
+        z = z[0]
+    while z.dim() < au.dim():
+        z = z.unsqueeze(0)
+    m = _dlg.mask_steps(n, d["new"], "lines" if mode == "full" else mode, d["bab"])
+    if d["full"]:
+        m = torch.minimum(m, 1.0 - _dlg.open_steps(torch.zeros(n), d["full"]))
+    print(f"[{TAG}] sand_tie {label}: dialogue lock " + _dlg.describe(d["new"], d["bab"], mode)
+          + f" ({int((m < 1).sum())}/{n} audio steps frozen)", flush=True)
+    return z.to(dtype=au.dtype).cpu(), m
+
+
 def _cond_unpinned(cond):
     """`cond` without its pinned frames, for the upsampler and the 2nd pass: they re-draw
     the finished take, as a chained hop does from its conditioning before the pin."""
@@ -5714,7 +5896,7 @@ def _cond_unpinned(cond):
 
 def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, scheduler,
                      steps, overlap_n, width, height, hop_store, salt, up_out=None,
-                     locked=None):
+                     locked=None, dlg=None):
     """pin_mech=sand_tie: every take as ONE latent over its hops' windows. A stored take
     whose hop digests all match is reused; one where some changed re-draws only those hops
     between the kept ones. -> (master_wav, sample_rate, frames written, store keys)."""
@@ -5757,6 +5939,9 @@ def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, s
         # patches, overlap, where it starts on the song, and every hop's length in order.
         env = _wt.take_key(salt, [int(h["len"]) for h in hops], variant)
         name = f"__wtake_{t + 1}"
+        said = None              # dialogue_lock: this take's lines (_wt_dialogue)
+        _say = (dict(overlap_n=overlap_n, model=model, audio_vae=audio_vae, sampler=sampler,
+                     sigmas=sigmas, label=f"take {t + 1}") if dlg is not None else None)
         if hop_store is not None and getattr(hop_store, "has", lambda _k: False)(key):
             # a hit loads the whole take as float32 frames
             _ram_room(int(pl["frames"]) * int(height) * int(width) * 3 * 4,
@@ -5771,6 +5956,8 @@ def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, s
             if lat is not None:
                 print(f"[{TAG}] sand_tie take {t + 1}: sampled on an earlier run (its decode did "
                       "not finish); decoding it, no sampling", flush=True)
+                if dlg is not None and dlg["src"] is not None:
+                    said = _wt_dialogue(dlg, hops, pl, pos, **_say)
             else:
                 old_key = hop_store.get_pointer(name) if hop_store is not None else None
                 old = hop_store.get(old_key) if old_key else None
@@ -5793,19 +5980,33 @@ def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, s
                           + ", ".join(f"{hops[a]['hop']}-{hops[b]['hop']}" if a != b else str(hops[a]["hop"])
                                       for a, b in runs)
                           + "; the rest is kept", flush=True)
+                    if dlg is not None:
+                        said = {"src32": _wav32(old[1], old[2]),
+                                "lines": [tuple(x) for x in old_meta.get("dlg_lines") or []]}
                     for a, b in runs:
+                        if dlg is not None:
+                            said = _wt_dialogue(
+                                dlg, hops, pl, pos, run=(a, b), **_say,
+                                old=dict(said, audio=list(_latents.from_dict(lat))[1]))
                         lat = _wt_retake(lat, pl, a, b, hops, overlap_n=overlap_n, model=model,
                                          sampler=sampler, sigmas=sigmas,
-                                         song=_wt_song(locked, audio_vae, lat, pos, pl, t))
+                                         song=_wt_song(locked, audio_vae, lat, pos, pl, t),
+                                         **({"voice": _wt_voice(said, dlg["mode"], audio_vae, lat, pl,
+                                                                f"take {t + 1}")}
+                                            if dlg is not None else {}))
                 else:
                     lat0, _fc = _empty_av_latent(int(width), int(height), int(pl["frames"]))
                     if int(_fc) != int(pl["frames"]):
                         raise ValueError(f"{TAG}: sand_tie take {t + 1}: {pl['frames']} frames is "
                                          f"off the H3 grid ({_fc})")
+                    if dlg is not None:
+                        said = _wt_dialogue(dlg, hops, pl, pos, **_say)
                     lat = (_wt_sample_seq if WT_SEQUENTIAL else _wt_sample)(
                         lat0, pl, [h["cond"] for h in hops], model=model, sampler=sampler,
                         sigmas=sigmas, seed=hops[0]["seed"], label=f"take {t + 1}",
                         song=_wt_song(locked, audio_vae, lat0, pos, pl, t),
+                        **({"voice": _wt_voice(said, dlg["mode"], audio_vae, lat0, pl,
+                                               f"take {t + 1}")} if said is not None else {}),
                         **({"seeds": [h.get("seed_x") for h in hops]} if WT_SEQUENTIAL else {}))
             if hop_store is not None and hasattr(hop_store, "put_pending"):
                 hop_store.put_pending(key, lat)   # an out-of-memory decode must not cost the sampling
@@ -5822,9 +6023,17 @@ def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, s
                 del _wimgs
             wav, sr = _waud["waveform"], int(_waud["sample_rate"])
             del _waud
+            if said is not None and said["lines"]:
+                wav = _batch_wav(_dlg.splice_cores(
+                    wav.contiguous().cpu(), _resample_wav(said["src32"], _alock.VAE_SR, sr),
+                    said["lines"], sr))
+                print(f"[{TAG}] sand_tie take {t + 1}: {len(said['lines'])} line(s) delivered "
+                      "from the source, sample for sample", flush=True)
             if hop_store is not None:
                 hop_store.put(key, imgs, wav, sr, meta={"digs": digs, "windowed_take": t + 1,
-                                                        "mfp": _wt_model_fp(model), "env": env},
+                                                        "mfp": _wt_model_fp(model), "env": env,
+                                                        **({"dlg_lines": [list(x) for x in said["lines"]]}
+                                                           if said is not None else {})},
                               latent=lat)
                 hop_store.set_pointer(name, key)
                 if hasattr(hop_store, "drop_pending"):
@@ -8775,7 +8984,6 @@ class _HandTieClipsImpl:
                                      "hop lengths of 17n+5 frames (8 s = 192).") from None
             _w_off = [nm for nm, on in (
                 ("hop_refine", str(hop_refine) != "off"), ("realism_boost", bool(boost_on)),
-                ("dialogue_lock", dlg is not None),
                 ("last_frame_guide", str(last_frame_guide) == "still"),
                 ("render_from", int(start_at) > 0),
                 ("shot locked", any((_s or {}).get("locked") for _s in shots)),
@@ -10622,11 +10830,12 @@ class _HandTieClipsImpl:
                                    hop_video_audios, hop_ref_audios, _is_main=True)
 
             def _run_dlg_encode(block, render_length, hop_images, hop_videos,
-                                hop_video_audios, hop_ref_audios):
+                                hop_video_audios, hop_ref_audios, quiet_too=False):
                 # The dialogue draft's conditioning, on the draft canvas. Called
                 # while the text encoder is loaded: encoding it after the offload
                 # reloads the 32B, the cost that turned sound-first off in hand_tie.
-                if dlg is None or dlg["src"] is not None or not _dlg.script_words(block):
+                if (dlg is None or dlg["src"] is not None
+                        or not (quiet_too or _dlg.script_words(block))):
                     return None, None
                 _dp = _core_call(
                     MiniMaxH3ReferenceToVideo, "the dialogue draft conditioning",
@@ -10832,7 +11041,37 @@ class _HandTieClipsImpl:
                     _w_extra["start"] = _store.tensor_digest(start_image[:1])
                     print(f"[{TAG}] sand_tie: the take from hop {i + 1} opens on the start image",
                           flush=True)
+                _w_dlg = {}
+                if dlg is not None:
+                    _w_c = [_dlg.PRE_S, _dlg.POST_S, _dlg.HOLD_S, _dlg.FEATHER_S, _dlg.ENERGY_DB,
+                            _dlg.WORD_GAP_S]
+                    if dlg["src"] is not None:
+                        # the hop's own span of the recording, so a changed line re-draws its hop
+                        _w_end = 0
+                        for _h in win_hops:
+                            _w_end += _h["len"] - (0 if _h["restart"] else int(overlap_n))
+                        _w_a = max(0, _w_end - (0 if hop_start else int(overlap_n)))
+                        _w_s0, _w_s1 = _alock.sample_range(
+                            _w_a / float(FPS), (_w_a + int(render_length)) / float(FPS), _alock.VAE_SR)
+                        _w_extra["dialogue_lock"] = [1, dlg["mode"], _store.tensor_digest(
+                            _alock.fit_samples(dlg["src"]["wav32"], _w_s1)[..., _w_s0:_w_s1]), _w_c]
+                    else:
+                        # The hop's own words: its block also repeats the end of the hop before.
+                        _w_take = next(tk for tk in _wt.takes(shots) if i in tk)
+                        _w_beat = _take.parse_beat(shot.get("beat")) if not _w_first else None
+                        _w_say = (_dlg.script_words(block) if _w_beat is None else
+                                  [w for _t0, _t1, _b in _w_beat[1]
+                                   if _t1 > overlap_n / float(FPS) for w in _dlg.script_words(_b)])
+                        if any(_dlg.script_words(blocks[_j]) for _j in _w_take):
+                            _w_dc = _run_dlg_encode(block, render_length, hop_images, hop_videos,
+                                                    hop_video_audios, hop_ref_audios, quiet_too=True)[0]
+                            _w_dlg = {"dcond": _cond_cpu(_w_dc, keep_refs=True), "say": _w_say,
+                                      "lang": _ht.hop_language(block)}
+                        if _w_say:
+                            _w_extra["dialogue_lock"] = [1, dlg["mode"], "draft", _w_c,
+                                                         [list(dlg["size"]), _ht.SOUND_TRIES]]
                 win_hops.append({
+                    **_w_dlg,
                     "hop": i + 1,
                     "cond": _cond_cpu(_w_cond, keep_refs=True),
                     "len": int(render_length),
@@ -12401,7 +12640,7 @@ class _HandTieClipsImpl:
                 sampler=sampler, scheduler=scheduler, steps=int(steps),
                 overlap_n=int(overlap_n), width=int(width), height=int(height),
                 hop_store=hop_store, salt=chain_salt,
-                up_out=(upsample_hops if upsample_on else None), locked=locked)
+                up_out=(upsample_hops if upsample_on else None), locked=locked, dlg=dlg)
             if upsample_on and regen2k_on:
                 # the hop path hands Regen2K conditioning without references
                 for _ue in upsample_hops:
@@ -13896,8 +14135,8 @@ class HandTieClips(io.ComfyNode, _HandTieClipsImpl):
                                 "also 1.5 s of quiet after each line, where extra words tend to "
                                 "start. full: the whole hop's sound. Lines come from "
                                 "dialogue_audio_file, or H3 drafts them first and keeps only the "
-                                "scripted words. Not with master_audio_file or SWAP; no effect "
-                                "under hand_tie.",
+                                "scripted words. Under sand_tie the whole take is drafted at once. Not "
+                                "with master_audio_file or SWAP; no effect under hand_tie.",
                 ),
                 io.String.Input(
                     'dialogue_audio_file',
