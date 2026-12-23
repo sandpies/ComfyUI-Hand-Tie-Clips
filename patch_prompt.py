@@ -322,11 +322,12 @@ def _owned(hops):
     return [(hops[k - 1]["f1"] if k else 0, h["f1"]) for k, h in enumerate(hops)]
 
 
-def take_text(hops, start_s, end_s, window_s, fps=24.0):
+def take_text(hops, start_s, end_s, window_s, fps=24.0, whole=False):
     """The prompt for a stretch of a take. `hops` = [{"prompt", "f0", "f1", "pics"}] in order.
     -> (prompt, the hop whose pictures go with it, offset s, length s): times in the prompt are
     the film's minus the offset. Hops shown in the window tell their part too when they have the
-    same people, pictures and sound; otherwise the frames show it."""
+    same people, pictures and sound; otherwise the frames show it. `whole`: a line that runs
+    through the start of the fix stays in one piece (word_fix deals with it)."""
     from . import take as _take  # noqa: PLC0415
     fps = float(fps)
     own = _owned(hops)
@@ -359,7 +360,7 @@ def take_text(hops, start_s, end_s, window_s, fps=24.0):
         for x in p["beats"]:
             s, e = max(x["start"] + off, a), min(x["end"] + off, b)
             cut = float(start_s)
-            if s < cut < e and _take.line_spans(x["text"]):
+            if not whole and s < cut < e and _take.line_spans(x["text"]):
                 # Its speaker's opening move is done by then: "sits down and says" would seat him twice.
                 said = _take.without_lines(x["text"])
                 i = said.find(_take.LINE_ENDING)

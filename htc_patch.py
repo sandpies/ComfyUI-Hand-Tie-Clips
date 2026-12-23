@@ -475,7 +475,8 @@ def held_gain(wav, snd, sr, t0, lo, hi):
     e = float((x * x).sum())
     if e < 1e-6:
         return 1.0
-    return min(2.0, max(0.1, float((x * y).sum()) / e))
+    # by loudness, not by matching the waves: those need not line up to the sample
+    return min(2.0, max(0.1, (float((y * y).sum()) / e) ** 0.5))
 
 
 def _sample_h3(model, positive, sampler_name, scheduler, steps, strength, seed,

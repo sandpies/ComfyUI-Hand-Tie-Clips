@@ -2337,6 +2337,7 @@ def register():
                                   # as text: a seed can be larger than a browser number holds
                                   "seed": str(info.get("seed", "")),
                                   "talk": _pp.take_talk(info["take"]) if info.get("take") else [],
+                                  "song": bool(info.get("song")),
                                   "frames": int(meta.get("frames") or 0), **_fix.describe(hs, key)})
 
     @instance.routes.post(HOP_FIX_ROUTE)
@@ -2361,6 +2362,20 @@ def register():
             elif action == "drop":
                 if not _fix.drop(hs, key, str(body.get("name") or _fix.TRY)):
                     return web.json_response({"ok": False, "error": "that fix is already gone"})
+            elif action == "words":
+                from . import hop_fix_node as _node
+                info = _fix.source_info(hs, key)
+                if not info:
+                    return web.json_response({"ok": False, "error":
+                                              "Queue the film once more, then this hop can be fixed."})
+                if instance.prompt_queue.get_tasks_remaining():
+                    # listening takes the graphics card for a moment: never beside a render
+                    return web.json_response({"ok": False, "error":
+                                              "Wait until the running job is done, then press it again."})
+                got = await _run(lambda: _node.words_between(
+                    hs, key, info, float(body.get("start_s") or 0), float(body.get("end_s") or 0),
+                    int(body.get("tail") or 0)))
+                return web.json_response({"ok": True, **got})
             elif action == "spell":
                 from . import llm as _llm
                 from . import patch_prompt as _pp

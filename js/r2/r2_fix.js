@@ -37,6 +37,18 @@ export function speaksIn(talk, a, b) {
     return (talk || []).some(([x, y]) => x < b - 0.05 && a + 0.05 < y);
 }
 
+/** Words in quotes are words to be spoken. */
+export function speaksWords(line) {
+    return /\x22[^\x22]+\x22|\u201c[^\u201d]+\u201d|<d>|(?:^|[\s,:])\x27[^\x27]{2,}[.!?,]?\x27(?:\s|$|[.,])/.test(String(line || ""));
+}
+
+/** What the panel says about the voice of a finished attempt; "" = nothing to say. */
+export function voiceNote(t) {
+    if (!t || t.mode === "picture" || t.said === undefined) return "";
+    if (t.right) return t.want ? `It now says "${t.said}". ` : "Nobody speaks there now. ";
+    return t.said ? `I hear "${t.said}". ` : "I hear no words there. ";
+}
+
 /** The queued graph: the fix node on the chain node's wires and only what feeds them. */
 export function fixPrompt(output, nodeId, inputs) {
     const id = Object.keys(output).find((k) => output[k]?.class_type === "HandTieClips"
@@ -156,6 +168,14 @@ export function buildFixPanel(stage) {
     };
     const times = el("span", "r2-timecode");
     const status = el("div", "r2-fixstatus r2-muted");
+    const voice = el("label", "r2-muted");
+    const voiceC = el("input");
+    voiceC.type = "checkbox";
+    voice.append(voiceC, document.createTextNode(" voice too"));
+    voice.title = "Redraw the voice between the marks as well. Words in quotes are spoken; without quotes, nobody speaks there.";
+    voiceC.addEventListener("change", () => { st.voice = voiceC.checked; st.said = ""; paint(); });
+    const wordsB = btn("Change the words", "", "Listens to the marked part and puts its words in the box. "
+        + "Correct them, then Fix it: voice and lips are redrawn together.", () => words());
     const spellB = btn("Spell it out", "", "For a bigger move: your writer LLM splits the line into "
         + "begin / hold / return. You can edit the three lines.", () => spell());
     const goB = btn("Fix it", "r2-primary", "Redraw the marked part. The rest of the clip is held.", () => run());
@@ -167,11 +187,15 @@ export function buildFixPanel(stage) {
         stage.reload();
     });
     const row = el("div", "r2-transport");
-    row.append(times, el("span", "spacer"), abB, spellB, goB, keepB, undoB);
+    row.append(times, el("span", "spacer"), voice, abB, wordsB, spellB, goB, keepB, undoB);
     const list = el("div", "r2-fixlist");
     root.append(bar, text, row, list, status);
 
-    const st = { key: null, info: null, a: 1, b: 2.5, busy: false, original: false, said: "", lines: new Map(), view: null };
+    const st = { key: null, info: null, a: 1, b: 2.5, busy: false, original: false, said: "", lines: new Map(), view: null, voice: false };
+
+    /** The film's sound is the user's own file: it is never redrawn. */
+    const song = () => Boolean(st.info?.song || String(widgetByName(node, "master_audio_file")?.value || "").trim());
+    const voiced = () => !song() && (st.voice || speaksWords(text.value));
 
     /** What the bar shows, in seconds of the clip. */
     const view = () => st.view || { from: 0, to: (st.info?.frames || 1) / FPS };
@@ -199,9 +223,15 @@ export function buildFixPanel(stage) {
         const t = st.info.try;
         if (t) {
             const gone = (st.info.kept || []).filter((k) => (k.a < t.b && t.a < k.b) || (k.s < t.e && t.s < k.e));
-            return gone.length
+            const said = voiceNote(t);
+            return said + (gone.length
                 ? `This is the new version. It touches your kept fix at ${gone.map((k) => (k.a / FPS).toFixed(1)).join(", ")} s: keeping it replaces that one.`
-                : "This is a draft. Keep & save writes the full video; or try again, or undo.";
+                : "This is a draft. Keep & save writes the full video; or try again, or undo.");
+        }
+        if (voiced()) {
+            return speaksWords(text.value)
+                ? "Voice and lips are redrawn. What is said between the marks becomes the words in quotes."
+                : "Voice and lips are redrawn. Nobody will speak between the marks.";
         }
         if (speaksIn(st.info.talk, st.a, st.b)) {
             return "Somebody may be speaking here. Only the picture is redrawn and the voice stays, so check the lips.";
@@ -251,7 +281,11 @@ export function buildFixPanel(stage) {
         goB.textContent = hasTry ? "Try again" : "Fix it";
         goB.classList.toggle("r2-primary", !hasTry);
         goB.disabled = st.busy || !usable || !typed;
-        spellB.disabled = st.busy || !usable || !typed;
+        spellB.disabled = st.busy || !usable || !typed || voiced();
+        voice.hidden = wordsB.hidden = song();
+        wordsB.disabled = st.busy || !usable;
+        voiceC.checked = voiced();
+        voiceC.disabled = st.busy || speaksWords(text.value);
         text.disabled = st.busy;
         keepB.hidden = undoB.hidden = !hasTry;
         keepB.disabled = undoB.disabled = st.busy;
@@ -278,11 +312,12 @@ export function buildFixPanel(stage) {
         const seen = st.view && `${st.view.from}`;
         st.view = key && span ? takeView(span, span.end) : null;
         if (key !== st.key) {
-            if (st.key) st.lines.set(st.key, { text: text.value, a: st.a, b: st.b });
+            if (st.key) st.lines.set(st.key, { text: text.value, a: st.a, b: st.b, voice: st.voice });
             const back = st.lines.get(key);
             text.value = back?.text || "";
             st.a = back?.a ?? 1;
             st.b = back?.b ?? 2.5;
+            st.voice = Boolean(back?.voice);
             Object.assign(st, { key, info: null, original: false, said: "" });
             if (!st.view) bar.style.backgroundImage = key ? `url("${spriteURL(key, 12)}")` : "none";
         }
@@ -371,13 +406,25 @@ export function buildFixPanel(stage) {
         say("Three steps: begin, hold, return. Change any line you like, then Fix it.");
     });
 
+    const words = () => guarded(async () => {
+        const key = st.key;
+        say("Listening\u2026");
+        const d = await send({ action: "words", key, start_s: st.a, end_s: st.b, tail: lim().tail });
+        if (key !== st.key) return;
+        text.value = d.change;
+        st.a = d.start_s;
+        st.b = d.end_s;
+        clamp();
+        say(`${d.heard ? `I hear "${d.heard}". ` : ""}Correct the words in the box, then Fix it.`);
+    });
+
     const run = () => guarded(async () => {
         const key = st.key;
         const L = lim();
         say("Queueing\u2026");
         const graph = await app.graphToPrompt();
         const prompt = fixPrompt(graph.output, node.id, {
-            key, start_s: st.a, end_s: st.b, change: text.value.trim(), tail: L.tail, mode: "picture",
+            key, start_s: st.a, end_s: st.b, change: text.value.trim(), tail: L.tail, mode: voiced() ? "picture + sound" : "picture",
             seed: Math.floor(Math.random() * 2 ** 48),
         });
         const r = await api.fetchApi("/prompt", {

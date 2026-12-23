@@ -11,6 +11,7 @@ from comfy_api.latest import io
 from . import hop_fix as _fix
 from . import htc_patch as _patch
 from . import patch_prompt as _pp
+from . import word_fix as _wf
 
 TAG = "HTCHopFix"
 FPS = _patch.FPS
@@ -71,6 +72,60 @@ def _sampler(info, text, pics, notes, model, clip, vae, audio_vae, w, h, length,
                              int(info["steps"]), 1.0, int(seed))
 
 
+def spoken_plan(hs, key, info, start_s, end_s, change, tail=0):
+    """word_fix.plan for a stretch of a stored clip: listens to it, moves the hole to word edges.
+    -> (plan on the prompt's clock, seconds that clock is behind the clip)."""
+    from . import hand_tie as _ht  # noqa: PLC0415
+    if info.get("song"):
+        raise ValueError(f"{TAG}: this film's sound is your own audio file, so the voice stays as it is")
+    n = int((hs.meta(key) or {})["frames"])
+    wav, sr = hs.sound(key)
+    wav = _patch._stereo(wav)
+    near = (start_s - _patch.MAX_WINDOW / FPS / 2, end_s + _patch.MAX_WINDOW / FPS / 2)
+    if info.get("take"):
+        prompt, _hop, off, clip_s = _pp.take_text(info["take"], start_s, end_s, near, whole=True)
+    else:
+        prompt, off, clip_s = _pp.hop_text(info["prompt"]), 0.0, n / FPS
+    heard = _wf.listen(wav, sr, start_s, end_s, _ht.hop_language(prompt), _wf.script_words(prompt, clip_s))
+    if heard is not None:
+        heard = [(w, a - off, b - off) for w, a, b in heard]
+    limit = (-off, (last_second(n, tail) if tail else n / FPS) - off)
+    p = _wf.plan(prompt, clip_s, heard, start_s - off, end_s - off, change, limit)
+    if heard is not None:
+        a, b = _wf.dip(wav, sr, p["a"] + off) - off, _wf.dip(wav, sr, p["b"] + off) - off
+        if b - a > 0.2:
+            p["a"], p["b"] = max(limit[0], a), min(limit[1], b)
+    p["heard"] = _wf.heard_in(heard, p["a"], p["b"]) if heard is not None else ""
+    return p, off
+
+
+def words_between(hs, key, info, start_s, end_s, tail=0):
+    """For the panel: the line between the marks, to be corrected, and the marks on its edges."""
+    p, off = spoken_plan(hs, key, info, start_s, end_s, "lips closed", tail)
+    if not p["was"]:
+        raise ValueError("I hear no words between the marks. Move them over the words, or type: "
+                         "she says, \"...\"")
+    return {"change": '"' + " ".join(p["was"]) + '"', "heard": p["heard"],
+            "start_s": round(p["a"] + off, 3), "end_s": round(p["b"] + off, 3)}
+
+
+def _said(p, off, aud, sr, at_s):
+    """What the new version says in the hole. -> for the panel."""
+    if p is None:
+        return {}
+    from . import hand_tie as _ht  # noqa: PLC0415
+    wav = _patch._stereo(aud["waveform"])
+    a, b = p["a"] + off - at_s, p["b"] + off - at_s
+    got = _wf.listen(wav, sr, a, b, _ht.hop_language("".join(t for _f, t in p["script"][0])),
+                     [w for r in p["script"][4] for w in r["words"] or []])
+    want = " ".join(p["want"])
+    if got is None:
+        return {"want": want}
+    said = _wf.heard_in(got, a, b)
+    _patch._log(f"asked for {want!r}, heard {said!r}")
+    return {"want": want, "said": said, "right": _wf.same(want, said)}
+
+
 def _try_in_take(hs, key, info, pics, model, clip, vae, audio_vae, *, start_s, end_s, change, seed,
                  mode, sample):
     """make_try on a sand_tie film: one finished entry, so any stretch can be redrawn, joins
@@ -78,6 +133,10 @@ def _try_in_take(hs, key, info, pics, model, clip, vae, audio_vae, *, start_s, e
     from . import latents as _latents  # noqa: PLC0415
     take = info["take"]
     n = int((hs.meta(key) or {})["frames"])
+    voice, v_off = (spoken_plan(hs, key, info, start_s, end_s, change) if mode != "picture"
+                    else (None, 0.0))
+    if voice:
+        start_s, end_s = voice["a"] + v_off, voice["b"] + v_off
     a, b = _patch.frame_range(n, start_s, end_s)
     f0, length = _patch.plan_window(n, a, b)
     f1 = min(n, f0 + length)
@@ -93,10 +152,16 @@ def _try_in_take(hs, key, info, pics, model, clip, vae, audio_vae, *, start_s, e
         a0 = min(int(round(f0 / FPS * _patch.AUDIO_HZ)), int(parts[1].shape[-1]) - steps)
         latents = (parts[0][:, :, l0:l0 + _patch.latent_len(length)].float().cpu(),
                    parts[1][..., a0:a0 + steps].float().cpu())
+        # a sound latent is 25 ms, a window starts on any frame: cut the sound where the latent starts
+        s0 = int(round(a0 / _patch.AUDIO_HZ * sr))
+        snd = wav[:, s0:s0 + int(round((f1 - f0) / FPS * sr))]
     prompt, hop, off, clip_s = _pp.take_text(take, a / FPS, b / FPS, (f0 / FPS, f1 / FPS))
-    text, notes = _pp.build(prompt, change, start_s=a / FPS - off, end_s=b / FPS - off,
-                            window_s=(f0 / FPS - off, (f0 + length) / FPS - off), clip_s=clip_s,
-                            to_end=b == n)
+    if voice:
+        text, notes = _wf.text(voice, (f0 / FPS - v_off, (f0 + length) / FPS - v_off)), list(voice["notes"])
+    else:
+        text, notes = _pp.build(prompt, change, start_s=a / FPS - off, end_s=b / FPS - off,
+                                window_s=(f0 / FPS - off, (f0 + length) / FPS - off), clip_s=clip_s,
+                                to_end=b == n)
     mine = {f"ref_image_{j + 1}": pics[f"ref_image_{i + 1}"] for j, i in enumerate(take[hop]["pics"])}
     fn = _sampler(info, text, mine, notes, model, clip, vae, audio_vae, w, h, length, seed, sample,
                   f"the film, {a / FPS:.2f}-{b / FPS:.2f} s (hop {hop + 1}'s pictures)", change)
@@ -110,7 +175,8 @@ def _try_in_take(hs, key, info, pics, model, clip, vae, audio_vae, *, start_s, e
         piece = (v1, s1, lv + l0, la + a0)
     _fix.save_try(hs, key, (images, snd), (img, aud["waveform"]), sr, latent=piece, at=(f0, s0, n),
                   info={"change": str(change).strip(), "start_s": float(start_s),
-                        "end_s": float(end_s), "seed": int(seed), "mode": mode})
+                        "end_s": float(end_s), "seed": int(seed), "mode": mode,
+                        **_said(voice, v_off, aud, sr, s0 / sr)})
     return "\n".join([f"{TAG}: {a / FPS:.2f}-{b / FPS:.2f} s of the film; the times below count from "
                       f"{f0 / FPS:.2f} s", rep] + [f"note: {x}" for x in notes] + ["", text])
 
@@ -146,10 +212,17 @@ def make_try(hs, key, model, clip, vae, audio_vae, *, start_s, end_s, change, se
     parts = _latents.from_dict(lat) if lat is not None else None
     latents = ((parts[0].float().cpu(), parts[1].float().cpu())
                if parts and len(parts) >= 2 and parts[0].ndim == 5 and parts[1].ndim == 4 else None)
+    voice, v_off = (spoken_plan(hs, key, info, start_s, end_s, change, tail) if mode != "picture"
+                    else (None, 0.0))
+    if voice:
+        start_s, end_s = voice["a"], voice["b"]
     a, b = _patch.frame_range(n, start_s, end_s)
     f0, length = _patch.plan_window(n, a, b)
-    text, notes = _pp.build(_pp.hop_text(info["prompt"]), change, start_s=a / FPS, end_s=b / FPS,
-                            window_s=(f0 / FPS, (f0 + length) / FPS), clip_s=n / FPS, to_end=b == n)
+    if voice:
+        text, notes = _wf.text(voice, (f0 / FPS, (f0 + length) / FPS)), list(voice["notes"])
+    else:
+        text, notes = _pp.build(_pp.hop_text(info["prompt"]), change, start_s=a / FPS, end_s=b / FPS,
+                                window_s=(f0 / FPS, (f0 + length) / FPS), clip_s=n / FPS, to_end=b == n)
     fn = _sampler(info, text, pics, notes, model, clip, vae, audio_vae, w, h, length, seed, sample,
                   f"hop {key[:8]}, {a / FPS:.2f}-{b / FPS:.2f} s", change)
     audio = {"waveform": _patch._stereo(wav)[None], "sample_rate": int(sr)}
@@ -165,7 +238,8 @@ def make_try(hs, key, model, clip, vae, audio_vae, *, start_s, end_s, change, se
     before = audio["waveform"]
     head = _fix.save_try(hs, key, (images, before), (img, aud["waveform"]), sr, latent=piece,
                          info={"change": str(change).strip(), "start_s": float(start_s),
-                               "end_s": float(end_s), "seed": int(seed), "mode": mode})
+                               "end_s": float(end_s), "seed": int(seed), "mode": mode,
+                               **_said(voice, v_off, aud, sr, 0.0)})
     if tail and head["b"] > n - int(tail):
         _fix.drop(hs, key)
         raise RuntimeError(f"{TAG}: the redrawn frames reach the next hop's opening; end it earlier")

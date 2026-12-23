@@ -668,6 +668,13 @@ class HopStore:
         os.utime(self._p(key, VIDEO_EXT), None)  # LRU touch
         return imgs, wav, int(info["sample_rate"]), self._get_latent(key)
 
+    def sound(self, key):
+        """An entry's whole sound and its sample rate, without its frames."""
+        info = self.meta(key)
+        if info is None or not self.has(key):
+            return None
+        return torch.from_numpy(np.load(self._p(key, AUDIO_EXT))), int(info["sample_rate"])
+
     def clip(self, key, a, b):
         """Frames [a, b) of an entry as get() gives them, plus its whole sound, sample rate and
         latent. A sand_tie take is one entry of a whole film: get() would hold all of it."""

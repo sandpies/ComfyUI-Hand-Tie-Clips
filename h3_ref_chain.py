@@ -12577,7 +12577,8 @@ class _HandTieClipsImpl:
                              "sampler_name": str(sampler_name), "scheduler": str(scheduler),
                              "steps": int(shot.get("steps") or steps),
                              "shift_video": float(shift_video), "shift_audio": float(shift_audio),
-                             "ref_image_size": str(ref_image_size)})
+                             "ref_image_size": str(ref_image_size),
+                             "song": bool(str(master_audio_file or "").strip())})
                     except Exception as _e:  # noqa: BLE001 -- the film does not depend on it
                         print(f"[{TAG}] hop {i + 1}: cannot be fixed later ({_e!r})", flush=True)
                 _next_on = i + 1 < n and str(shots[i + 1].get("anchor") or "") != "restart"
@@ -13002,7 +13003,8 @@ class _HandTieClipsImpl:
                 fix_info={"seed": int(seed), "sampler_name": str(sampler_name),
                           "scheduler": str(scheduler), "steps": int(steps),
                           "shift_video": float(shift_video), "shift_audio": float(shift_audio),
-                          "ref_image_size": str(ref_image_size)})
+                          "ref_image_size": str(ref_image_size),
+                          "song": bool(str(master_audio_file or "").strip())})
             for _row in _wt.timeline(win_hops, _wkeys, int(overlap_n)):
                 _i = _row.pop("hop")
                 _push_preview(unique_id, f"hop {_i}/{n} done", hop=_i, total=n, pin_mech="sand_tie", meta={
