@@ -179,7 +179,7 @@ The Starter note lists what a plain chain loads; everything else is optional. Ev
 | Component | Where |
 |---|---|
 | **Previews / older graphs** | Sparse attention, AdaLN fix and LoRA loading are built in since 4.0. [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) for `taeh3` previews; [ComfyUI-PlagueKind-Nodes](https://github.com/PlagueKind/ComfyUI-PlagueKind-Nodes) still works |
-| **Ref2VA checkpoints (CleanTie / HandTie / SilkTie)** | [sandpies/cleantie-v2Sing-hybrid](https://huggingface.co/sandpies/cleantie-v2Sing-hybrid): 8-step baked (`bf16`, `int8_minmaxxed` 20.96 GiB, `w6_g16_hq` 18.39 GiB for 24 GB GPUs) + PureTurbo LoRA |
+| **Ref2VA checkpoints (CleanTie / HandTie / SilkTie)** | [sandpies/cleantie-v2Sing-hybrid](https://huggingface.co/sandpies/cleantie-v2Sing-hybrid): 8-step baked, V2 series in `v2/` (`int8_minmaxxed` 21.4 GiB, `w6_g16_hq` 19.3 GiB for 24 GB GPUs, `w4w6_compact` 14.3 GiB for 16 GB) + PureTurbo LoRA |
 | **Upscaler LoRA & standalone pack** | [HF](https://huggingface.co/sandpies/ComfyUI-H3-Video-Upsampler) · [GitHub](https://github.com/sandpies/ComfyUI-H3-Video-Upsampler) |
 | **Latent upscaler weights** | [LBH-123-AI/Minimax_h3_latent_Upscaler](https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler) |
 

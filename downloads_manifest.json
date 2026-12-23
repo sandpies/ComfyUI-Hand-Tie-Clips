@@ -50,37 +50,18 @@
    "recommended": true,
    "satisfied_by": [],
    "when": [],
-   "note": "Recommended DiT: replaces the base ref2va DiT.",
-   "id": "handtie_refplus",
+   "note": "Recommended DiT: replaces the base ref2va DiT. Steady, natural motion, holds several references.",
+   "id": "handtie_v2_core",
    "groups": [
     "sandpies"
    ],
-   "title": "HandTie RefPlus anatomy (turbo, int8)",
+   "title": "HandTie V2 Core (turbo, int8)",
    "repo": "sandpies/cleantie-v2Sing-hybrid",
-   "path": "diffusion_models/handtie_refplus_anatomy_turbo_int8_minmaxxed.safetensors",
+   "path": "v2/Handtie-V2-Core/handtie_v2_core_turbo_int8_minmaxxed.safetensors",
    "folder": "diffusion_models",
-   "file": "handtie_refplus_anatomy_turbo_int8_minmaxxed.safetensors",
-   "size": 22598138488,
-   "sha256": "46d038f0dc8617604928e3913c6147a1ddf31a3134fbc27005b7a4823ce5d394"
-  },
-  {
-   "kind": "hf",
-   "optional": true,
-   "recommended": true,
-   "satisfied_by": [],
-   "when": [],
-   "note": "Recommended DiT: replaces the base ref2va DiT.",
-   "id": "handtie",
-   "groups": [
-    "sandpies"
-   ],
-   "title": "HandTie v2Sing anatomy (turbo, int8)",
-   "repo": "sandpies/cleantie-v2Sing-hybrid",
-   "path": "diffusion_models/handtie_v2Sing_hybrid_anatomy_turbo_int8_minmaxxed.safetensors",
-   "folder": "diffusion_models",
-   "file": "handtie_v2Sing_hybrid_anatomy_turbo_int8_minmaxxed.safetensors",
-   "size": 22510853656,
-   "sha256": "da33d26ae80e8d4147cec21ac9f6b2db2b498a2a94f476c57908637599f745be"
+   "file": "handtie_v2_core_turbo_int8_minmaxxed.safetensors",
+   "size": 22983236904,
+   "sha256": "052fc2fdf2a68e0d582679684b688cd8d6c9544c95ae3142176bdf452cf6ca67"
   },
   {
    "kind": "hf",
@@ -88,18 +69,37 @@
    "recommended": false,
    "satisfied_by": [],
    "when": [],
-   "note": "Clean base merge, no anatomy tuning.",
-   "id": "cleantie",
+   "note": "More movement, anatomy tuning (adult).",
+   "id": "handtie_v2_nsfwplus",
    "groups": [
     "sandpies"
    ],
-   "title": "CleanTie v2Sing base (turbo, int8)",
+   "title": "HandTie V2 NsfwPLUS (turbo, int8)",
    "repo": "sandpies/cleantie-v2Sing-hybrid",
-   "path": "diffusion_models/cleantie_v2Sing_hybrid_base_turbo_int8_minmaxxed.safetensors",
+   "path": "v2/Handtie-V2-NsfwPLUS/handtie_v2_nsfwplus_turbo_int8_minmaxxed.safetensors",
    "folder": "diffusion_models",
-   "file": "cleantie_v2Sing_hybrid_base_turbo_int8_minmaxxed.safetensors",
-   "size": 22510853184,
-   "sha256": "294db5decd7c4f1faeb073cbf8780875d7ff3cf9f32d08af78159a61cda0a745"
+   "file": "handtie_v2_nsfwplus_turbo_int8_minmaxxed.safetensors",
+   "size": 22983236896,
+   "sha256": "9ea4898d04900fd1f251580c3c32c5dc68ba5a8c3beab5feab689a988f65fc7b"
+  },
+  {
+   "kind": "hf",
+   "optional": true,
+   "recommended": false,
+   "satisfied_by": [],
+   "when": [],
+   "note": "Matte, natural skin and texture.",
+   "id": "silktie_v2_pure",
+   "groups": [
+    "sandpies"
+   ],
+   "title": "SilkTie x 10Eros Pure V2 (8 steps, int8)",
+   "repo": "sandpies/cleantie-v2Sing-hybrid",
+   "path": "v2/SilktieX10Eros-Pure/silktiex10eros_pure_8step_int8_minmaxxed.safetensors",
+   "folder": "diffusion_models",
+   "file": "silktiex10eros_pure_8step_int8_minmaxxed.safetensors",
+   "size": 22983237152,
+   "sha256": "7196e348faf033bd2a97d94b970459daa54e1d5b75d36ca0d12bc0464db9f147"
   },
   {
    "kind": "hf",
@@ -109,7 +109,7 @@
     "minimax_h3_ref2va*",
     "handtie_*",
     "cleantie_*",
-    "silktie_*",
+    "silktie*",
     "heavyref_*",
     "inktie_*",
     "motiontie_*"
@@ -664,8 +664,8 @@
     "*.txt",
     "model.safetensors"
    ],
-   "file": "openai/whisper-small",
    "size": 971367937,
+   "file": "openai/whisper-small",
    "sha256": null
   },
   {
