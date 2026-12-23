@@ -104,6 +104,24 @@ def changed_runs(old, new):
     return runs
 
 
+def grow_runs(runs, lines, pl, overlap, fps):
+    """`runs` with the next hop added wherever a stored line (dialogue_lock, seconds on the
+    take) is spoken into the overlap a retake would keep: kept, its last words would finish
+    after the new line. Runs that meet become one."""
+    w, out = pl["windows"], []
+    for a, b in runs:
+        if out and a <= out[-1][1] + 1:
+            pa, pb = out.pop()
+            a, b = pa, max(b, pb)
+        while b < len(w) - 1:
+            t1 = w[b]["f1"] / float(fps)
+            if not any(x < t1 - 0.05 and y > t1 - overlap / float(fps) + 0.05 for x, y in lines):
+                break
+            b += 1
+        out.append((a, b))
+    return out
+
+
 def sub_plan(pl, a, b, overlap):
     """The part of a take a retake of hops a..b re-draws: windows a..b re-based to 0, and
     the latent/audio ranges held from the neighbours (the overlap shared with hop a-1 and

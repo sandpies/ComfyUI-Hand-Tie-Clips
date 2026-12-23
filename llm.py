@@ -857,6 +857,17 @@ def find_server_pids(name=None):
     return pids
 
 
+def _card_free_gb():
+    """Free memory on ComfyUI's card as the driver counts it (every program), GB, or None."""
+    try:
+        import torch
+        import comfy.model_management as _mm
+        dev = _mm.get_torch_device()
+        return torch.cuda.mem_get_info(dev)[0] / 2 ** 30 if dev.type == "cuda" else None
+    except Exception:
+        return None
+
+
 def free_comfy_vram_if_idle():
     """Release ComfyUI's idle cached models before loading a 27B writer so nInfer fits in VRAM."""
     try:
@@ -871,12 +882,26 @@ def free_comfy_vram_if_idle():
     except Exception:
         pass
     try:
+        import gc
         import comfy.model_management as _mm
+        before = _card_free_gb()
         _mm.unload_all_models()
+        gc.collect()
         _mm.soft_empty_cache()
-        print(f"[{TAG}] freed idle ComfyUI VRAM before starting writer", flush=True)
+        after = _card_free_gb()
+        # The card's own numbers: the writer loads a second later, so a monitor hardly shows the dip.
+        if before is None or after is None:
+            print(f"[{TAG}] unloaded ComfyUI's idle models before starting the writer", flush=True)
+        elif after - before >= 0.1:
+            print(f"[{TAG}] freed {after - before:.1f} GB of idle ComfyUI VRAM before starting the writer "
+                  f"({before:.1f} -> {after:.1f} GB free)", flush=True)
+        else:
+            print(f"[{TAG}] no idle ComfyUI VRAM to free before starting the writer "
+                  f"({after:.1f} GB free)", flush=True)
         return True
-    except Exception:
+    except Exception as e:
+        print(f"[{TAG}] could not free ComfyUI's VRAM before starting the writer "
+              f"({type(e).__name__}: {e})", flush=True)
         return False
 
 
