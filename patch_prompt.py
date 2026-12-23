@@ -288,6 +288,104 @@ def hop_text(block):
         pre, "detailed_description:\n" + "\n".join(y for y in (who, shot + beat) if y)) if x)
 
 
+# -- a stretch of a sand_tie take ---------------------------------------------------------
+
+def _take_part(prompt, clip_s):
+    """One hop's prompt as (before the action, its look, beats or None, after it). A sand_tie hop
+    has no detailed_description: header: its action is the last paragraph before the closing line."""
+    text = hop_text(prompt)
+    fields = split_fields(text)
+    at = next((i for i, (f, _t) in enumerate(fields) if f in _BODY), None)
+    if at is not None:
+        head = "".join(t for _f, t in fields[:at])
+        body = fields[at][1].split(":", 1)[1]
+        rest = "".join(t for _f, t in fields[at + 1:])
+    else:
+        k = next((i for i in range(len(fields) - 1, -1, -1)
+                  if fields[i][0] not in ("overall_soundscape", "non_diegetic_music")), 0)
+        name, chunk = fields[k]
+        m = re.search(r"\n[ \t]*\n", chunk) if name else None
+        cut = m.start() if m else (len(chunk) if name else 0)
+        head = "".join(t for _f, t in fields[:k]) + chunk[:cut]
+        body = chunk[cut:]
+        rest = "".join(t for _f, t in fields[k + 1:])
+    look, setups, beats, timed = parse_timeline(body.strip(), float(clip_s))
+    if timed:
+        # what follows a blank line closes the hop ("... as the clip ends"): not true of a window
+        beats = [{**b, "text": re.split(r"\n[ \t]*\n", b["text"])[0].strip()} for b in beats]
+    return {"head": head.strip(), "look": look.strip(), "setups": setups,
+            "beats": beats if timed else None, "body": body.strip(), "rest": rest.strip()}
+
+
+def _owned(hops):
+    """[(from, to)] in frames: each window's own stretch, after the overlap it was handed."""
+    return [(hops[k - 1]["f1"] if k else 0, h["f1"]) for k, h in enumerate(hops)]
+
+
+def take_text(hops, start_s, end_s, window_s, fps=24.0):
+    """The prompt for a stretch of a take. `hops` = [{"prompt", "f0", "f1", "pics"}] in order.
+    -> (prompt, the hop whose pictures go with it, offset s, length s): times in the prompt are
+    the film's minus the offset. Hops shown in the window tell their part too when they have the
+    same people, pictures and sound; otherwise the frames show it."""
+    from . import take as _take  # noqa: PLC0415
+    fps = float(fps)
+    own = _owned(hops)
+    mid = (float(start_s) + float(end_s)) / 2 * fps
+    at = next((k for k, (_a, b) in enumerate(own) if mid < b), len(hops) - 1)
+    part = [_take_part(h["prompt"], (h["f1"] - h["f0"]) / fps) for h in hops]
+    me = part[at]
+    head = me["head"]
+
+    def _whole(look, inner):
+        return "\n\n".join(x for x in (
+            head, "detailed_description:\n" + " ".join(y for y in (look, inner) if y), me["rest"]) if x)
+    if me["beats"] is None:
+        off = hops[at]["f0"] / fps
+        return _whole("", me["body"]), at, off, (hops[at]["f1"] - hops[at]["f0"]) / fps
+    if me["setups"] or any(b["shot"] != 1 for b in me["beats"]):
+        # numbered shots: the hop alone, as written
+        off = hops[at]["f0"] / fps
+        inner, _ = _emit("", me["setups"], me["beats"], 0.0)
+        return _whole(me["look"], inner), at, off, (hops[at]["f1"] - hops[at]["f0"]) / fps
+    lines = []
+    for k, (h, p) in enumerate(zip(hops, part)):
+        a, b = own[k][0] / fps, own[k][1] / fps
+        if b <= window_s[0] or a >= window_s[1]:
+            continue
+        if k != at and (p["beats"] is None or p["setups"] or p["head"] != head or p["rest"] != me["rest"]
+                        or h["pics"] != hops[at]["pics"] or any(x["shot"] != 1 for x in p["beats"])):
+            continue
+        off = h["f0"] / fps
+        for x in p["beats"]:
+            s, e = max(x["start"] + off, a), min(x["end"] + off, b)
+            cut = float(start_s)
+            if s < cut < e and _take.line_spans(x["text"]):
+                # Its speaker's opening move is done by then: "sits down and says" would seat him twice.
+                said = _take.without_lines(x["text"])
+                i = said.find(_take.LINE_ENDING)
+                on = (_take._onward(said[:i].rstrip(" ,")) + ", " + said[i:]) if i >= 0 else x["text"]
+                bits = [(s, cut, x["text"]), (cut, e, on)]
+            else:
+                bits = [(s, e, x["text"])]
+            for s, e, words in bits:
+                if e - s >= SLIVER:
+                    lines.append(f"At {stamp(s)}-{stamp(e)}, {_shift(words, -off, 1e6)}")
+    return _whole(me["look"], " ".join(lines)), at, 0.0, own[-1][1] / fps
+
+
+def take_talk(hops, fps=24.0):
+    """[(from, to)] in seconds of the film: the moments whose prompt has somebody speaking."""
+    from .take import LINE_ENDING, line_spans  # noqa: PLC0415
+    out = []
+    for h, (a, b) in zip(hops, _owned(hops)):
+        off = h["f0"] / fps
+        for x in _take_part(h["prompt"], (h["f1"] - h["f0"]) / fps)["beats"] or []:
+            s, e = max(x["start"] + off, a / fps), min(x["end"] + off, b / fps)
+            if e - s >= SLIVER and (LINE_ENDING in x["text"] or line_spans(x["text"])):
+                out.append((round(s, 3), round(e, 3)))
+    return out
+
+
 # -- one line spelled out by the writer LLM ---------------------------------------------
 
 EXPAND_KEYS = ("begin", "hold", "return")

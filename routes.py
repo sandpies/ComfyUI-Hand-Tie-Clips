@@ -2234,9 +2234,11 @@ def register():
             return web.json_response({"ok": False, "error": "bad key"}, status=400)
         try:
             n = max(1, min(64, int(request.query.get("n") or _strip.SPRITE_N)))
+            # a stretch of the entry (a hop of a sand_tie take), in frames
+            lo, hi = int(request.query.get("from") or 0), int(request.query.get("to") or 0)
         except ValueError:
-            n = _strip.SPRITE_N
-        hit = _SPRITES.get((key, n))
+            n, lo, hi = _strip.SPRITE_N, 0, 0
+        hit = _SPRITES.get((key, n, lo, hi))
         if hit is None:
             hs = _hop_store(key)
             if hs is None or not hs.has(key):
@@ -2249,7 +2251,9 @@ def register():
                 if info is None:
                     return None
                 total = int(info["frames"])
-                idx = [round(j * (total - 1) / max(1, n - 1)) for j in range(n)]
+                a = max(0, min(lo, total - 1))
+                b = min(total, hi) if hi > a else total
+                idx = [a + round(j * (b - a - 1) / max(1, n - 1)) for j in range(n)]
                 frames = hs.frames(key, _strip.SPRITE_H, idx)
                 return None if frames is None else _strip.sprite(frames, n)
 
@@ -2262,7 +2266,7 @@ def register():
                 return _missing(f"hop {key[:8]}")
             if len(_SPRITES) >= _SPRITES_MAX:
                 _SPRITES.clear()
-            _SPRITES[(key, n)] = hit
+            _SPRITES[(key, n, lo, hi)] = hit
         return web.Response(body=hit[0], content_type="image/jpeg",
                             headers={"X-Cells": str(hit[1]),
                                      "Cache-Control": "max-age=3600"})
@@ -2326,10 +2330,13 @@ def register():
         hs = _hop_store(key)
         if hs is None:
             return _missing(f"hop {key[:8]}")
+        from . import patch_prompt as _pp
         meta = hs.meta(key) or {}
+        info = _fix.source_info(hs, key)
         return web.json_response({"ok": True, "ready": _fix.has_source(hs, key),
                                   # as text: a seed can be larger than a browser number holds
-                                  "seed": str(_fix.source_info(hs, key).get("seed", "")),
+                                  "seed": str(info.get("seed", "")),
+                                  "talk": _pp.take_talk(info["take"]) if info.get("take") else [],
                                   "frames": int(meta.get("frames") or 0), **_fix.describe(hs, key)})
 
     @instance.routes.post(HOP_FIX_ROUTE)
@@ -2357,6 +2364,7 @@ def register():
             elif action == "spell":
                 from . import llm as _llm
                 from . import patch_prompt as _pp
+                from .hop_fix_node import window_prompt
                 line = " ".join(str(body.get("change") or "").split())
                 src = _fix.load_source(hs, key)
                 if not line or src is None:
@@ -2368,11 +2376,12 @@ def register():
                         "The writer is not running. Start it in the WRITE tab, or type the steps "
                         "yourself, one per line.")})
                 conn = _llm.load_conn()
+                text, t0, t1, clip_s = window_prompt(
+                    src[0], int((hs.meta(key) or {}).get("frames") or 0),
+                    float(body.get("start_s") or 0), float(body.get("end_s") or 0))
                 raw = await _llm.complete(
                     conn["server_url"], conn["model"],
-                    _pp.expand_messages(_pp.hop_text(src[0]["prompt"]), line,
-                                        float(body.get("start_s") or 0), float(body.get("end_s") or 0),
-                                        int((hs.meta(key) or {}).get("frames") or 0) / 24.0),
+                    _pp.expand_messages(text, line, t0, t1, clip_s),
                     schema=_pp.EXPAND_SCHEMA, max_tokens=700)
                 return web.json_response({"ok": True, "change": _pp.parse_expansion(raw)})
             else:

@@ -6143,7 +6143,7 @@ def _cond_unpinned(cond):
 
 def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, scheduler,
                      steps, overlap_n, width, height, hop_store, salt, up_out=None,
-                     locked=None, dlg=None):
+                     locked=None, dlg=None, fix_info=None):
     """pin_mech=sand_tie: every take as ONE latent over its hops' windows. A stored take
     whose hop digests all match is reused; one where some changed re-draws only those hops
     between the kept ones. -> (master_wav, sample_rate, frames written, store keys)."""
@@ -6195,6 +6195,8 @@ def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, s
             _ram_room(int(pl["frames"]) * int(height) * int(width) * 3 * 4,
                       f"loading take {t + 1} from the cache")
         hit = hop_store.get(key) if hop_store is not None else None
+        redrawn = None           # frames a one-hop redraw replaced; None = the whole take
+        old_key = None
         if hit is not None:
             imgs, wav, sr = hit[0], hit[1], int(hit[2])
             print(f"[{TAG}] sand_tie take {t + 1}: loaded from cache (key {key[:8]})", flush=True)
@@ -6260,6 +6262,7 @@ def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, s
                                 _todo.insert(0, (a, b))
                                 continue
                             said = _got
+                        redrawn = (redrawn or []) + [(pl["windows"][a]["f0"], pl["windows"][b]["f1"])]
                         lat = _wt_retake(lat, pl, a, b, hops, overlap_n=overlap_n, model=model,
                                          sampler=sampler, sigmas=sigmas,
                                          song=_wt_song(locked, audio_vae, lat, pos, pl, t), audio_vae=audio_vae,
@@ -6267,6 +6270,7 @@ def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, s
                                                                 f"take {t + 1}")}
                                             if dlg is not None else {}))
                 if not runs:
+                    redrawn = None
                     lat0, _fc = _empty_av_latent(int(width), int(height), int(pl["frames"]))
                     if int(_fc) != int(pl["frames"]):
                         raise ValueError(f"{TAG}: sand_tie take {t + 1}: {pl['frames']} frames is "
@@ -6314,6 +6318,31 @@ def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, s
                 hop_store.set_pointer(name, key)
                 if hasattr(hop_store, "drop_pending"):
                     hop_store.drop_pending(key)
+                if old_key and old_key != key and hasattr(hop_store, "root"):
+                    _mv, _lf = _hop_fix.carry(hop_store, old_key, key,
+                                              redrawn if redrawn else [(0, int(pl["frames"]))])
+                    for _h in _lf:
+                        print(f"[{TAG}] sand_tie take {t + 1}: the kept fix at {_h['a'] / FPS:.2f}-"
+                              f"{_h['b'] / FPS:.2f} s was in a part drawn again; it is not in this film",
+                              flush=True)
+        fixed_lat = []
+        if hop_store is not None and hasattr(hop_store, "root"):
+            # The Timeline's "Fix a part". The stored take stays as rendered and its key too.
+            if fix_info is not None:
+                _said_t = ([h.get("asked") for h in hops] if hit is None
+                           else (hop_store.meta(key) or {}).get("asked") or [])
+                try:
+                    _hop_fix.save_take_source(hop_store, key, [
+                        {"prompt": (_said_t[_j] if _j < len(_said_t) else None) or h["src"][0],
+                         "pictures": h["src"][1], "f0": w["f0"], "f1": w["f1"]}
+                        for _j, (h, w) in enumerate(zip(hops, pl["windows"]))], fix_info)
+                except Exception as _e:  # noqa: BLE001 -- the film does not depend on it
+                    print(f"[{TAG}] sand_tie take {t + 1}: cannot be fixed later ({_e!r})", flush=True)
+            imgs, wav, _fix_notes, fixed_lat = _hop_fix.apply(hop_store, key, imgs, wav, own=True)
+            for _fn in _fix_notes:
+                print(f"[{TAG}] sand_tie take {t + 1}: {_fn}", flush=True)
+        for h in hops:
+            h["status"] = "cached" if hit is not None else "rendered"
         if up_out is not None:
             # the take latent as the upsampler's per-window entries (stitch() rebuilds it)
             _tl = hit[3] if (hit is not None and len(hit) > 3) else (None if hit is not None else lat)
@@ -6321,7 +6350,7 @@ def _windowed_render(win_hops, master_imgs, *, model, vae, audio_vae, sampler, s
                 print(f"[{TAG}] sand_tie take {t + 1}: cached without its latent (older build); "
                       "it is not upsampled", flush=True)
             else:
-                _tv, _ta = list(_latents.from_dict(_tl))[:2]
+                _tv, _ta = list(_latents.from_dict(_hop_fix.splice(_tl, fixed_lat)))[:2]
                 up_out.extend(_wt.upsample_entries(
                     pl, _tv.detach().cpu(), _ta.detach().cpu(),
                     [_cond_unpinned(h["cond"]) for h in hops],
@@ -11400,6 +11429,7 @@ class _HandTieClipsImpl:
                                                          [list(dlg["size"]), _ht.SOUND_TRIES]]
                 win_hops.append({
                     **_w_dlg,
+                    "src": (block, dict(hop_images or {})),
                     "hop": i + 1,
                     "cond": _cond_cpu(_w_cond, keep_refs=True),
                     "len": int(render_length),
@@ -12968,7 +12998,16 @@ class _HandTieClipsImpl:
                 sampler=sampler, scheduler=scheduler, steps=int(steps),
                 overlap_n=int(overlap_n), width=int(width), height=int(height),
                 hop_store=hop_store, salt=chain_salt,
-                up_out=(upsample_hops if upsample_on else None), locked=locked, dlg=dlg)
+                up_out=(upsample_hops if upsample_on else None), locked=locked, dlg=dlg,
+                fix_info={"seed": int(seed), "sampler_name": str(sampler_name),
+                          "scheduler": str(scheduler), "steps": int(steps),
+                          "shift_video": float(shift_video), "shift_audio": float(shift_audio),
+                          "ref_image_size": str(ref_image_size)})
+            for _row in _wt.timeline(win_hops, _wkeys, int(overlap_n)):
+                _i = _row.pop("hop")
+                _push_preview(unique_id, f"hop {_i}/{n} done", hop=_i, total=n, pin_mech="sand_tie", meta={
+                    "timeline": {**_row, "key": (_row["key"] if hop_store is not None else None),
+                                 "shot_id": str(shots[_i - 1].get("id") or f"s{_i}"), "fps": int(FPS)}})
             if upsample_on and regen2k_on:
                 # the hop path hands Regen2K conditioning without references
                 for _ue in upsample_hops:

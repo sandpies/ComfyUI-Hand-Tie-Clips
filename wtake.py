@@ -69,6 +69,26 @@ def plan(hop_lens, overlap):
     return {"frames": total, "latents": f2l(total), "audio": a_index(total), "windows": wins}
 
 
+def timeline(hops, keys, overlap):
+    """Where each hop sits in its stored take and on the film, for the Timeline. A take is one
+    stored clip, so its hops share a key; `from`-`to` is the hop's own stretch of it, after the
+    overlap it was handed. `hops` = [{"hop", "len", "restart", "status"}], `keys` one per take."""
+    out, film, t, at, frames = [], 0, -1, 0, {}
+    for i, h in enumerate(hops):
+        first = bool(h["restart"]) or i == 0
+        t += first
+        a = 0 if first else at
+        at = int(h["len"]) if first else at + int(h["len"]) - int(overlap)
+        frames[t] = at
+        out.append({"hop": int(h["hop"]), "key": keys[t], "status": h.get("status") or "rendered",
+                    "restart": first and i > 0, "start": film, "delivered": at - a, "overlap": int(overlap),
+                    "from": a, "to": at, "take": t})
+        film += at - a
+    for r in out:
+        r["frames"] = frames[r.pop("take")]
+    return out
+
+
 def digest(block, seed, steps, length, refs, extra=None):
     """What makes a hop's window what it is: its text, seed, steps, length and the digests
     of its reference pictures, plus `extra` (what else its conditioning carries: voices,

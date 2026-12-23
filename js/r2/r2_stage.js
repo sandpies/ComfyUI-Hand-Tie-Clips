@@ -11,7 +11,7 @@ import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import { el, findNodeByQualifiedId } from "../editor/widget_utils.js";
 import {
-    RUN_PROP, PENDING_PROP, recordedShots, hopKey, timelineRec, clipURL, seamURL, spriteURL,
+    RUN_PROP, PENDING_PROP, recordedShots, hopKey, hopSpan, hopAt, timelineRec, clipURL, seamURL, spriteURL,
     durationOf, deliveredSeconds, chainSeconds, hopStarts, fmtTime, cachedCount,
     forecastText, snapshotNow, nodeResolutionInfo,
 } from "./r2_store.js";
@@ -141,20 +141,20 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     const totalTc = el("span", "r2-muted", "/ 01:41.4");
     const fixBtn = el("button", "r2-mini", "Fix a part");
     fixBtn.type = "button";
-    fixBtn.title = "Redraw one stretch of this hop from a line of text.";
+    fixBtn.title = "Redraw one stretch from a line of text.";
     transport.append(prevBtn, smallPlay, nextBtn, tc2, totalTc, fixBtn, el("span", "spacer"),
         el("span", "r2-muted", "space play \u00b7 \u2190\u2192 frame"));
     side.appendChild(transport);
     const fix = buildFixPanel({
-        node, video, shots: () => currentShots(), active: () => active(),
+        node, video, shots: () => currentShots(),
+        active: () => st.hop,      // the hop on screen: the editor's selection follows a moment later
         reload: () => {
-            const key = hopKey(node, active());
+            const key = hopKey(node, st.hop);
             if (!key || video.dataset.key !== key) return;
             const url = fix.clip(key);
             if (video.getAttribute("src") === url) return;
-            const at = video.currentTime || 0;
+            if (st.seek == null) st.seek = video.currentTime || 0;
             video.src = url;
-            video.addEventListener("loadedmetadata", () => { video.currentTime = at; }, { once: true });
             video.load?.();
         },
     });
@@ -228,12 +228,20 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
             t.querySelector(".cap").textContent = `${s.id || "s" + (i + 1)} · ${durationOf(node, s)}`;
             t.classList.toggle("sel", i === active());
             const key = hopKey(node, i);
+            const span = hopSpan(node, i);
+            const tileKey = key && span ? `${key}@${span.from}-${span.to}` : key;
             const ph = t.querySelector(".ph");
-            if (key && t.dataset.key !== key) {
-                t.dataset.key = key;
+            if (key && t.dataset.key !== tileKey) {
+                t.dataset.key = tileKey;
                 t.querySelector("video")?.remove();
                 const v = el("video");
                 v.muted = true; v.loop = true; v.playsInline = true; v.preload = "none";
+                if (span) {                 // its own stretch of the take, looping
+                    v.addEventListener("loadedmetadata", () => { v.currentTime = span.from; });
+                    v.addEventListener("timeupdate", () => {
+                        if (v.currentTime >= span.to - 0.05 || v.currentTime < span.from - 0.3) v.currentTime = span.from;
+                    });
+                }
                 if (wallIO) v.dataset.src = clipURL(key);   // loaded when the tile scrolls into view
                 else { v.src = clipURL(key); if (!document.hidden) v.play?.().catch(() => {}); }
                 t.insertBefore(v, t.firstChild);
@@ -250,7 +258,20 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     wallBtn.addEventListener("click", () => setWall(wall.hidden));
 
     /* -- state ------------------------------------------------------------ */
-    const st = { t: 0, hop: 0, playing: false, timer: 0, key: null };
+    const st = { t: 0, hop: 0, playing: false, timer: 0, key: null, seek: null };
+
+    /** Go to a second of the clip, now or as soon as it has loaded. */
+    function seekTo(sec) {
+        st.seek = Math.max(0, sec);
+        if (video.readyState >= 1) landSeek();
+    }
+    function landSeek() {
+        if (st.seek == null) return;
+        const at = st.seek;
+        st.seek = null;
+        try { video.currentTime = Math.min(at, video.duration || at); } catch (_) { /* */ }
+    }
+    video.addEventListener("loadedmetadata", landSeek);
 
     /* Simple mode has no shot plan: the stage then plays the last run's recorded hops, and
        which one is open is its own business (the Script tab has nothing to select). */
@@ -308,7 +329,17 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         const kNext = hopKey(node, i + 1);
         pick(i + 1);
         if (!kPrev || !kNext) return;
-        const url = seamURL(kPrev, kNext);
+        const inTake = kPrev === kNext ? hopSpan(node, i + 1) : null;
+        if (inTake) {                       // one clip holds both hops: play it across the join
+            seekTo(inTake.from - 1.5);
+            label.textContent = `join ${i + 1}\u2192${i + 2}`;
+            st.playing = true;
+            video.play?.().catch(() => { st.playing = false; paint(); });
+            paint();
+            return;
+        }
+        const h = timelineRec(node)?.hops?.[i + 1];
+        const url = seamURL(kPrev, kNext, h?.restart ? 0 : (h?.overlap ?? 22));
         st.key = `seam:${kPrev}:${kNext}`;
         video.dataset.key = st.key;
         video.src = url;
@@ -379,7 +410,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
             const th = el("span", "th");
             const kPrev = hopKey(node, i);
             const kNext = hopKey(node, i + 1);
-            if (kPrev) th.style.backgroundImage = `url("${spriteURL(kPrev, 1)}")`;
+            if (kPrev) th.style.backgroundImage = `url("${spriteURL(kPrev, 1, hopSpan(node, i))}")`;
             j.append(th, el("span", "jl", `${i + 1}\u2192${i + 2}`));
             j.title = kPrev && kNext
                 ? `Play seam preview: hop ${i + 1} \u2192 ${i + 2}`
@@ -413,7 +444,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
             const key = hopKey(node, i);
             if (key) {
                 c.style.backgroundImage =
-                    `linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.55)), url("${spriteURL(key, 1)}")`;
+                    `linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.55)), url("${spriteURL(key, 1, hopSpan(node, i))}")`;
                 c.style.backgroundSize = "cover";
             }
             c.append(el("span", "cap",
@@ -423,7 +454,8 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         });
     }
 
-    function show(i) {
+    /** `roll`: playback ran into this hop inside the same clip, so the clip is not moved. */
+    function show(i, roll = false) {
         paintAspect();
         const list = currentShots();
         if (!list.length) {
@@ -461,8 +493,11 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
                 video.dataset.key = key;
                 video.src = fix.clip(key);
                 fixStale = true;
+                st.seek = null;
                 video.load?.();
             }
+            const span = hopSpan(node, idx);
+            if (span && !same && !roll) seekTo(span.from);
             video.hidden = false;
             placeholder.hidden = true;
         } else {
@@ -475,7 +510,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
             placeholder.textContent = `hop ${idx + 1} \u00b7 not cached yet`;
         }
         // kept fixes show in the monitor even with the panel closed; an open panel stays current
-        if (fixStale || !fix.root.hidden) { fixStale = false; fix.refresh(); }
+        if (fixStale || (!fix.root.hidden && !roll)) { fixStale = false; fix.refresh(); }
         Array.from(film.children || []).forEach((c, j) => c.classList.toggle("sel", j === idx));
         Array.from(hoplist.children || []).forEach((r, j) => r.classList.toggle("sel", j === idx));
         paint();
@@ -509,7 +544,11 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
             select(at.hop, "stage");
         }
         if (st.key && !String(st.key).startsWith("seam:") && video.readyState >= 1) {
-            try { video.currentTime = Math.min(at.offset, video.duration || at.offset); } catch (_) { /* */ }
+            const to = at.offset + (hopSpan(node, at.hop)?.from || 0);
+            st.seek = null;
+            try { video.currentTime = Math.min(to, video.duration || to); } catch (_) { /* */ }
+        } else if (st.key && hopSpan(node, at.hop)) {
+            st.seek = at.offset + hopSpan(node, at.hop).from;
         }
         paint();
     }
@@ -558,9 +597,19 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         setTime(((e.clientX - r.left) / r.width) * total);
     });
     video.addEventListener("timeupdate", () => {
-        if (!st.key || String(st.key).startsWith("seam:") || !st.playing) return;
+        if (!st.key || String(st.key).startsWith("seam:")) return;
+        const inTake = hopSpan(node, st.hop);
+        if ((!st.playing && !inTake) || st.seek != null) return;
+        const now = video.currentTime || 0;
+        if (inTake) {
+            const at = hopAt(node, st.key, now);
+            if (at >= 0 && at !== st.hop && at < currentShots().length) {
+                show(at, true);
+                select(at, "stage");
+            }
+        }
         const starts = hopStarts(node, currentShots());
-        st.t = (starts[st.hop] || 0) + (video.currentTime || 0);
+        st.t = (starts[st.hop] || 0) + now - (hopSpan(node, st.hop)?.from || 0);
         paint();
     });
     video.addEventListener("ended", () => {
@@ -573,7 +622,8 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         // mid-run chain has later hops "not cached yet"; play() on one of
         // those starts the storyboard timer and keeps scrubbing through
         // placeholders, so stop on the last rendered clip instead.
-        const next = st.hop + 1;
+        let next = st.hop + 1;
+        while (hopSpan(node, next) && hopKey(node, next) === st.key) next += 1;   // same clip: played
         if (next < currentShots().length && hopKey(node, next)) {
             pick(next);
             play();

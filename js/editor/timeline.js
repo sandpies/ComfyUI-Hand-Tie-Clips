@@ -247,7 +247,9 @@ export function createTimeline(node, { editor, onChange } = {}) {
 
     /* -- film cells --------------------------------------------------------- */
 
-    function filmCell(key, width) {
+    function filmCell(key, width, h = null) {
+        // a hop of a sand_tie take shows its own stretch of the take's clip
+        const part = h?.from != null && h.frames ? [h.from / h.frames, (h.to - h.from) / h.frames] : [0, 1];
         const cell = el("div", "h3e-tl-film");
         cell.style.width = `${width}px`;
         cell.style.height = `${FILM_H}px`;
@@ -260,7 +262,7 @@ export function createTimeline(node, { editor, onChange } = {}) {
             const s = sprites.get(key);
             if (!s) return;
             const cw = FILM_H * (s.w / s.cells) / s.h;       // one cell, shown
-            const idx = Math.min(s.cells - 1, Math.max(0, Math.floor(frac * s.cells)));
+            const idx = Math.min(s.cells - 1, Math.max(0, Math.floor((part[0] + frac * part[1]) * s.cells)));
             cell.style.backgroundImage = `url("${url}")`;
             cell.style.backgroundSize = `${cw * s.cells}px ${FILM_H}px`;
             cell.style.backgroundPosition = `${-(idx * cw) + (width - cw) / 2}px 0`;
@@ -524,12 +526,12 @@ export function createTimeline(node, { editor, onChange } = {}) {
             const key = h?.key || null;
             const wrap = el("div", "h3e-tl-filmwrap");
             const w = Math.max(2, g.frames * scale - 2);
-            const cell = filmCell(key, w);
+            const cell = filmCell(key, w, h);
             if (key && !missing.has(key)) {
                 cell.title = `Hover to scrub, click to play hop ${i + 1}.`;
                 cell.addEventListener("click", () => openPlayer(
                     `hop ${i + 1} · ${h.status} · ${key.slice(0, 8)}`,
-                    `${CLIP_URL}?key=${key}`));
+                    `${CLIP_URL}?key=${key}${h.from != null ? `#t=${h.from / 24},${h.to / 24}` : ""}`));
             }
             wrap.appendChild(cell);
             const cap = !key ? "not rendered yet"
@@ -566,7 +568,9 @@ export function createTimeline(node, { editor, onChange } = {}) {
                 const cut = tie ? `trim=0&tail=${ov}` : `trim=${ov}`;
                 mark.addEventListener("click", () => openPlayer(
                     `join ${i}|${i + 1}${g.restart ? " (restart cut)" : ""}`,
-                    `${SEAM_URL}?a=${a.key}&b=${b.key}&${cut}`));
+                    a.key === b.key && b.from != null
+                        ? `${CLIP_URL}?key=${a.key}#t=${Math.max(0, b.from / 24 - 1.5)},${b.from / 24 + 1.5}`
+                        : `${SEAM_URL}?a=${a.key}&b=${b.key}&${cut}`));
             }
             seamRow.body.appendChild(place(mark, g.start * scale - 4));
             // A9: where a hand-tie section begins, on the seam row as well as

@@ -668,6 +668,32 @@ class HopStore:
         os.utime(self._p(key, VIDEO_EXT), None)  # LRU touch
         return imgs, wav, int(info["sample_rate"]), self._get_latent(key)
 
+    def clip(self, key, a, b):
+        """Frames [a, b) of an entry as get() gives them, plus its whole sound, sample rate and
+        latent. A sand_tie take is one entry of a whole film: get() would hold all of it."""
+        info = self.meta(key)
+        if info is None or not self.has(key):
+            return None
+        a, b = max(0, int(a)), min(int(info["frames"]), int(b))
+        imgs = torch.empty((b - a, int(info["height"]), int(info["width"]), 3), dtype=torch.float32)
+        got = 0
+        with av.open(self._p(key, VIDEO_EXT)) as container:
+            vstream = container.streams.video[0]
+            vstream.thread_type = "AUTO"
+            vstream.thread_count = 2
+            for i, frame in enumerate(container.decode(vstream)):
+                if i >= b:
+                    break
+                if i >= a:
+                    imgs[i - a] = torch.from_numpy(
+                        frame.to_ndarray(format=PIX_FMT).astype(np.float32) / 65535.0)
+                    got += 1
+        if got != b - a:
+            raise RuntimeError(f"{TAG}: cached hop {key} holds {got} of the frames {a}-{b}. "
+                               "Delete the cache entry and re-render.")
+        return (imgs, torch.from_numpy(np.load(self._p(key, AUDIO_EXT))), int(info["sample_rate"]),
+                self._get_latent(key))
+
     def frames(self, key, height, indices=None):
         """8-bit RGB frames of a cached hop, scaled to `height`, or None.
 

@@ -45,18 +45,99 @@ def changed_latent(new, old, l0, a0):
     return v1[:, :, va:vb], s1[..., sa:sb], l0 + va, a0 + sa
 
 
+def _sampler(info, text, pics, notes, model, clip, vae, audio_vae, w, h, length, seed, sample, where,
+             change):
+    """The function that redraws the hole, on the hop's own settings."""
+    asked = {int(x) for x in re.findall(r"<Picture (\d+)>", text)}
+    if asked and max(asked) > len(pics):
+        raise ValueError(f"{TAG}: the hop's prompt names <Picture {max(asked)}> but {len(pics)} "
+                         "picture(s) were saved with it")
+    if re.search(r"<(?:Audio|Video) \d+>", text):
+        notes.append("the prompt names a reference voice or video; only pictures are used here")
+    _patch._log(f"fix of {where}, seed {int(seed)}: " + " / ".join(str(change).split("\n"))[:160])
+    if sample is not None:
+        return sample(info, text, pics)
+    from .h3_ref_chain import (  # noqa: PLC0415
+        MiniMaxH3ReferenceToVideo, MiniMaxH3SigmaShift, _core_call, _result)
+    positive = _result(_core_call(
+        MiniMaxH3ReferenceToVideo, "the fix prompt", clip=clip, vae=vae, audio_vae=audio_vae,
+        prompt=text, width=-(-w // _patch.PATCH) * _patch.PATCH,
+        height=-(-h // _patch.PATCH) * _patch.PATCH, length=length,
+        ref_image_size=info["ref_image_size"], ref_images=pics or None))[0]
+    model = _result(_core_call(
+        MiniMaxH3SigmaShift, "the sigma shift", model=model,
+        shift_video=float(info["shift_video"]), shift_audio=float(info["shift_audio"])))[0]
+    return _patch._sample_h3(model, positive, info["sampler_name"], info["scheduler"],
+                             int(info["steps"]), 1.0, int(seed))
+
+
+def _try_in_take(hs, key, info, pics, model, clip, vae, audio_vae, *, start_s, end_s, change, seed,
+                 mode, sample):
+    """make_try on a sand_tie film: one finished entry, so any stretch can be redrawn, joins
+    included. Only the window H3 is shown is loaded."""
+    from . import latents as _latents  # noqa: PLC0415
+    take = info["take"]
+    n = int((hs.meta(key) or {})["frames"])
+    a, b = _patch.frame_range(n, start_s, end_s)
+    f0, length = _patch.plan_window(n, a, b)
+    f1 = min(n, f0 + length)
+    images, wav, sr, lat = hs.clip(key, f0, f1)
+    h, w = int(images.shape[1]), int(images.shape[2])
+    s0 = int(round(f0 / FPS * sr))
+    wav = _patch._stereo(wav)
+    snd = wav[:, s0:int(round(f1 / FPS * sr))]
+    parts = _latents.from_dict(lat) if lat is not None else None
+    latents, l0, a0 = None, f0 // _patch.GRID * 5, 0
+    if parts and len(parts) >= 2 and parts[0].ndim == 5 and parts[1].ndim == 4 and f1 - f0 == length:
+        steps = round(length / FPS * _patch.AUDIO_HZ)
+        a0 = min(int(round(f0 / FPS * _patch.AUDIO_HZ)), int(parts[1].shape[-1]) - steps)
+        latents = (parts[0][:, :, l0:l0 + _patch.latent_len(length)].float().cpu(),
+                   parts[1][..., a0:a0 + steps].float().cpu())
+    prompt, hop, off, clip_s = _pp.take_text(take, a / FPS, b / FPS, (f0 / FPS, f1 / FPS))
+    text, notes = _pp.build(prompt, change, start_s=a / FPS - off, end_s=b / FPS - off,
+                            window_s=(f0 / FPS - off, (f0 + length) / FPS - off), clip_s=clip_s,
+                            to_end=b == n)
+    mine = {f"ref_image_{j + 1}": pics[f"ref_image_{i + 1}"] for j, i in enumerate(take[hop]["pics"])}
+    fn = _sampler(info, text, mine, notes, model, clip, vae, audio_vae, w, h, length, seed, sample,
+                  f"the film, {a / FPS:.2f}-{b / FPS:.2f} s (hop {hop + 1}'s pictures)", change)
+    audio = {"waveform": snd[None], "sample_rate": int(sr)}
+    img, aud, new, rep = _patch.patch_clip(
+        images, audio, vae, audio_vae, fn, start_s=(a - f0) / FPS, end_s=(b - f0) / FPS, mode=mode,
+        latents=latents)
+    piece = None
+    if latents is not None and "cached hop latent" in rep:
+        v1, s1, lv, la = changed_latent(list(new["samples"].unbind())[:2], latents, 0, 0)
+        piece = (v1, s1, lv + l0, la + a0)
+    _fix.save_try(hs, key, (images, snd), (img, aud["waveform"]), sr, latent=piece, at=(f0, s0, n),
+                  info={"change": str(change).strip(), "start_s": float(start_s),
+                        "end_s": float(end_s), "seed": int(seed), "mode": mode})
+    return "\n".join([f"{TAG}: {a / FPS:.2f}-{b / FPS:.2f} s of the film; the times below count from "
+                      f"{f0 / FPS:.2f} s", rep] + [f"note: {x}" for x in notes] + ["", text])
+
+
+def window_prompt(info, frames, start_s, end_s):
+    """(prompt, start, end, length) for the writer, on the clock the prompt uses."""
+    if not info.get("take"):
+        return _pp.hop_text(info["prompt"]), start_s, end_s, frames / FPS
+    text, _hop, off, clip_s = _pp.take_text(info["take"], start_s, end_s,
+                                            (start_s - _patch.CONTEXT / FPS, end_s + _patch.CONTEXT / FPS))
+    return text, start_s - off, end_s - off, clip_s
+
+
 def make_try(hs, key, model, clip, vae, audio_vae, *, start_s, end_s, change, seed, tail=0,
              mode="picture", sample=None):
     """Draw one attempt and store it. -> report. `sample(info, positive)` replaces the model in tests."""
     from . import latents as _latents  # noqa: PLC0415
-    from .h3_ref_chain import (  # noqa: PLC0415
-        MiniMaxH3ReferenceToVideo, MiniMaxH3SigmaShift, _core_call, _result)
     src = _fix.load_source(hs, key)
     if src is None:
-        raise ValueError(f"{TAG}: this hop was rendered before fixes existed (or under sand_tie / "
-                         "hand_tie, which cannot be fixed yet). Queue the film once: cached hops are "
+        raise ValueError(f"{TAG}: this hop was rendered before fixes existed (or under hand_tie, "
+                         "which cannot be fixed yet). Queue the film once: cached hops are "
                          "only read, not rendered again, and then it can be fixed.")
     info, pics = src
+    take = info.get("take")
+    if take:
+        return _try_in_take(hs, key, info, pics, model, clip, vae, audio_vae, start_s=start_s,
+                            end_s=end_s, change=change, seed=seed, mode=mode, sample=sample)
     images, wav, sr, lat = hs.get(key)
     n, h, w = (int(v) for v in images.shape[:3])
     if tail and float(end_s) > last_second(n, tail) + 1e-6:
@@ -69,27 +150,8 @@ def make_try(hs, key, model, clip, vae, audio_vae, *, start_s, end_s, change, se
     f0, length = _patch.plan_window(n, a, b)
     text, notes = _pp.build(_pp.hop_text(info["prompt"]), change, start_s=a / FPS, end_s=b / FPS,
                             window_s=(f0 / FPS, (f0 + length) / FPS), clip_s=n / FPS, to_end=b == n)
-    asked = {int(x) for x in re.findall(r"<Picture (\d+)>", text)}
-    if asked and max(asked) > len(pics):
-        raise ValueError(f"{TAG}: the hop's prompt names <Picture {max(asked)}> but {len(pics)} "
-                         "picture(s) were saved with it")
-    if re.search(r"<(?:Audio|Video) \d+>", text):
-        notes.append("the prompt names a reference voice or video; only pictures are used here")
-    _patch._log(f"fix of hop {key[:8]}, {a / FPS:.2f}-{b / FPS:.2f} s, seed {int(seed)}: "
-                + " / ".join(str(change).split("\n"))[:160])
-    if sample is None:
-        positive = _result(_core_call(
-            MiniMaxH3ReferenceToVideo, "the fix prompt", clip=clip, vae=vae, audio_vae=audio_vae,
-            prompt=text, width=-(-w // _patch.PATCH) * _patch.PATCH,
-            height=-(-h // _patch.PATCH) * _patch.PATCH, length=length,
-            ref_image_size=info["ref_image_size"], ref_images=pics or None))[0]
-        model = _result(_core_call(
-            MiniMaxH3SigmaShift, "the sigma shift", model=model,
-            shift_video=float(info["shift_video"]), shift_audio=float(info["shift_audio"])))[0]
-        fn = _patch._sample_h3(model, positive, info["sampler_name"], info["scheduler"],
-                               int(info["steps"]), 1.0, int(seed))
-    else:
-        fn = sample(info, text, pics)
+    fn = _sampler(info, text, pics, notes, model, clip, vae, audio_vae, w, h, length, seed, sample,
+                  f"hop {key[:8]}, {a / FPS:.2f}-{b / FPS:.2f} s", change)
     audio = {"waveform": _patch._stereo(wav)[None], "sample_rate": int(sr)}
     img, aud, new, rep = _patch.patch_clip(images, audio, vae, audio_vae, fn, start_s=start_s,
                                            end_s=end_s, mode=mode, latents=latents)
@@ -141,8 +203,8 @@ class HTCHopFix(io.ComfyNode):
                 io.Model.Input("model"), io.Clip.Input("clip"), io.Vae.Input("vae"),
                 io.Vae.Input("audio_vae"),
                 io.String.Input("key", default=""),
-                io.Float.Input("start_s", default=0.0, min=0.0, max=600.0, step=0.01),
-                io.Float.Input("end_s", default=1.0, min=0.0, max=600.0, step=0.01),
+                io.Float.Input("start_s", default=0.0, min=0.0, max=3600.0, step=0.01),
+                io.Float.Input("end_s", default=1.0, min=0.0, max=3600.0, step=0.01),
                 io.String.Input("change", default="", multiline=True),
                 io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff),
                 io.Int.Input("tail", default=0, min=0, max=200),

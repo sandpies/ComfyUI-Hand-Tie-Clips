@@ -7,6 +7,7 @@ the film. A hop that is rendered again has a new key, so its old fixes no longer
 """
 import json
 import os
+import shutil
 import time
 
 import numpy as np
@@ -33,9 +34,10 @@ def _wav2(wav):
     return wav.reshape(-1, wav.shape[-1]).detach().float().cpu()
 
 
-def save_try(store, key, before, after, sr, latent=None, info=None):
+def save_try(store, key, before, after, sr, latent=None, info=None, at=(0, 0, None)):
     """Store the latest attempt. `before` / `after` = (images [N,H,W,3], sound [.., S]) of the
-    whole hop; `latent` = (video window, sound window, first video latent, first sound latent)."""
+    whole hop; `latent` = (video window, sound window, first video latent, first sound latent).
+    `at` = (first frame, first sample, frames of the entry) when they are a part of it."""
     (i0, w0), (i1, w1) = before, after
     if i0.shape != i1.shape or w0.shape[-1] != w1.shape[-1]:
         raise ValueError(f"{TAG}: the fix has another size than its hop")
@@ -46,7 +48,11 @@ def save_try(store, key, before, after, sr, latent=None, info=None):
     out = {"frames": (i1[a:b].detach().cpu().clamp(0, 1) * 65535.0).round().to(torch.int32)
            .numpy().astype(np.uint16), "sound": x1[:, s:e].contiguous()}
     out["frames"] = torch.from_numpy(out["frames"].copy())
-    head = {**(info or {}), "a": a, "b": b, "s": s, "e": e, "n": n, "sr": int(sr),
+    if b > a:
+        a, b = a + int(at[0]), b + int(at[0])
+    if e > s:
+        s, e = s + int(at[1]), e + int(at[1])
+    head = {**(info or {}), "a": a, "b": b, "s": s, "e": e, "n": int(at[2] or n), "sr": int(sr),
             "written": time.time()}
     if latent is not None:
         v, snd, l0, a0 = latent
@@ -64,17 +70,41 @@ def _load(path, tensors=True):
         return head, ({k: fh.get_tensor(k) for k in fh.keys()} if tensors else {})
 
 
+def _pics_u8(pictures):
+    order = sorted((pictures or {}).items(), key=lambda kv: int(str(kv[0]).rsplit("_", 1)[-1]))
+    return [(t[:1, ..., :3].detach().float().cpu().clamp(0, 1) * 255.0).round().to(torch.uint8).contiguous()
+            for _k, t in order if t is not None]
+
+
+def save_take_source(store, key, hops, info):
+    """save_source for a sand_tie take: every window's prompt, as it was really drawn, and its
+    pictures. `hops` = [{"prompt", "f0", "f1", "pictures"}]. Written once per key."""
+    path = os.path.join(store.root, key + SRC_EXT)
+    if source_info(store, key).get("take"):
+        return False
+    pool, rows = [], []
+    for h in hops:
+        ids = []
+        for t in _pics_u8(h["pictures"]):
+            at = next((i for i, p in enumerate(pool) if p.shape == t.shape and torch.equal(p, t)), None)
+            if at is None:
+                pool.append(t)
+                at = len(pool) - 1
+            ids.append(at)
+        rows.append({"prompt": str(h["prompt"]), "f0": int(h["f0"]), "f1": int(h["f1"]), "pics": ids})
+    out = {f"p{i:02d}": t for i, t in enumerate(pool)} or {"none": torch.zeros(1, dtype=torch.uint8)}
+    _save(out, path + ".part", metadata={"src": json.dumps({**info, "take": rows, "n": len(pool)})})
+    os.replace(path + ".part", path)
+    return True
+
+
 def save_source(store, key, prompt, pictures, info):
     """What a hop was drawn from: its whole prompt and exactly the pictures the encoder saw, so a
     fix can ask for the same people without rebuilding the plan. Written once per key."""
     path = os.path.join(store.root, key + SRC_EXT)
     if source_info(store, key).get("seed") is not None:
         return False
-    out = {}
-    order = sorted((pictures or {}).items(), key=lambda kv: int(str(kv[0]).rsplit("_", 1)[-1]))
-    for i, (_, t) in enumerate((k, v) for k, v in order if v is not None):
-        out[f"p{i:02d}"] = (t[:1, ..., :3].detach().float().cpu().clamp(0, 1) * 255.0).round().to(
-            torch.uint8).contiguous()
+    out = {f"p{i:02d}": t for i, t in enumerate(_pics_u8(pictures))}
     n = len(out)
     out = out or {"none": torch.zeros(1, dtype=torch.uint8)}
     _save(out, path + ".part", metadata={"src": json.dumps({**info, "prompt": str(prompt), "n": n})})
@@ -186,6 +216,21 @@ def drop(store, key, name=TRY):
         return False
 
 
+def carry(store, old, new, redrawn):
+    """A take with some hops drawn again is a new entry: the kept fixes outside those frames go
+    along. `redrawn` = [(from, to)] frames, the overlaps with the kept hops included.
+    -> (heads carried, heads left behind)"""
+    moved, left = [], []
+    for h in describe(store, old)["kept"]:
+        a, b = (h["a"], h["b"]) if h["b"] > h["a"] else (h["s"] / h["sr"] * 24, h["e"] / h["sr"] * 24)
+        if any(a < y and x < b for x, y in redrawn):
+            left.append(h)
+            continue
+        shutil.copy2(_path(store, old, h["name"]), _path(store, new, h["name"]))
+        moved.append(h)
+    return moved, left
+
+
 def drop_all(root, key):
     """Every fix and source file of a hop that is being evicted."""
     for f in os.listdir(root):
@@ -196,13 +241,14 @@ def drop_all(root, key):
                 pass
 
 
-def apply(store, key, imgs, wav, tail=0, with_try=False, frames=True):
+def apply(store, key, imgs, wav, tail=0, with_try=False, frames=True, own=False):
     """-> (imgs, wav, notes, splices): the hop with its kept fixes. The inputs are not written to.
     `tail`: frames at the end the next hop was drawn from; a fix reaching them is left out.
-    `frames=False`: `imgs` is a stand-in, only sound and latent are fixed."""
+    `frames=False`: `imgs` is a stand-in, only sound and latent are fixed. `own`: the caller
+    gives `imgs` away, so they are fixed in place (a take is too long to hold twice)."""
     notes, splices = [], []
     todo = names(store, key) + ([TRY] if with_try else [])
-    own_i = own_w = False
+    own_i, own_w = bool(own), False
     for name in todo:
         try:
             h, t = _load(_path(store, key, name))

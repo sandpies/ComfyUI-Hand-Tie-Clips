@@ -7,7 +7,7 @@
 import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 import { el, widgetByName } from "../editor/widget_utils.js";
-import { hopKey, timelineRec, clipURL, spriteURL, readPlan, snapshotNow } from "./r2_store.js";
+import { hopKey, hopSpan, timelineRec, clipURL, spriteURL, readPlan, snapshotNow } from "./r2_store.js";
 
 const FPS = 24;
 const ROUTE = "/h3_ref_chain/hop_fix";
@@ -15,6 +15,7 @@ const ROUTE = "/h3_ref_chain/hop_fix";
 const REACH = 8;
 const MIN_S = 0.3;
 const MAX_S = 12;
+const TAKE_EDGE = 2;
 const WIRES = ["model", "clip", "vae", "audio_vae"];
 
 /** The part of hop `i` a fix may cover: not the opening the film drops, not the ending the
@@ -23,6 +24,17 @@ export function fixRange(frames, overlap, trimsHead, nextContinues) {
     const from = trimsHead ? overlap / FPS : 0;
     const to = nextContinues ? Math.max(from, (frames - overlap - REACH) / FPS) : frames / FPS;
     return { from, to, tail: nextContinues ? overlap : 0 };
+}
+
+/** A sand_tie film is one finished clip: any part can be redrawn, joins included. The bar shows
+ *  the open hop with a little of its neighbours. -> { from, to } in seconds of the clip */
+export function takeView(span, end) {
+    return { from: Math.max(0, span.from - TAKE_EDGE), to: Math.min(end, span.to + TAKE_EDGE) };
+}
+
+/** Does somebody speak between a and b? `talk` = [[from, to]] */
+export function speaksIn(talk, a, b) {
+    return (talk || []).some(([x, y]) => x < b - 0.05 && a + 0.05 < y);
 }
 
 /** The queued graph: the fix node on the chain node's wires and only what feeds them. */
@@ -159,9 +171,12 @@ export function buildFixPanel(stage) {
     const list = el("div", "r2-fixlist");
     root.append(bar, text, row, list, status);
 
-    const st = { key: null, info: null, a: 1, b: 2.5, busy: false, original: false, said: "", lines: new Map() };
+    const st = { key: null, info: null, a: 1, b: 2.5, busy: false, original: false, said: "", lines: new Map(), view: null };
 
+    /** What the bar shows, in seconds of the clip. */
+    const view = () => st.view || { from: 0, to: (st.info?.frames || 1) / FPS };
     const lim = () => {
+        if (st.view) return { ...st.view, tail: 0 };
         const i = stage.active();
         const shots = stage.shots();
         const rec = timelineRec(node)?.hops?.[i] || {};
@@ -179,7 +194,7 @@ export function buildFixPanel(stage) {
         if (!st.info) return "";
         if (!st.info.ready) {
             return "This hop cannot be fixed yet. Queue the film once more: finished hops are read from the "
-                + "cache, not rendered again. (sand_tie and hand_tie hops are not supported.)";
+                + "cache, not rendered again. (hand_tie hops are not supported.)";
         }
         const t = st.info.try;
         if (t) {
@@ -187,6 +202,9 @@ export function buildFixPanel(stage) {
             return gone.length
                 ? `This is the new version. It touches your kept fix at ${gone.map((k) => (k.a / FPS).toFixed(1)).join(", ")} s: keeping it replaces that one.`
                 : "This is a draft. Keep & save writes the full video; or try again, or undo.";
+        }
+        if (speaksIn(st.info.talk, st.a, st.b)) {
+            return "Somebody may be speaking here. Only the picture is redrawn and the voice stays, so check the lips.";
         }
         return "Small changes work from one line. Big moves are hit and miss: use Spell it out, and Try again.";
     }
@@ -200,23 +218,26 @@ export function buildFixPanel(stage) {
     }
 
     function paint() {
-        const dur = (st.info?.frames || 1) / FPS;
-        const pct = (s) => `${Math.max(0, Math.min(100, (s / dur) * 100))}%`;
+        const V = view();
+        const dur = V.to - V.from;
+        const at = (s) => Math.max(0, Math.min(100, ((s - V.from) / dur) * 100));
+        const pct = (s) => `${at(s)}%`;
+        const wide = (a, b) => `${at(b) - at(a)}%`;
         const L = lim();
         const usable = Boolean(st.info?.ready) && L.to - L.from >= MIN_S;
         range.hidden = !usable;
         headOff.style.left = "0";
         headOff.style.width = pct(L.from);
         tailOff.style.left = pct(L.to);
-        tailOff.style.width = pct(dur - L.to);
+        tailOff.style.width = wide(L.to, V.to);
         range.style.left = pct(st.a);
-        range.style.width = pct(st.b - st.a);
+        range.style.width = wide(st.a, st.b);
         needle.style.left = pct(video.currentTime || 0);
         times.textContent = usable ? `${st.a.toFixed(1)} \u2013 ${st.b.toFixed(1)} s` : "";
         kept.replaceChildren(...(st.info?.kept || []).map((k) => {
             const m = el("div", "r2-fixmark");
             m.style.left = pct(k.a / FPS);
-            m.style.width = pct((k.b - k.a) / FPS);
+            m.style.width = wide(k.a / FPS, k.b / FPS);
             return m;
         }));
         list.replaceChildren(...(st.info?.kept || []).map((k) => {
@@ -251,7 +272,11 @@ export function buildFixPanel(stage) {
     }
 
     async function refresh() {
-        const key = hopKey(node, stage.active());
+        const hop = stage.active();
+        const key = hopKey(node, hop);
+        const span = hopSpan(node, hop);
+        const seen = st.view && `${st.view.from}`;
+        st.view = key && span ? takeView(span, span.end) : null;
         if (key !== st.key) {
             if (st.key) st.lines.set(st.key, { text: text.value, a: st.a, b: st.b });
             const back = st.lines.get(key);
@@ -259,7 +284,15 @@ export function buildFixPanel(stage) {
             st.a = back?.a ?? 1;
             st.b = back?.b ?? 2.5;
             Object.assign(st, { key, info: null, original: false, said: "" });
-            bar.style.backgroundImage = key ? `url("${spriteURL(key, 12)}")` : "none";
+            if (!st.view) bar.style.backgroundImage = key ? `url("${spriteURL(key, 12)}")` : "none";
+        }
+        if (st.view && (seen !== `${st.view.from}` || !bar.style.backgroundImage.includes(key))) {
+            bar.style.backgroundImage = `url("${spriteURL(key, 12, st.view)}")`;
+            // another hop of the same clip was opened: the marks follow it
+            if (!st.busy && (st.b <= st.view.from || st.a >= st.view.to || !text.value.trim())) {
+                st.a = span.from + Math.min(1, (span.to - span.from) / 4);
+                st.b = st.a + 1.5;
+            }
         }
         if (!key) { say(""); paint(); return; }
         try {
@@ -375,7 +408,7 @@ export function buildFixPanel(stage) {
             const from = { x: e.clientX, a: st.a, b: st.b };
             const on = (ev) => {
                 ev.stopPropagation();
-                const d = ((ev.clientX - from.x) / Math.max(1, box.width)) * (st.info.frames / FPS);
+                const d = ((ev.clientX - from.x) / Math.max(1, box.width)) * (view().to - view().from);
                 const at = move(from, d, lim());
                 video.pause?.();
                 try { video.currentTime = at; } catch (_) { /* not loaded yet */ }
@@ -408,7 +441,8 @@ export function buildFixPanel(stage) {
     bar.addEventListener("click", (e) => {
         if (range.contains(e.target) || !st.info) return;
         const box = bar.getBoundingClientRect();
-        video.currentTime = ((e.clientX - box.left) / Math.max(1, box.width)) * (st.info.frames / FPS);
+        const V = view();
+        video.currentTime = V.from + ((e.clientX - box.left) / Math.max(1, box.width)) * (V.to - V.from);
     });
     video.addEventListener("timeupdate", () => { if (!root.hidden) paint(); });
     text.addEventListener("input", () => { st.said = ""; paint(); });
