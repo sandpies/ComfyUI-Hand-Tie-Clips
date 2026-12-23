@@ -2168,9 +2168,9 @@ async def write_edit(message, shot_text, ref_text, *, complete_fn, hops=None,
     # times over a document the model is told not to send.
     if not str(ref_text or "").strip():
         ref_text = '{"refs": []}'
-    already = set(validate(shot_text, ref_text, hops=hops, known_files=files,
-                           pinned=pinned, duration=duration, pin_mech=pin_mech,
-                           mv=mv)[0])
+    already, noted = map(set, validate(
+        shot_text, ref_text, hops=hops, known_files=files, pinned=pinned,
+        duration=duration, pin_mech=pin_mech, mv=mv))
     last_errors = []
     for attempt in range(1, int(attempts) + 1):
         if on_step:
@@ -2221,7 +2221,9 @@ async def write_edit(message, shot_text, ref_text, *, complete_fn, hops=None,
                                             known_files=files, pinned=pinned,
                                             duration=duration, pin_mech=pin_mech,
                                             mv=mv)
-                warnings = [e for e in errors if e in already] + list(warnings)
+                # Advice about shots nobody touched buried a one-line edit.
+                warnings = ([e for e in errors if e in already]
+                            + [w for w in warnings if w not in noted])
                 errors = [e for e in errors if e not in already]
                 if not errors:
                     diffs = []

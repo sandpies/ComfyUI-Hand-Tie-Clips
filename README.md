@@ -17,13 +17,48 @@ tags:
 
 **Multi-shot studio for MiniMax H3, in one ComfyUI node.**
 
-Shot cards · reference rail · lossless per-hop cache with solo retakes · one-take long shots · guided swaps · 2 MP upsample
+An assistant that knows the node · shot cards · reference rail · lossless per-hop cache with solo retakes · one-take long shots · guided swaps · 2 MP upsample
 
 [**▶ Try the UI in your browser**](https://sandpies.github.io/ComfyUI-Hand-Tie-Clips/demo.html) · [Quick Start](#quick-start) · [Prompting](PROMPTING.md) · [Models](docs/MODELS.md) · [Changelog](CHANGELOG.md)
 
 </div>
 
-![The H3 Control Room docked under the graph: Script, Refs, Timeline and the rest as tabs](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v4-control-room-dock.png)
+![The Write tab: ask in plain words, get an answer or a card to apply](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-control-centre.png)
+
+<div align="center">
+<img src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-release-notes.png" width="620" alt="V5.0 release notes: rewrote everything, added a bunch of stuff, should work, don't ask questions i'm dumb, also i'm on holiday for a week. Sandpies™ — Enterprise-grade software, questionable customer service.">
+</div>
+
+*(The serious version is in the [changelog](CHANGELOG.md).)*
+
+---
+
+## New in 5.0
+
+| | |
+|---|---|
+| **Say it, get it** | The **Write** tab is an assistant that knows HTC and sees your film. *"Make her sound more embarrassed in the first shot"*, *"8 steps"*, *"which tab do I use?"* Every change comes as a card you apply, with **Undo**. [How it works](#the-control-centre) |
+| **Fix one second, keep the rest** | **Fix a part** redraws a small stretch of a finished shot, and can change a spoken word: put the new words in quotes. Now on Sand Tie films too. |
+| **People talk through the joins** | On `sand_tie`, a conversation runs across hops without a pause at every seam. |
+| **One graphics card is enough** | A writer on your computer sleeps while a film renders and wakes when you need it. |
+| **A new look** | Five workspaces, four themes, and a short setup guide on a new node. |
+
+<div align="center">
+  <p><strong>Fix a part: one word changed, <em>watch</em> to <em>locket</em>. The picture is untouched</strong></p>
+  <video controls preload="metadata" width="60%" style="max-width:560px; border-radius:8px;" src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/v5-fix-a-word-ab.mp4">
+    <source src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/v5-fix-a-word-ab.mp4" type="video/mp4">
+    <source src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-fix-a-word-ab.mp4" type="video/mp4">
+  </video>
+</div>
+<div align="center">
+  <p><strong>Sand Tie: a 22 s conversation in three hops, no cuts (upscaled afterwards)</strong></p>
+  <video controls preload="metadata" width="60%" style="max-width:560px; border-radius:8px;" src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/v5-talk-through-a-join.mp4">
+    <source src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/v5-talk-through-a-join.mp4" type="video/mp4">
+    <source src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-talk-through-a-join.mp4" type="video/mp4">
+  </video>
+</div>
+
+<p align="center"><sub>Sample cast in these two clips: Momo and Floyd from H3 Studio 2 by Lora-Daddy.</sub></p>
 
 ---
 
@@ -92,6 +127,8 @@ Missing a file? The **⤓ Downloads** tab (or `python htc_fetch.py`) shows what 
 | **⤓ Downloads** | Every file each feature needs, what you have marked; one click fetches the rest (resumable, sha256-checked). |
 
 ---
+
+![Shot cards beside the Timeline](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-script.png)
 
 The tabs sit in five workspaces (Story & Script, Cast & Refs, Stage & Fix, Run & Audio, Lab & Assets), with four themes in the header.
 

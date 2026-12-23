@@ -1234,8 +1234,8 @@ if (!list.length) {
 
     async function showCards(cards, { outside = false, asks = false } = {}) {
         if (!outside) cardList.textContent = "";
-        // A reply that asks something is waiting here for the answer: a guess that comes
-        // with it stays a card. Opening it took the user away from the question.
+        // `asks`: either side asked something, so the text here is what matters. The card
+        // that came with it waits for a press; opening it took the user away from the text.
         const auto = !outside && !asks && cards.length === 1 && HARMLESS.has(cards[0].kind);
         for (const card of cards) {
             const now = auto || (!asks && applyMode() === "auto" && ["settings", "tab"].includes(card.kind));
@@ -1299,6 +1299,9 @@ if (!list.length) {
         status.appendChild(button("Don't wait", "Drop this message", () => { parked = null; say(""); }));
     }
 
+    const isQuestion = (t) => /[?\uFF1F]/.test(t)
+        || /^\s*(which|what|where|how|why|when|who|is|are|does|do|did|can i|should i)\b/i.test(t);
+
     async function ask(text, { again = false } = {}) {
         const msg = String(text || "").trim();
         if (!msg || busy) return;
@@ -1325,7 +1328,7 @@ if (!list.length) {
         say("");
         if (out.reply) addTurn("assistant", out.reply);
         if (!conn?.online) loadConn(false);
-        await showCards(out.cards || [], { asks: /[?\uFF1F]/.test(out.reply || "") });
+        await showCards(out.cards || [], { asks: isQuestion(msg) || /[?\uFF1F]/.test(out.reply || "") });
     }
 
     const LOOKING = { guide: "Reading the manual", setting: "Looking up settings", shot: "Reading the shot",
@@ -1482,7 +1485,7 @@ if (!list.length) {
                 // stores the proposal and writes nothing to the plan.
                 renderProposalCard(j.proposal, note, j.warnings);
             } else if (j.diffs) {
-                renderEditCard(j, note);
+                renderEditCard(j, typeof j.note === "string" ? j.note : "");
             } else if (j.shot_plan) {
                 if (j.continuity && typeof j.continuity === "object") {
                     remember(CONTINUITY_PROP, j.continuity);

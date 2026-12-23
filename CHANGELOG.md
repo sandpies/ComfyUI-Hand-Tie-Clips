@@ -45,6 +45,7 @@ Saved workflows load as before. Restart ComfyUI and hard-refresh the browser aft
   moved on Hugging Face and no longer downloaded. Already have one? It keeps working.
 - **Edit** failed three times over on any film without reference pictures, and blamed an edit for faults
   that were in the plan before it.
+- **Edit** shows only the notes its own change causes, not advice about shots you did not touch.
 - basalt 0.11 did not start from HTC, because HTC passed options that build does not have.
 - Whisper is found reliably, and its download is a quarter of the size. If it fails during a render, the
   film goes on.
