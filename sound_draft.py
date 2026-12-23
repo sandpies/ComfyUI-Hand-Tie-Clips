@@ -1,13 +1,15 @@
 """The sound first, from the H3 model without Turbo.
 
 Turbo draws a good picture in 8 steps, but its sound is rough. Here the plain H3 model
-draws each hop on a tiny canvas in 30 steps, only its sound is kept, and the picture is
+draws the clip on a tiny canvas in 30 steps, only its sound is kept, and the picture is
 then drawn to that sound by the model on the MODEL wire.
 
-The plain model is loaded by the node itself, for the drafts only: once for all the hops
-whose prompts are ready, and it is gone before the picture is drawn. A film that comes from
-the cache never loads it. Drafts are kept on disk, so a new sampler or step count for the
-picture does not draw the sound again.
+For a single generation, of any duration. Films with more than one hop leave it out: hops
+drafted one by one get new voices.
+
+The plain model is loaded by the node itself, for the draft only, and it is gone before the
+picture is drawn. A clip that comes from the cache never loads it. Drafts are kept on disk,
+so a new sampler or step count for the picture does not draw the sound again.
 """
 import gc
 import hashlib
@@ -179,14 +181,18 @@ class Plain:
         return False
 
 
-def why_not(*, dry=False, swap=False, hand_tie=False, sand_tie=False, song=False, lock=False):
+def why_not(*, dry=False, swap=False, hand_tie=False, sand_tie=False, song=False, lock=False,
+            hops=1, extend=False):
     """Why the draft stays out of this run, or "" when it runs."""
     for on, why in ((dry, "nothing is rendered in this run"),
                     (song, "master_audio_file is the sound of this film"),
                     (lock, "dialogue_lock holds the sound of this film"),
                     (swap, "SWAP has its own sound"),
                     (hand_tie, "pin_mech=hand_tie takes its sound from the previs"),
-                    (sand_tie, "not in pin_mech=sand_tie yet")):
+                    (sand_tie, "not in pin_mech=sand_tie yet"),
+                    # each hop drafted alone gets new voices (chain walk_on, 12-23)
+                    (hops > 1, f"it is for a single generation, and this film has {hops} hops"),
+                    (extend, "it is for a single generation, and this one continues a clip")):
         if on:
             return why
     return ""

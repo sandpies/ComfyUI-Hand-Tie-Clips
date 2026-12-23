@@ -9330,17 +9330,14 @@ class _HandTieClipsImpl:
         if _sd_on:
             _sd_why = _sound_draft.why_not(
                 dry=bool(dry or previs_only), swap=bool(swap), hand_tie=ht, sand_tie=windowed,
-                song=locked is not None, lock=dlg is not None)
+                song=locked is not None, lock=dlg is not None,
+                hops=len(_shots_full), extend=extend_on)
             if _sd_why:
                 if not dry:
                     print(f"[{TAG}] sound draft: not used, {_sd_why}", flush=True)
                 _sd_on = False
             else:
                 chain_salt["sound_draft"] = _sound_draft.ident(sound_draft)
-                if n > 1 and str(pin_to_qwen) != "off":
-                    print(f"[{TAG}] sound draft: one hop at a time, because pin_to_qwen shows each "
-                          "hop the picture before it; with pin_to_qwen off the plain model is "
-                          "loaded once for the whole film", flush=True)
         # CP-11 motion_context Tier B levers: here, where ht / windowed are known.
         if not dry and not windowed and not ht:
             if float(MC_KEYSTONE_PROG) > 0.0:
@@ -14815,11 +14812,12 @@ class HandTieClips(io.ComfyNode, _HandTieClipsImpl):
                     options=_sound_draft.choices(),
                     optional=True,
                     default="off",
-                    tooltip="Better sound: pick the plain H3 Ref2VA model (not a Turbo one). It "
-                                "draws each hop's sound first, tiny and in 30 steps, then your "
-                                "MODEL draws the picture to that sound. The node loads it only for "
-                                "that and lets it go. Not used with master audio, dialogue_lock, "
-                                "SWAP, hand_tie or sand_tie. off = the sound comes with the picture.",
+                    tooltip="Better sound for a single generation (one hop, any duration): pick the "
+                                "plain H3 Ref2VA model (not a Turbo one). It draws the sound first, "
+                                "tiny and in 30 steps, then your MODEL draws the picture to that "
+                                "sound. The node loads it only for that and lets it go. Not used on "
+                                "films with more than one hop, or with master audio, dialogue_lock, "
+                                "SWAP or an extended clip. off = the sound comes with the picture.",
                 ),
             ],
             outputs=[
