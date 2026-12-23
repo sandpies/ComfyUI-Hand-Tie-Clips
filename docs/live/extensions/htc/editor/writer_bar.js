@@ -1232,11 +1232,13 @@ if (!list.length) {
     // These change nothing the user would have to take back, so a single one is simply done.
     const HARMLESS = new Set(["stage", "scribe", "fix", "tab", "free_gpu"]);
 
-    async function showCards(cards, { outside = false } = {}) {
+    async function showCards(cards, { outside = false, asks = false } = {}) {
         if (!outside) cardList.textContent = "";
-        const auto = !outside && cards.length === 1 && HARMLESS.has(cards[0].kind);
+        // A reply that asks something is waiting here for the answer: a guess that comes
+        // with it stays a card. Opening it took the user away from the question.
+        const auto = !outside && !asks && cards.length === 1 && HARMLESS.has(cards[0].kind);
         for (const card of cards) {
-            const now = auto || (applyMode() === "auto" && ["settings", "tab"].includes(card.kind));
+            const now = auto || (!asks && applyMode() === "auto" && ["settings", "tab"].includes(card.kind));
             const why = now ? await applyCard(card) : null;
             if (now && !why) {
                 if (card.kind === "settings") {
@@ -1323,7 +1325,7 @@ if (!list.length) {
         say("");
         if (out.reply) addTurn("assistant", out.reply);
         if (!conn?.online) loadConn(false);
-        await showCards(out.cards || []);
+        await showCards(out.cards || [], { asks: /[?\uFF1F]/.test(out.reply || "") });
     }
 
     const LOOKING = { guide: "Reading the manual", setting: "Looking up settings", shot: "Reading the shot",
