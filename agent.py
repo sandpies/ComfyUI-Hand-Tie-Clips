@@ -26,7 +26,7 @@ FIX_MAX_S = 13.0
 TABS = {
     "script": ("Story & Script", "Script", "one card per shot (hop): action, length, camera, framing, pace, join; "
                "Simple mode = one plain prompt for one clip"),
-    "write": ("Story & Script", "Write", "this control centre: chat, drafts to accept, writer setup"),
+    "write": ("Story & Script", "Assistant", "you, this chat: chat, drafts to accept, writer setup"),
     "editorial": ("Story & Script", "Editorial", "1-3 photos into a 15 or 20 s beat-cut ad with big type"),
     "standard": ("Story & Script", "Standard", "the Scribe: a finished H3 prompt for ONE clip, with style dials"),
     "refs": ("Cast & Refs", "Refs", "up to 9 pictures with @tags, who is who, voices per character"),
@@ -41,6 +41,12 @@ TABS = {
     "downloads": ("Lab & Assets", "Downloads", "which model files each feature needs, and one-click fetching"),
 }
 
+
+def tab_id(name):
+    """A tab by its id or by the name on it ("write" is the Assistant's id)."""
+    name = str(name or "").strip().lower()
+    return name if name in TABS else next((k for k, v in TABS.items() if v[1].lower() == name), "")
+
 GUIDE_FILES = (
     ("README", "README.md"),
     ("Prompting guide", "PROMPTING.md"),
@@ -52,7 +58,7 @@ GUIDE_FILES = (
 )
 GUIDE_SKIP = {"status.md", "status_log.md", "graph_render_retake.md", "pipelines.md"}
 
-BRIEFING = """You are the control centre of HTC (Hand Tie Clips), a ComfyUI node that makes films with the MiniMax H3 video model. You work inside the node, beside the user. You know this tool, you can see their film, and you do things for them.
+BRIEFING = """You are the Assistant of HTC (Hand Tie Clips), a ComfyUI node that makes films with the MiniMax H3 video model. You work inside the node, beside the user. You know this tool, you can see their film, and you do things for them.
 
 HOW HTC WORKS
 - A film is a chain of shots, also called hops. Each hop is one H3 generation of up to 30 s with picture and sound together, 24 frames per second. The node renders them in order and joins them.
@@ -638,8 +644,7 @@ def make_cards(changes, state):
             else:
                 cards.append({"kind": "fix", "shot": shot, "from_s": a, "to_s": b, "text": text})
         elif kind == "open_tab":
-            tab = str(c.get("name") or "").strip().lower()
-            tab = tab if tab in TABS else next((k for k, v in TABS.items() if v[1].lower() == tab), "")
+            tab = tab_id(c.get("name"))
             if tab:
                 cards.append({"kind": "tab", "tab": tab, "label": TABS[tab][1]})
             else:
@@ -716,7 +721,7 @@ def quick(text, state):
         if not err and (catalog()[name]["type"] != "STRING" or re.match(r"set |[a-z0-9_]+ ?=", low)):
             return [{"kind": "setting", "name": name, "value": value}]
     m = re.fullmatch(r"(?:open|go to|show)(?: the)? ([a-z]+)(?: tab)?", low)
-    if m and m.group(1) in TABS:
+    if m and tab_id(m.group(1)):
         return [{"kind": "open_tab", "name": m.group(1)}]
     return None
 

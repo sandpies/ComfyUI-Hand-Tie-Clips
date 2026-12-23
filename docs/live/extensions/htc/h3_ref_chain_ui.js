@@ -423,7 +423,7 @@ function mountEditor(node) {
         { id: "refs", label: "Refs", title: "Reference pictures and @tags", body: rail.root },
         { id: "timeline", label: "Timeline", title: "Retake board: each hop's render, the joins, and what the next queue re-renders", body: timeline.root },
         { id: "media", label: "Media", title: "Start image, reference clip, voice, soundtrack", body: mediaStrip.root },
-        { id: "write", label: "Write", title: "Draft a plan with a local model", body: writer.root },
+        { id: "write", label: "Assistant", title: "Ask for anything: write the film, change a shot, a setting, or a question", body: writer.root },
         { id: "swap", label: "Swap", title: "One-hop identity swap from clip 1", body: videoSwap.root },
         { id: "standard", label: "Standard", title: "One standard H3 prompt for a single generation (Simple mode)", body: standard.root },
         { id: "editorial", label: "Editorial", title: "Editorial Ad Studio — 4-color Swiss graphic & commercial spot builder", body: editorial.root },

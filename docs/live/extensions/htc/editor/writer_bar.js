@@ -39,7 +39,7 @@ export function createWriterBar(node, {
 } = {}) {
     const root = el("details", "h3e-section h3e-writer");
     const sum = el("summary", null);
-    sum.appendChild(el("span", "h3e-title", "WRITE"));
+    sum.appendChild(el("span", "h3e-title", "ASSISTANT"));
     const badge = el("span", "h3e-count", "");
     sum.appendChild(badge);
     root.appendChild(sum);

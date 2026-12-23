@@ -9,7 +9,7 @@ Everything needed to have a language model write plans for this node.
 | **`SYSTEM_PROMPT.md`** | The same thing with the human preamble stripped, for pasting into a *System Prompt* box. Select all, paste, done. |
 | **`SCHEMA.json`** | JSON Schema for both documents, for anyone wiring this into their own tooling. Carries the rule set under `x-rules` and the duration/frame table under `x-duration-frames`. |
 | **`SWAP_PROMPT.md`** | Instruct for the SWAP tab only: one hop, identity from the rail, no `ref_plan`. Not WRITE's prompt. |
-| **`write/`** | The rules the WRITE tab adds to its turns as needed: `mv.md` (music videos), `continuity.md` (the blocking sheet for 2+ hops), `adult.md` (adult pieces only), `intent.md` (reading the rail). Plain text, sent as written; edit them to change what the writer is told. |
+| **`write/`** | The rules the Assistant tab adds to its turns as needed: `mv.md` (music videos), `continuity.md` (the blocking sheet for 2+ hops), `adult.md` (adult pieces only), `intent.md` (reading the rail). Plain text, sent as written; edit them to change what the writer is told. |
 | **`STANDARD_PROMPT.md`** + **`standard/`** | The STANDARD tab: one standard MiniMax H3 prompt (T2VA or Ref2VA) for a single generation in Simple mode, planned then written. `standard/` is the MiniMax H3 prompting skill it follows, loaded per stage; the frame says only what the node decides (mode, labels, voices, duration). |
 | **`skills/director-copilot/`** | Director co-pilot: an agent skill (for harnesses that load skills and let the model run scripts) that directs and produces a short film, dialogue scene or music video with the user. It works out blocking, coverage and a motivated cut list on a continuity sheet the user vets, writes the beats from it, checks them and reads back the node's real prompts, then fixes shots after renders. See its README. GitHub only: the registry download leaves it out. |
 
@@ -55,7 +55,7 @@ message before describing your scene.
 The steps above are the supported route and are not going anywhere. They work
 with any chat model, hosted or local, and need nothing running.
 
-The **WRITE** section at the top of the node's panel automates them against a
+The **Assistant** tab automates them against a
 local OpenAI-compatible server. Open it, open **Settings**, point it at LM
 Studio (`http://127.0.0.1:1234`), pick a **loaded** model — the dropdown marks
 loaded ones with `●`, because LM Studio lists everything installed — and Save.

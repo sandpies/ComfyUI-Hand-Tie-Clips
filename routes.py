@@ -1587,7 +1587,7 @@ def _register_swap_routes(instance, web):
                 pass
         if not conn.get("model"):
             return web.json_response(
-                {"ok": False, "error": "no model is selected -- open WRITE, "
+                {"ok": False, "error": "no model is selected -- open Assistant, "
                                        "Settings, and pick one."})
 
         import asyncio
@@ -1710,7 +1710,7 @@ def _register_swap_routes(instance, web):
                 pass
         if not conn.get("model"):
             return web.json_response(
-                {"ok": False, "error": "no model is selected -- open WRITE, "
+                {"ok": False, "error": "no model is selected -- open Assistant, "
                                        "Settings, and pick one."})
         mode = _planner.normalise_swap_mode(mode_raw)
         # Checked here rather than with the other body fields because it needs
@@ -2127,7 +2127,7 @@ def _register_standard_routes(instance, web):
                 {"ok": False, "error": f"STANDARD failed to load: {exc}"})
         if not conn.get("model"):
             return web.json_response(
-                {"ok": False, "error": "no model is selected -- open WRITE, "
+                {"ok": False, "error": "no model is selected -- open Assistant, "
                                        "Settings, and pick one."})
         frames = _mvs.DURATION_FRAMES.get(dur_label)
         try:

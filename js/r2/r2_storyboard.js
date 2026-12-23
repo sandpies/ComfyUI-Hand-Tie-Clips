@@ -354,7 +354,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
     const openRunBtn = button("▶ Open Run", "Switch to Run tab to queue this storyboard render", () => { onOpenRun?.(); }, "h3e-btn h3e-btn-accent");
     openRunBtn.style.padding = "3px 9px";
     openRunBtn.style.fontSize = "11px";
-    const openWriteBtn = button("Open Write Tab", "Optional: open full Scribe Write tab to tweak dials", () => { wireSheetRef(); onOpenWrite?.(); }, "h3e-btn");
+    const openWriteBtn = button("Open Assistant", "Optional: go to the Assistant tab", () => { wireSheetRef(); onOpenWrite?.(); }, "h3e-btn");
     openWriteBtn.style.padding = "3px 9px";
     openWriteBtn.style.fontSize = "11px";
     h3Btns.append(applyScriptBtn, openRunBtn, openWriteBtn);

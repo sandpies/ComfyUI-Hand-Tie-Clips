@@ -90,7 +90,7 @@ async def ensure_writer_ready(_llm, auto_wake: bool = True) -> tuple[bool, str]:
         return True, "running"
     if not _llm.backend_spec(backend).get("local_vram", True):
         if not _llm.resolve_api_key(_llm.key_ref_for(backend)):
-            return False, f"{_llm.active_label()} needs an API key. Add it in Write > Setup."
+            return False, f"{_llm.active_label()} needs an API key. Add it in Assistant > Setup."
         return False, f"{_llm.active_label()} did not answer. Check the key and your connection."
     if _llm.render_blocks(backend):
         return False, _llm.RENDER_BUSY
@@ -658,7 +658,7 @@ def register_sandtie_routes(instance, web) -> None:
             if found:
                 conn["model"] = found[0]["id"]
             else:
-                return web.json_response({"ok": False, "error": "no model selected -- click ⚙ beside Writer status (or WRITE -> Settings) and pick one."})
+                return web.json_response({"ok": False, "error": "no model selected -- click ⚙ beside Writer status (or Assistant > Setup) and pick one."})
 
         def encode():
             try:

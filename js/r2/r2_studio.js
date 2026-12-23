@@ -172,7 +172,7 @@ export function createStudioPane(node, { onChange, onSendToWrite } = {}) {
             : (railRefs ? `3. Refs (${railRefs}) \u2713` : "3. Paint & Keep Assets");
 
         pipeStep4.className = "r2-st-step " + (hasLocked && hasAssets ? "is-next" : "");
-        pipeStep4.textContent = (hasLocked && hasAssets) ? "4. Send to Write \u25b8" : "4. Send to Write";
+        pipeStep4.textContent = (hasLocked && hasAssets) ? "4. Send to Assistant \u25b8" : "4. Send to Assistant";
     }
 
     function setStatus(box, msg, kind = "") {
@@ -1951,21 +1951,21 @@ export function createStudioPane(node, { onChange, onSendToWrite } = {}) {
     const c4Head = el("div", "r2-st-chead");
     c4Head.append(
         el("span", "r2-st-badge", "4"),
-        el("span", "r2-st-clabel", "Direct & Hand-Off to Write"),
-        el("span", "r2-st-cnote", "Bundles concept, song sections & forged @refs straight into the Write tab"),
+        el("span", "r2-st-clabel", "Direct & Hand-Off to Assistant"),
+        el("span", "r2-st-cnote", "Bundles concept, song sections & forged @refs straight into the Assistant tab"),
     );
     c4.appendChild(c4Head);
 
     const handoffRow = el("div", "r2-st-row");
     const briefArea = el("textarea", "r2-st-area r2-st-grow");
     briefArea.rows = 2;
-    briefArea.placeholder = "MV directing brief for Write tab...";
+    briefArea.placeholder = "MV directing brief for the Assistant tab...";
     briefArea.value = state.brief || "";
     briefArea.addEventListener("input", () => {
         state.brief = briefArea.value;
         saveState();
     });
-    const sendWriteBtn = button("\u2192 Auto-Lock & Send Blueprint to Write", "Ensure kept assets & solved cuts are synced onto the node, then bundle @tags, sections & lyrics straight into Write", () => {
+    const sendWriteBtn = button("\u2192 Auto-Lock & Send Blueprint to Assistant", "Ensure kept assets & solved cuts are synced onto the node, then bundle @tags, sections & lyrics straight into the Assistant", () => {
         if (state.song_file && state.song_analysis?.solved?.ok) {
             const curAudio = String(widgetByName(node, "master_audio_file")?.value || "").trim();
             const solvedLen = state.song_analysis.solved.hops?.length || 0;

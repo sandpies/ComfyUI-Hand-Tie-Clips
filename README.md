@@ -23,7 +23,7 @@ An assistant that knows the node · shot cards · reference rail · lossless per
 
 </div>
 
-![The Write tab: ask in plain words, get an answer or a card to apply](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-control-centre.png)
+![The Assistant tab: ask in plain words, get an answer or a card to apply](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-control-centre.png)
 
 <div align="center">
 <img src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-release-notes.png" width="620" alt="V5.0 release notes: rewrote everything, added a bunch of stuff, should work, don't ask questions i'm dumb, also i'm on holiday for a week. Sandpies™ — Enterprise-grade software, questionable customer service.">
@@ -37,7 +37,7 @@ An assistant that knows the node · shot cards · reference rail · lossless per
 
 | | |
 |---|---|
-| **Say it, get it** | The **Write** tab is an assistant that knows HTC and sees your film. *"Make her sound more embarrassed in the first shot"*, *"8 steps"*, *"which tab do I use?"* Every change comes as a card you apply, with **Undo**. [How it works](#the-control-centre) |
+| **Say it, get it** | The **Assistant** (the old Write tab) knows HTC and sees your film. *"Make her sound more embarrassed in the first shot"*, *"8 steps"*, *"which tab do I use?"* Every change comes as a card you apply, with **Undo**. [How it works](#the-assistant) |
 | **Fix one second, keep the rest** | **Fix a part** redraws a small stretch of a finished shot, and can change a spoken word: put the new words in quotes. Now on Sand Tie films too. |
 | **People talk through the joins** | On `sand_tie`, a conversation runs across hops without a pause at every seam. |
 | **One graphics card is enough** | A writer on your computer sleeps while a film renders and wakes when you need it. |
@@ -119,7 +119,7 @@ Missing a file? The **⤓ Downloads** tab (or `python htc_fetch.py`) shows what 
 | **🖼️ Refs** | Up to 9 stills on the node, no `Load Image` chains: `@tags`, subject numbers, per-photo megapixel caps (plus an optional `qwen` size for the text encoder), per-hop schedules, per-character voices. |
 | **🎞️ Timeline** | Scrub every hop, inspect the join frames, **lock** keepers, or `⏵` re-roll one shot while the rest load from the lossless cache. **Fix a part** redraws just one stretch of a finished hop from a line of text (needs `cache_hops` on). |
 | **🎵 Media** | Start frame, up to 3 reference videos and 3 voice clips, a ducked music bed, or a **Master Audio File** that locks lip sync across the film. |
-| **✍️ Write** | The control centre. Say what you want in plain words: write a film, change a shot, fix a moment, "8 steps", or just ask how something works. The assistant knows HTC and sees your film; every change comes as a card you apply, with **Undo**. [More below](#the-control-centre). |
+| **✦ Assistant** | Say what you want in plain words: write a film, change a shot, fix a moment, "8 steps", or just ask how something works. It knows HTC and sees your film; every change comes as a card you apply, with **Undo**. [More below](#the-assistant). |
 | **🎭 Swap** | One-hop character or head swap driven by a reference video's motion and audio (`replace_person`, `head_swap`, `face_only`, `keep_person`), wardrobe override, Swap LoRAs loaded for you. |
 | **↦ Extend** | Drop a clip and the chain continues it from its last frames and sound; output = source + new hops. |
 | **📄 Standard** | SandTie Scribe: clean-room single-generation prompt rig (`Ref2VA`, `T2VA`, `I2VA`/`FL2VA`/`L2VA`, Start-Frame Prep), 19 dials, Reference Bible, Eye Scan, time-tied beats, video → beats. Also the standalone **SandTie PromptRig (H3)** node. |
@@ -134,16 +134,16 @@ The tabs sit in five workspaces (Story & Script, Cast & Refs, Stage & Fix, Run &
 
 ---
 
-## The control centre
+## The Assistant
 
-The **Write** tab talks to an AI writer of your choice, picked under **Setup**:
+The **Assistant** tab (called Write before 5.0) talks to an AI writer of your choice, picked under **Setup**:
 
 - **On your computer:** LM Studio, llama.cpp, Ollama, KoboldCpp, vLLM, or nInfer / basalt, which HTC can start for you.
 - **Online:** paste an API key. It stays in `htc_secrets.json` on your computer and is never saved in a workflow or a video.
 
 **One graphics card is enough.** A writer on your computer sleeps while a film renders and wakes when you need it. A message sent during a render is answered when the render is done. Quick commands ("8 steps", "render", "open timeline") work at any moment, without a writer. **Free GPU** puts it to sleep at once.
 
-**Two writers:** the Scribe can use its own small, fast writer while the control centre uses a big one. They take turns on the card. Your own basalt server is never closed; HTC remembers how you start it, and starts it the same way when you open Write.
+**Two writers:** the Scribe can use its own small, fast writer while the Assistant uses a big one. They take turns on the card. Your own basalt server is never closed; HTC remembers how you start it, and starts it the same way when you open the Assistant.
 
 **Your own AI agent** (Claude Code, Codex, Gemini CLI, OpenCode or any MCP program on the same computer) can join: **Setup > Connect another AI agent**. It sees your film and gets the same HTC knowledge. What it proposes appears as cards; it cannot change anything or start a render by itself.
 
@@ -154,7 +154,7 @@ The **Write** tab talks to an AI writer of your choice, picked under **Setup**:
 | Mode | Use it for | How it works |
 |---|---|---|
 | **`motion_context`** *(default)* | Relays of ~5–6 hops on turbo (~7–8 non-turbo with Refine), plus `restart` cuts between scenes | The previous hop's sampler AV latent carries into the next with in-latent head inpainting and distribution locking; resets cleanly on `restart`. Built in; design credit to [NikoDemon80's ComfyUI-H3-Motion-Context](https://github.com/NikoDemon80/ComfyUI-H3-Motion-Context). |
-| **`sand_tie`** | One continuous take: a whole song as one walking shot, a scene that moves through places, selfie vlogs | Each take (hops up to the next `anchor: restart`) renders as **one video**: hops are overlapping windows, the take is finished together, so there is no join. Retake one hop and only its window is re-drawn. `tone_lock` stops long takes brightening; `master_audio_file` keeps lip sync for a whole song. Write every hop with the same camera sentence and actions on an `At mm:ss-mm:ss,` timeline (WRITE does it for you). **Needs** H3 context windows ([Comfy-Org/ComfyUI#17425](https://github.com/Comfy-Org/ComfyUI/pull/17425)) and `overlap` 0.9 s; the node checks first. |
+| **`sand_tie`** | One continuous take: a whole song as one walking shot, a scene that moves through places, selfie vlogs | Each take (hops up to the next `anchor: restart`) renders as **one video**: hops are overlapping windows, the take is finished together, so there is no join. Retake one hop and only its window is re-drawn. `tone_lock` stops long takes brightening; `master_audio_file` keeps lip sync for a whole song. Write every hop with the same camera sentence and actions on an `At mm:ss-mm:ss,` timeline (the Assistant does it for you). **Needs** H3 context windows ([Comfy-Org/ComfyUI#17425](https://github.com/Comfy-Org/ComfyUI/pull/17425)) and `overlap` 0.9 s; the node checks first. |
 | ~~`hand_tie`~~ *(retired 2026-12-03)* | — | Saved graphs still load and render as `auto` (the log says so). |
 
 **What the text encoder sees.** Core gives Qwen3-VL the same small copy of a reference the video model gets, so a character sheet arrives as a thumbnail. HTC shows Qwen its own view by retention: sheets and garments from the original file at ~1 MP (or the render size, if larger), props small, the rest as Core sends it. Override per picture with the `qwen` box on its REFS row (0.3–8 MP). Log: `@tag: Qwen sees the original at WxH`.

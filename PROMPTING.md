@@ -1039,7 +1039,7 @@ things to read every time before you queue:
   the fix is to write the extra sentences yourself.
 
 **On a film of more than one hop, the proposal carries a continuity sheet.**
-Before any beat, WRITE's Proposal card shows where everyone stands (one fixed
+Before any beat, the Assistant's Proposal card shows where everyone stands (one fixed
 phrase per spot, with the side of the furniture and of the frame), each hop's
 start and end, and every cut with its reason. Read it slowest: a wrong side
 caught on the card costs a sentence, caught in a render it costs the machine.

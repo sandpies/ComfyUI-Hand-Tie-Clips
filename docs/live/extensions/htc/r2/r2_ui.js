@@ -50,7 +50,7 @@ const TABS = [
     { id: "storyboard", label: "Storyboard", icon: "\ud83c\udf9e" },
     { id: "timeline", label: "Timeline", icon: "\u25b6" },
     { id: "media", label: "Media", icon: "\u266b" },
-    { id: "write", label: "Write", icon: "\u2726" },
+    { id: "write", label: "Assistant", icon: "\u2726" },
     { id: "swap", label: "Swap", icon: "\u21c4" },
     { id: "extend", label: "Extend", icon: "\u21a6" },
     { id: "standard", label: "Standard", icon: "\u25a4" },

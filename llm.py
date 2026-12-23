@@ -1919,7 +1919,7 @@ def make_room(name):
         if can_start(other) and find_server_pids(other):
             if _effective_conn_mode(None, other) == "attach":
                 return (f"{spec['label']} is using the graphics card, and you run it yourself. Close it, "
-                        f"or pick \"HTC runs it\" for it in Write > Setup.")
+                        f"or pick \"HTC runs it\" for it in Assistant > Setup.")
             stop_process(other)
             print(f"[{TAG}] {spec['label']} sleeps while {backend_spec(name)['label']} works", flush=True)
         elif spec.get("evictable", True) and not can_start(other):
