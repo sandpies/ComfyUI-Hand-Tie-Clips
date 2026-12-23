@@ -102,7 +102,9 @@ def save_source(store, key, prompt, pictures, info):
     """What a hop was drawn from: its whole prompt and exactly the pictures the encoder saw, so a
     fix can ask for the same people without rebuilding the plan. Written once per key."""
     path = os.path.join(store.root, key + SRC_EXT)
-    if source_info(store, key).get("seed") is not None:
+    old = source_info(store, key)
+    # written before the voice could be fixed: it does not say whose sound the film has
+    if old.get("seed") is not None and not ("song" in info and "song" not in old):
         return False
     out = {f"p{i:02d}": t for i, t in enumerate(_pics_u8(pictures))}
     n = len(out)

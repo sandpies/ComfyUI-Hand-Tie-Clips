@@ -76,6 +76,9 @@ def spoken_plan(hs, key, info, start_s, end_s, change, tail=0):
     """word_fix.plan for a stretch of a stored clip: listens to it, moves the hole to word edges.
     -> (plan on the prompt's clock, seconds that clock is behind the clip)."""
     from . import hand_tie as _ht  # noqa: PLC0415
+    if "song" not in info:
+        raise ValueError(f"{TAG}: this film was made before a voice could be fixed. Queue it once: "
+                         "cached hops are only read, not rendered again, and then it can be.")
     if info.get("song"):
         raise ValueError(f"{TAG}: this film's sound is your own audio file, so the voice stays as it is")
     n = int((hs.meta(key) or {})["frames"])

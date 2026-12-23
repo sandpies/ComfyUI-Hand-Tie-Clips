@@ -75,12 +75,34 @@ def _listing(folder):
 
 
 def _hf_cached(repo):
+    """The rule hear.py loads by: a config and one set of weights. A download that stopped after
+    the small files is not installed, and one with every copy of the weights is."""
     try:
         from huggingface_hub import try_to_load_from_cache  # noqa: PLC0415
         p = try_to_load_from_cache(repo, "config.json")
-        return isinstance(p, str) and os.path.isfile(p)
+        return isinstance(p, str) and os.path.isfile(p) and any(
+            os.path.isfile(os.path.join(os.path.dirname(p), w))
+            for w in ("model.safetensors", "pytorch_model.bin"))
     except Exception:
         return False
+
+
+def _hf_cache_bytes(repo):
+    """What the cache holds of a repo so far, unfinished files included."""
+    try:
+        from huggingface_hub import constants  # noqa: PLC0415
+        root = os.path.join(constants.HF_HUB_CACHE, "models--" + repo.replace("/", "--"))
+    except Exception:
+        return 0
+    total = 0
+    for d, _dirs, files in os.walk(root):
+        for f in files:
+            p = os.path.join(d, f)
+            try:
+                total += 0 if os.path.islink(p) else os.path.getsize(p)
+            except OSError:
+                pass
+    return total
 
 
 def _torch_hub_file(name):
@@ -236,6 +258,8 @@ def _partial_dir(entry):
 
 
 def _partial_bytes(entry):
+    if entry.get("kind") == "hf_cache":
+        return _hf_cache_bytes(entry["repo"])
     try:
         root = _partial_dir(entry)
     except Exception:
@@ -296,8 +320,9 @@ def fetch_one(entry):
     kind = entry.get("kind", "hf")
     if kind == "hf_cache":
         from huggingface_hub import snapshot_download  # noqa: PLC0415
-        _set(eid, state="downloading", total=None)
-        snapshot_download(entry["repo"])
+        _set(eid, state="downloading", total=entry.get("size"))
+        # `files`: the repo carries the same weights for four frameworks
+        snapshot_download(entry["repo"], allow_patterns=entry.get("files") or None)
         return entry["repo"]
     if kind == "torch_hub":
         _set(eid, state="downloading", total=None)

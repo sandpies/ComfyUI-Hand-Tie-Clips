@@ -137,12 +137,17 @@ function waitFor(promptId, onProgress) {
 
 /**
  * `stage`: { node, video, shots(), active(), reload() } from r2_stage.
- * Returns { root, toggle, clip(key), refresh() }.
+ * Returns { root, clip(key), refresh(), toggle(), open({ a, b, text }) }.
  */
 export function buildFixPanel(stage) {
     const { node, video } = stage;
     const root = el("div", "r2-fix");
     root.hidden = true;
+    const metaRow = el("div", "r2-fixmeta");
+    const talkBadge = el("span", "r2-fixbadge talk", "Someone speaks");
+    const songBadge = el("span", "r2-fixbadge", "Your song stays as it is");
+    const joinBadge = el("span", "r2-fixbadge", "The joins can be fixed too");
+    metaRow.append(talkBadge, songBadge, joinBadge);
     const bar = el("div", "r2-fixbar");
     const headOff = el("div", "r2-fixoff");
     const tailOff = el("div", "r2-fixoff");
@@ -189,7 +194,8 @@ export function buildFixPanel(stage) {
     const row = el("div", "r2-transport");
     row.append(times, el("span", "spacer"), voice, abB, wordsB, spellB, goB, keepB, undoB);
     const list = el("div", "r2-fixlist");
-    root.append(bar, text, row, list, status);
+    root.append(metaRow, bar, text, row, list, status);
+    const talkEls = [];
 
     const st = { key: null, info: null, a: 1, b: 2.5, busy: false, original: false, said: "", lines: new Map(), view: null, voice: false };
 
@@ -218,7 +224,7 @@ export function buildFixPanel(stage) {
         if (!st.info) return "";
         if (!st.info.ready) {
             return "This hop cannot be fixed yet. Queue the film once more: finished hops are read from the "
-                + "cache, not rendered again. (hand_tie hops are not supported.)";
+                + "cache, not rendered again.";
         }
         const t = st.info.try;
         if (t) {
@@ -247,6 +253,13 @@ export function buildFixPanel(stage) {
         st.b = st.a + len;
     }
 
+    function paintBadges() {
+        talkBadge.hidden = !(st.info?.talk || []).length;
+        songBadge.hidden = !song();
+        joinBadge.hidden = !st.view || stage.shots().length < 2;
+        metaRow.hidden = talkBadge.hidden && songBadge.hidden && joinBadge.hidden;
+    }
+
     function paint() {
         const V = view();
         const dur = V.to - V.from;
@@ -264,6 +277,22 @@ export function buildFixPanel(stage) {
         range.style.width = wide(st.a, st.b);
         needle.style.left = pct(video.currentTime || 0);
         times.textContent = usable ? `${st.a.toFixed(1)} \u2013 ${st.b.toFixed(1)} s` : "";
+        for (const tm of talkEls) tm.remove();
+        talkEls.length = 0;
+        for (const pair of (st.info?.talk || [])) {
+            const tf = Number(pair?.[0]);
+            const tt = Number(pair?.[1]);
+            if (!Number.isFinite(tf) || !Number.isFinite(tt) || tt <= tf) continue;
+            const ca = Math.max(V.from, tf);
+            const cb = Math.min(V.to, tt);
+            if (cb <= ca) continue;
+            const tm = el("div", "r2-fixtalk");
+            tm.style.left = pct(ca);
+            tm.style.width = wide(ca, cb);
+            bar.insertBefore(tm, kept);
+            talkEls.push(tm);
+        }
+        paintBadges();
         kept.replaceChildren(...(st.info?.kept || []).map((k) => {
             const m = el("div", "r2-fixmark");
             m.style.left = pct(k.a / FPS);
@@ -335,7 +364,10 @@ export function buildFixPanel(stage) {
             const d = await r.json();
             if (key !== st.key) return;
             st.info = d.ok ? d : null;
-            if (!d.ok) say(d.error, true);
+            if (!d.ok) {
+                say(d.missing ? "This clip is no longer stored (ComfyUI restarted, or the cache was emptied). "
+                    + "Press Run once to bring it back." : d.error, true);
+            }
         } catch (e) {
             say(String(e.message || e), true);
         }
@@ -495,8 +527,36 @@ export function buildFixPanel(stage) {
     text.addEventListener("input", () => { st.said = ""; paint(); });
     text.addEventListener("keydown", (e) => e.stopPropagation());
 
+    /** Open the panel on a stretch, filled in and not started. `a` and `b` are seconds from the start
+     *  of the open hop. -> "" or why it cannot. */
+    async function open({ a, b, text: line } = {}) {
+        root.hidden = false;
+        if (st.busy) return "A fix is being made right now. Wait until it is done.";
+        await refresh();
+        if (!st.info?.ready) return st.said || hint();
+        const zero = st.view ? hopSpan(node, stage.active()).from : 0;
+        const from = Number(a) + zero;
+        const to = Number.isFinite(Number(b)) && b != null ? Number(b) + zero : from + 1.5;
+        if (a != null && Number.isFinite(from)) {
+            const L = lim();
+            if (to <= from) return "The end of the part must come after its start.";
+            if (to <= L.from || from >= L.to) {
+                return `That part cannot be changed here. This hop can be fixed from ${(L.from - zero).toFixed(1)} `
+                    + `to ${(L.to - zero).toFixed(1)} s.`;
+            }
+            st.a = from;
+            st.b = to;
+        }
+        if (line != null) text.value = String(line);
+        st.said = "";
+        clamp();
+        paint();
+        try { video.currentTime = st.a; } catch (_) { /* not loaded yet */ }
+        return "";
+    }
+
     return {
-        root, clip, refresh,
+        root, clip, refresh, open,
         toggle() {
             root.hidden = !root.hidden;
             if (!root.hidden) refresh();

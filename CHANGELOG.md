@@ -3,6 +3,51 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
+## 5.0.0
+
+Saved workflows load as before. Restart ComfyUI and hard-refresh the browser after updating.
+
+### The control centre
+- **The Write tab is now an assistant that knows HTC.** Type what you want in plain words. It looks
+  things up in the node's own settings and guides, sees your shots, references and last render, and
+  answers or puts the change on a card: settings with before and after, a shot edit, a fix in the
+  Timeline, a prompt for the Scribe, a render. You apply it; **Undo** takes it back.
+- **Works with one graphics card.** A writer on your computer sleeps during renders and wakes when you
+  need it (or as soon as the render is done, if you prefer). Messages sent during a render wait for it.
+  **Free GPU** and **Stop** work at any moment.
+- **Online writers.** OpenAI-compatible services and Claude, with an API key kept only on your computer.
+- **Separate writer for the Scribe**, taking turns on the card with the main one.
+- **Your own basalt server** is a choice of its own. HTC asks it to unload before a render and never
+  closes it, even when it runs from the same folder as the one HTC starts.
+- **Connect another AI agent** on the same computer (MCP). Off until you turn it on.
+
+### New look
+- Five workspaces instead of a long row of tabs, four themes, and a short setup guide on a new node.
+
+### Sand Tie
+- **People can talk through a join.** Lines are spread over the hops so speech runs across the seams;
+  with Whisper installed, each next hop follows what was really said, and a hop with clearly wrong
+  words is drawn once more. Beats with dialogue no longer need times.
+- **The start image and `dialogue_lock` now work on Sand Tie.** Old graphs that had either one set
+  ignored it before and will render differently.
+
+### Fix a part
+- Works on Sand Tie films, joins included.
+- **Can change what is said:** put the new words in quotes, or silence a stretch.
+
+### Sound
+- **`sound_draft`** (Run > sampling, off by default): the plain H3 model draws the sound first and your
+  model draws the picture to it. Single generations only.
+
+### Fixed
+- **Edit** failed three times over on any film without reference pictures, and blamed an edit for faults
+  that were in the plan before it.
+- basalt 0.11 did not start from HTC, because HTC passed options that build does not have.
+- Whisper is found reliably, and its download is a quarter of the size. If it fails during a render, the
+  film goes on.
+- Full H3 prompts without times are no longer cut into timed moments on Sand Tie.
+- The console is quieter; add `--verbose DEBUG` for the measurements.
+
 ## 4.0.0 hotfixes — 2026-11-17 to 2026-12-23
 
 Eighteen hotfixes on top of 4.0.0, no version change. Saved workflows load as before.

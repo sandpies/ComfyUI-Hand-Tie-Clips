@@ -229,6 +229,24 @@ def align_words(heard, script):
     return [(a, b, j) for (_t, a, b), j in zip(words, idx)]
 
 
+def _known_words(heard, script):
+    """align_words, and misheard words inside a line count as the script's words missing
+    there: a name Whisper spells its own way was cut out of the line as invented. Only where
+    they follow on from a known word and the script has words left at that place."""
+    al = align_words(heard, script)
+    hits = [k for k, x in enumerate(al) if x[2] is not None]
+    for p, q in zip(hits, hits[1:]):
+        lo, hi = al[p][2] + 1, al[q][2]          # script words missing between the two
+        k = p + 1
+        while k < q and lo < hi and al[k][0] - al[k - 1][1] <= WORD_GAP_S:
+            al[k], k, lo = (al[k][0], al[k][1], lo), k + 1, lo + 1
+        end, k = k, q - 1
+        while k >= end and lo < hi and al[k + 1][0] - al[k][1] <= WORD_GAP_S:
+            hi -= 1
+            al[k], k = (al[k][0], al[k][1], hi), k - 1
+    return al
+
+
 def match_words(heard, script):
     """Split heard words into the scripted line and babble. -> (lines, babble).
 
@@ -236,7 +254,7 @@ def match_words(heard, script):
     order (script_words). A babble word between two line words of one line (a split or
     a filler Whisper heard) is part of the line.
     """
-    al = align_words(heard, script)
+    al = _known_words(heard, script)
     lines = _merge([(a, b) for a, b, j in al if j is not None], WORD_GAP_S)
     babble = [(a, b) for a, b, j in al if j is None
               if not any(x <= a and b <= y for x, y in lines)]
@@ -257,7 +275,7 @@ def said_share(heard, script):
 
 def cue_pieces(heard, script, cues):
     """Per cue (t0, t1, number of words), where its words were heard: [[(a, b)], ...]."""
-    al = align_words(heard, script)
+    al = _known_words(heard, script)
     out, w0 = [], 0
     for _a, _b, n in cues:
         out.append(_merge([(a, b) for a, b, j in al if j is not None and w0 <= j < w0 + n],

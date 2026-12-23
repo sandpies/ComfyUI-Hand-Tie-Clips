@@ -1,6 +1,6 @@
 /* Standalone ComfyUI Node UI for SandTiePromptRig (MiniMax H3 Dual-Mode Rig). */
 import { app } from "../../../scripts/app.js";
-import { el, button, widgetByName, hideWidget, isolateEvents } from "./widget_utils.js";
+import { el, button, widgetByName, hideWidget, isolateEvents, applyHtcTheme } from "./widget_utils.js";
 import {
     h3FormatCodeFromLabel,
     mountSandTieStandalone,
@@ -17,36 +17,55 @@ const SANDTIE_WRITE_URL = "/h3_ref_chain/sandtie/write";
 const NODE_CSS = `
 .h3st-node-card {
     display: flex; flex-direction: column; gap: 6px; padding: 8px;
-    background: var(--h3-panel); color: var(--h3-text); font-family: var(--h3-sans);
-    font-size: 11.5px; border-radius: 5px; border: 1px solid var(--h3-border);
+    background: var(--htc-panel, var(--h3-panel, #111111));
+    color: var(--htc-text, var(--h3-text, #ececec));
+    font-family: var(--htc-sans, var(--h3-sans, system-ui, sans-serif));
+    font-size: 11.5px; border-radius: var(--htc-radius, 5px);
+    border: 1px solid var(--htc-border, var(--h3-border, #2a2a2a));
     box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; height: 100%; overflow: hidden;
 }
 .h3st-node-card > * { min-width: 0; max-width: 100%; }
 .h3st-node-card .h3st-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
 .h3st-node-card .h3st-pill {
     display: inline-flex; align-items: center; gap: 4px; padding: 2px 6px;
-    border-radius: 3px; font-size: 10.5px; font-weight: 600; max-width: 100%;
+    border-radius: var(--htc-radius-sm, 3px); font-size: 10.5px; font-weight: 600; max-width: 100%;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    border: 1px solid var(--h3-border); background: var(--h3-sunken); color: var(--h3-muted);
+    border: 1px solid var(--htc-border, var(--h3-border, #2a2a2a));
+    background: var(--htc-sunken, var(--h3-sunken, #070707));
+    color: var(--htc-muted, var(--h3-muted, #9c9c9c));
 }
-.h3st-node-card .h3st-pill-accent { border-color: rgba(232,255,71,0.55); background: rgba(232,255,71,0.12); color: var(--h3-accent); }
-.h3st-node-card .h3st-pill-ok { border-color: rgba(95,191,122,0.5); background: rgba(95,191,122,0.13); color: #8ee5a8; }
+.h3st-node-card .h3st-pill-accent {
+    border-color: color-mix(in srgb, var(--htc-accent, var(--h3-accent, #e8ff47)) 55%, transparent);
+    background: var(--htc-accent-soft, rgba(232, 255, 71, 0.12));
+    color: var(--htc-accent, var(--h3-accent, #e8ff47));
+}
+.h3st-node-card .h3st-pill-ok {
+    border-color: color-mix(in srgb, var(--htc-ok, var(--h3-ok, #5fbf7a)) 50%, transparent);
+    background: color-mix(in srgb, var(--htc-ok, var(--h3-ok, #5fbf7a)) 13%, transparent);
+    color: var(--htc-accent-2, var(--htc-ok, #8ee5a8));
+}
 .h3st-node-preview {
     flex: 1 1 auto; min-height: 70px; min-width: 0; max-width: 100%; overflow: auto;
     white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
-    background: var(--h3-sunken); border: 1px solid var(--h3-border-soft);
-    border-radius: 3px; padding: 6px; font-family: var(--h3-mono); font-size: 10.5px;
-    color: var(--h3-muted);
+    background: var(--htc-sunken, var(--h3-sunken, #070707));
+    border: 1px solid var(--htc-border-soft, var(--h3-border-soft, #1d1d1d));
+    border-radius: var(--htc-radius-sm, 3px); padding: 6px;
+    font-family: var(--htc-mono, var(--h3-mono, monospace)); font-size: 10.5px;
+    color: var(--htc-muted, var(--h3-muted, #9c9c9c));
 }
 .h3st-modal-backdrop {
     position: fixed; inset: 0; z-index: 9500;
-    background: rgba(0,0,0,0.72); display: flex; align-items: center; justify-content: center;
+    background: color-mix(in srgb, var(--htc-sunken, #070707) 75%, transparent);
+    display: flex; align-items: center; justify-content: center;
     padding: 18px;
 }
 .h3st-modal-box {
     width: min(1240px, 95vw); max-height: 92vh; overflow-y: auto;
-    background: var(--h3-panel); border: 1px solid var(--h3-accent);
-    border-radius: 6px; padding: 12px 14px; box-shadow: 0 24px 64px rgba(0,0,0,0.85);
+    background: var(--htc-panel, var(--h3-panel, #111111));
+    color: var(--htc-text, var(--h3-text, #ececec));
+    border: 1px solid var(--htc-accent, var(--h3-accent, #e8ff47));
+    border-radius: var(--htc-radius, 6px); padding: 12px 14px;
+    box-shadow: var(--htc-shadow, 0 24px 64px rgba(0, 0, 0, 0.85));
 }
 `;
 
@@ -96,6 +115,7 @@ function attachRig(node) {
     }
 
     const root = el("div", "h3st-node-card h3e-root");
+    applyHtcTheme(root);
     isolateEvents(root);
 
     const top = el("div", "h3st-row");
@@ -184,6 +204,7 @@ function attachRig(node) {
 
     function openModal(initialTab = "scribe") {
         const backdrop = el("div", "h3st-modal-backdrop h3e-root");
+        applyHtcTheme(backdrop);
         isolateEvents(backdrop);
         const box = el("div", "h3st-modal-box");
         const hdr = el("div", "h3st-head");
@@ -197,10 +218,7 @@ function attachRig(node) {
         const tabEdBtn = button("✦ Editorial Ad Studio", "50 verified H3 FX, 12 Spot Presets & 8 20s Supercombos", () => showTab("editorial"), "h3e-btn");
         hdrLeft.append(tabScribeBtn, tabEdBtn);
 
-        const closeBtn = button("✓ Done & Sync Node", "Sync outputs and close studio", () => {
-            refreshPreview();
-            backdrop.remove();
-        }, "h3e-btn h3e-btn-accent");
+        const closeBtn = button("✓ Done & Sync Node", "Sync outputs and close studio", closeModal, "h3e-btn h3e-btn-accent");
         hdr.append(hdrLeft, closeBtn);
 
         const scribeMount = el("div");
@@ -209,8 +227,14 @@ function attachRig(node) {
         backdrop.appendChild(box);
         document.body.appendChild(backdrop);
 
-        let scribeMounted = false;
+        let scribe = null;
         let edApi = null;
+
+        function closeModal() {
+            refreshPreview();
+            backdrop.remove();
+            scribe?.destroy();
+        }
 
         function showTab(which) {
             const isEd = which === "editorial";
@@ -218,14 +242,8 @@ function attachRig(node) {
             edMount.hidden = !isEd;
             tabScribeBtn.className = `h3e-btn${!isEd ? " h3e-btn-accent" : ""}`;
             tabEdBtn.className = `h3e-btn${isEd ? " h3e-btn-accent" : ""}`;
-            if (!isEd && !scribeMounted) {
-                scribeMounted = true;
-                mountSandTieStandalone(node, scribeMount, {
-                    onSyncOutputs: () => {
-                        refreshPreview();
-                        backdrop.remove();
-                    },
-                });
+            if (!isEd && !scribe) {
+                scribe = mountSandTieStandalone(node, scribeMount, { onSyncOutputs: closeModal });
             } else if (isEd) {
                 if (!edApi) {
                     edApi = createEditorialAdTab(node, {
@@ -237,8 +255,7 @@ function attachRig(node) {
                         },
                         onAcceptPrompt: (text) => {
                             patchRigState(node, { prompt_out: text });
-                            refreshPreview();
-                            backdrop.remove();
+                            closeModal();
                         },
                     });
                     edMount.appendChild(edApi.root);
@@ -250,7 +267,7 @@ function attachRig(node) {
 
         showTab(initialTab);
         backdrop.addEventListener("click", (e) => {
-            if (e.target === backdrop) { refreshPreview(); backdrop.remove(); }
+            if (e.target === backdrop) closeModal();
         });
     }
 

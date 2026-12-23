@@ -28,13 +28,18 @@ purpose. It is marked as such where it is defined. Nothing else here may.
 """
 
 import ipaddress
+import contextlib
+import contextvars
 import json
 import os
+import re
+import time
 import urllib.parse
 
 TAG = "HandTieClips"
 
 DEFAULT_BASE = "http://127.0.0.1:1234"
+SECRETS_FILE = "htc_secrets.json"
 
 # The writers this pack will talk to. Both speak plain OpenAI
 # /v1/chat/completions, so there is ONE request path and this is a naming
@@ -73,6 +78,10 @@ BACKENDS = {
         # Evictable in place. False means the writer must be STOPPED to free
         # the card, which costs a reload on the next plan.
         "evictable": True,
+        "local_vram": True,
+        "api_format": "openai",
+        "attach_only": False,
+        "default_api_key_ref": "",
     },
     # nInfer: a standalone server binary the user runs, not a library we can
     # install. OpenAI-compatible on :8080 by default.
@@ -92,19 +101,137 @@ BACKENDS = {
         # and says so, rather than reporting a success that freed nothing --
         # which is what silently OOM'd the first render at 31 GB used.
         "evictable": False,
+        "local_vram": True,
+        "api_format": "openai",
+        "attach_only": False,
+        "default_api_key_ref": "",
     },
     # basalt (github.com/jesdga95/basalt): an NVFP4 engine for Blackwell cards,
-    # serving `.basalt` packs. OpenAI chat on :8080 by default, and it reads both
-    # thinking switches `_chat_body` sends. Unlike nInfer it CAN free the card in
-    # place: POST /v1/unload ends the engine between requests (the server stays
-    # up) and the next request loads the pack again. It serves one pack, so the
-    # unload needs no model name and the model box can be left empty.
+    # serving `.basalt` packs. OpenAI chat on :8080 by default.
     "basalt": {
         "label": "basalt",
         "default_base": "http://127.0.0.1:8080",
         "model_optional": True,
         "unload": "basalt",
         "evictable": True,
+        "local_vram": True,
+        "api_format": "openai",
+        "attach_only": False,
+        "default_api_key_ref": "",
+    },
+    # Attach-first local inference servers (user-owned launch flags & ctx).
+    # The user's own basalt, beside the one this pack starts. It is never
+    # started or ended from here, only asked to unload its model.
+    "basalt_own": {
+        "label": "basalt (my own server)",
+        "default_base": "http://127.0.0.1:8081",
+        "model_optional": True,
+        "unload": "basalt",
+        "evictable": True,
+        "local_vram": True,
+        "api_format": "openai",
+        "attach_only": True,
+        "default_api_key_ref": "",
+    },
+    "unsloth": {
+        "label": "Unsloth / llama.cpp",
+        "default_base": "http://127.0.0.1:8000",
+        "model_optional": True,
+        "unload": "none",
+        "evictable": False,
+        "local_vram": True,
+        "api_format": "openai",
+        "attach_only": True,
+        "default_api_key_ref": "",
+    },
+    "vllm": {
+        "label": "vLLM / SGLang",
+        "default_base": "http://127.0.0.1:8000",
+        "model_optional": False,
+        "unload": "none",
+        "evictable": False,
+        "local_vram": True,
+        "api_format": "openai",
+        "attach_only": True,
+        "default_api_key_ref": "",
+    },
+    "ollama": {
+        "label": "Ollama",
+        "default_base": "http://127.0.0.1:11434",
+        "model_optional": False,
+        "unload": "ollama",
+        "evictable": True,
+        "local_vram": True,
+        "api_format": "openai",
+        "attach_only": True,
+        "default_api_key_ref": "",
+    },
+    # Outbound cloud APIs (Attach-only, non-local VRAM, key resolved via ref).
+    "openai": {
+        "label": "OpenAI (GPT)",
+        "default_base": "https://api.openai.com/v1",
+        "model_optional": False,
+        "unload": "none",
+        "evictable": False,
+        "local_vram": False,
+        "api_format": "openai",
+        "attach_only": True,
+        "default_api_key_ref": "env:OPENAI_API_KEY",
+    },
+    "gemini": {
+        "label": "Gemini (Google AI)",
+        "default_base": "https://generativelanguage.googleapis.com/v1beta/openai",
+        "model_optional": False,
+        "unload": "none",
+        "evictable": False,
+        "local_vram": False,
+        "api_format": "openai",
+        "attach_only": True,
+        "default_api_key_ref": "env:GEMINI_API_KEY",
+    },
+    "grok": {
+        "label": "Grok (xAI)",
+        "default_base": "https://api.x.ai/v1",
+        "model_optional": False,
+        "unload": "none",
+        "evictable": False,
+        "local_vram": False,
+        "api_format": "openai",
+        "attach_only": True,
+        "default_api_key_ref": "env:XAI_API_KEY",
+    },
+    "anthropic": {
+        "label": "Claude (Anthropic)",
+        "default_base": "https://api.anthropic.com/v1",
+        "model_optional": False,
+        "unload": "none",
+        "evictable": False,
+        "local_vram": False,
+        "api_format": "anthropic",
+        "attach_only": True,
+        "default_api_key_ref": "env:ANTHROPIC_API_KEY",
+    },
+    "openrouter": {
+        "label": "OpenRouter",
+        "default_base": "https://openrouter.ai/api/v1",
+        "model_optional": False,
+        "unload": "none",
+        "evictable": False,
+        "local_vram": False,
+        "api_format": "openai",
+        "attach_only": True,
+        "default_api_key_ref": "env:OPENROUTER_API_KEY",
+    },
+    "openai_compat": {
+        "label": "Custom OpenAI-compat",
+        "default_base": "http://127.0.0.1:8000/v1",
+        "model_optional": True,
+        "unload": "none",
+        "evictable": False,
+        "local_vram": False,
+        "api_format": "openai",
+        "attach_only": True,
+        "default_api_key_ref": "",
     },
 }
 DEFAULT_BACKEND = "lmstudio"
@@ -210,8 +337,17 @@ def can_start(name):
 # command itself. Ending the venv python ends the interpreter it spawned
 # (measured 2026-11-28 with --mock-engine: whole tree gone, port closed), and
 # the server keeps its engine in a kill-on-close job, so one kill frees the card.
-BASALT_ROOTS = tuple(os.path.join(f"{d}:\\", p) for d in ("C", "D")
-                     for p in ("basalt", os.path.join("AI", "basalt")))
+def _basalt_folders():
+    """Every C:/D: folder that looks like a basalt install, newest version first."""
+    found = []
+    for top in ("C:\\", "D:\\", "C:\\AI", "D:\\AI"):
+        try:
+            found += [os.path.join(top, n) for n in os.listdir(top) if n.lower().startswith("basalt")]
+        except OSError:
+            continue
+    # a plain "basalt" folder is the one somebody set up on purpose
+    return sorted(found, key=lambda p: (os.path.basename(p).lower() == "basalt",
+                                        [int(x) for x in re.findall(r"\d+", os.path.basename(p))]), reverse=True)
 
 
 def _basalt_root():
@@ -224,7 +360,7 @@ def _basalt_root():
             p = os.path.dirname(p)                      # .../bin/basalt.exe -> .../bin
         cands += [p, os.path.dirname(p)]                # a root, or its bin folder
     else:
-        cands += list(BASALT_ROOTS)
+        cands += _basalt_folders()
     for r in cands:
         if os.path.isfile(os.path.join(r, "bin", "basalt.exe")):
             return r
@@ -241,6 +377,9 @@ def _resolve_basalt_model(model_arg, root):
     the newest one in <root>/models. -> (path, error)."""
     raw = str(model_arg or (CONN.get("servers") or {}).get("basalt", {}).get("model_file") or "").strip()
     cand = os.path.abspath(raw) if raw else os.path.join(root, "models")
+    if raw and not model_arg and not os.path.exists(cand):
+        print(f"[{TAG}] basalt: {cand} is gone; using the newest pack in {root}\\models", flush=True)
+        cand = os.path.join(root, "models")
     if os.path.isfile(cand):
         if not cand.lower().endswith(".basalt"):
             return "", f"{cand} is not a .basalt pack (basalt serves .basalt files only)."
@@ -256,9 +395,13 @@ def _resolve_basalt_model(model_arg, root):
 
 
 def _basalt_procs(root):
-    """Running processes of THIS basalt install: (pid, role) for the venv
-    python (the server) and bin/basalt*.exe (engine, vision). Matched by full
-    image path, so no other python or program is ever touched."""
+    """Processes of the basalt THIS PACK runs: (pid, role) for the venv python
+    (the server) and bin/basalt*.exe (engine, vision).
+
+    Matched by full image path AND by port. Someone can run a second basalt
+    from the same folder for other work; counting that one as ours read as "two
+    stacked servers" and would have ended both.
+    """
     try:
         import psutil
     except Exception:
@@ -266,13 +409,32 @@ def _basalt_procs(root):
     want = {os.path.normcase(os.path.join(root, ".venv", "Scripts", "python.exe")): "server",
             os.path.normcase(os.path.join(root, "bin", "basalt.exe")): "engine",
             os.path.normcase(os.path.join(root, "bin", "basalt-vision.exe")): "vision"}
-    out = []
+    port = _server_port("basalt")
+    ours, others, parts = [], set(), []
     for p in psutil.process_iter(["pid", "exe"]):
         try:
             role = want.get(os.path.normcase(p.info.get("exe") or ""))
+            if role is None:
+                continue
+            if role != "server":
+                parts.append((p, role))
+                continue
+            argv = p.cmdline()
+            at = next((argv[k + 1] for k, a in enumerate(argv[:-1]) if a == "--port"), "8080")
         except Exception:
-            role = None
-        if role:
+            continue
+        if at == port:
+            ours.append(int(p.info["pid"]))
+        else:
+            others.add(int(p.info["pid"]))
+    out = [(pid, "server") for pid in ours]
+    for p, role in parts:
+        try:
+            above = {q.pid for q in p.parents()}
+        except Exception:
+            continue
+        # no server above it: left over from one that crashed
+        if not above & others:
             out.append((int(p.info["pid"]), role))
     return out
 
@@ -305,6 +467,19 @@ def _stop_basalt():
     return stopped
 
 
+def _basalt_flags(exe):
+    """The engine flags this build lists (`--list-flags`), or None when it cannot say."""
+    import subprocess
+    try:
+        out = subprocess.run([exe, "--list-flags"], capture_output=True, text=True, timeout=15,  # noqa: S603
+                             encoding="utf-8", errors="replace",
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except Exception:
+        return None
+    flags = {w for w in out.stdout.split() if w.startswith("--")}
+    return flags if out.returncode == 0 and flags else None
+
+
 def _start_basalt(model_file=None, ctx_size=None):
     """Spawn the basalt server for the configured pack. -> (ok, message)."""
     import subprocess
@@ -323,15 +498,19 @@ def _start_basalt(model_file=None, ctx_size=None):
     exe = os.path.join(root, "bin", "basalt.exe")
     argv = [py, "-m", "serve.server", "--engine-bin", exe, "--model", model,
             "--host", "127.0.0.1", "--port", _server_port("basalt"),
-            "--max-context", str(ctx), "--kv", "nvfp4", "--drafter", "mtp",
-            # Fast reload for HTC unload/reload cycles: skip the redundant 17.5 GiB
-            # page-locked RAM expert mirror (all experts already fit in 5090 VRAM)
-            # and avoid 64-slot / 4 GiB checkpoint-pool allocation overhead.
-            "--mmap-experts", "--max-running", "4", "--checkpoint-pool-mib", "256",
+            "--max-context", str(ctx), "--kv", "nvfp4", "--max-running", "4",
             # 0.5.7 refuses a bare --vision; dynamic = the encoder waits in RAM and
             # visits the card per picture (docs/models/qwen38-27b.md), no standing VRAM.
             "--vision", "dynamic",
             "--reasoning-effort", "none"]
+    # A build made for one model family refuses the flags of the others and does
+    # not start, so only what it lists is passed.
+    # mmap-experts: skip the 17.5 GiB RAM copy of the experts, for a fast reload.
+    # checkpoint-pool: 256 MiB instead of the 4 GiB default, same reason.
+    takes = _basalt_flags(exe)
+    for flag, value in (("--drafter", "mtp"), ("--mmap-experts", None), ("--checkpoint-pool-mib", "256")):
+        if takes is None or flag in takes:
+            argv += [flag] if value is None else [flag, value]
     logdir = os.path.dirname(exe)
     try:
         err_fh = open(os.path.join(logdir, "server.err"), "ab")
@@ -362,8 +541,8 @@ MAX_CTX_SIZE = 131072
 CTX_SIZE_CHOICES = (16384, 24576, 32768, 49152, 65536, 98304, 131072)
 
 
-def normalize_ctx_size(val, default=DEFAULT_CTX_SIZE):
-    """Parse and clamp context length into `[MIN_CTX_SIZE, MAX_CTX_SIZE]`."""
+def normalize_ctx_size(val, default=DEFAULT_CTX_SIZE, clamp_max=True):
+    """Parse and clamp context length into `[MIN_CTX_SIZE, MAX_CTX_SIZE]` unless `clamp_max=False`."""
     if val in (None, "", "auto"):
         return int(default)
     try:
@@ -372,18 +551,22 @@ def normalize_ctx_size(val, default=DEFAULT_CTX_SIZE):
         return int(default)
     if n <= 0:
         return int(default)
+    if not clamp_max:
+        return max(MIN_CTX_SIZE, n)
     return max(MIN_CTX_SIZE, min(MAX_CTX_SIZE, n))
 
 
-def _server_ctx_size(name=None, ctx_size=None):
+def _server_ctx_size(name=None, ctx_size=None, clamp_max=None):
     """Configured context size for `name`, falling back to global/default."""
+    if clamp_max is None:
+        clamp_max = (_effective_conn_mode(None, name) == "spawn")
     if ctx_size not in (None, ""):
-        return normalize_ctx_size(ctx_size, DEFAULT_CTX_SIZE)
+        return normalize_ctx_size(ctx_size, DEFAULT_CTX_SIZE, clamp_max=clamp_max)
     n = backend_name(name or CONN.get("backend"))
     entry = (CONN.get("servers") or {}).get(n) or {}
     if isinstance(entry, dict) and entry.get("ctx_size") not in (None, ""):
-        return normalize_ctx_size(entry.get("ctx_size"), DEFAULT_CTX_SIZE)
-    return normalize_ctx_size(CONN.get("ctx_size"), DEFAULT_CTX_SIZE)
+        return normalize_ctx_size(entry.get("ctx_size"), DEFAULT_CTX_SIZE, clamp_max=clamp_max)
+    return normalize_ctx_size(CONN.get("ctx_size"), DEFAULT_CTX_SIZE, clamp_max=clamp_max)
 
 
 def _server_exe(name):
@@ -710,6 +893,33 @@ def _server_args(name, model_file=None, ctx_size=None, exe=None):
     return []
 
 
+async def _somebody_home(base, timeout=0.4):
+    """Is anything listening there? Only asked of this computer.
+
+    Windows takes about 2 s to refuse a local connection (it tries again before
+    saying no), and the settings screen asks a stopped server several things in
+    a row: picking another writer looked stuck for 6 s.
+    """
+    import asyncio
+    import socket
+    from urllib.parse import urlsplit
+    if not shares_this_gpu(base):
+        return True
+
+    def knock():
+        # `localhost` is two addresses and the limit counts for each. In a thread:
+        # a render can hold up the event loop longer than the limit.
+        try:
+            u = urlsplit(base)
+            port = u.port or (443 if u.scheme == "https" else 80)
+            socket.create_connection((u.hostname, port), timeout).close()
+            return True
+        except (OSError, ValueError):
+            return False
+
+    return await asyncio.get_running_loop().run_in_executor(None, knock)
+
+
 async def server_running_async(name=None, timeout=3):
     """Is the writer for `name` answering right now? Awaitable, never blocks.
 
@@ -731,14 +941,16 @@ async def server_running_async(name=None, timeout=3):
     base = normalise_base(
         (CONN.get("servers") or {}).get(n, {}).get("server_url")
         or backend_spec(n)["default_base"]) or ""
-    if not base:
+    if not base or _other_at_same_address(n):
         return False
-    url = base.rstrip("/") + "/v1/models"
+    if not await _somebody_home(base):
+        return False
+    url = _endpoint_url(base, "/models")
     try:
         import aiohttp
         async with aiohttp.ClientSession(
                 timeout=aiohttp.ClientTimeout(total=timeout)) as s:
-            async with s.get(url) as r:
+            async with s.get(url, headers=_auth_headers(n, base_url=base)) as r:
                 return 200 <= r.status < 300
     except Exception:
         return False
@@ -802,6 +1014,26 @@ def startup_error(name=None, tail_bytes=65536):
 
 _START_LOCKS = {}
 
+try:
+    import ctypes as _ctypes
+    from ctypes import wintypes as _wintypes
+
+    class PROCESSENTRY32(_ctypes.Structure):
+        _fields_ = [
+            ("dwSize", _wintypes.DWORD),
+            ("cntUsage", _wintypes.DWORD),
+            ("th32ProcessID", _wintypes.DWORD),
+            ("th32DefaultHeapID", _ctypes.POINTER(_ctypes.c_ulong)),
+            ("th32ModuleID", _wintypes.DWORD),
+            ("cntThreads", _wintypes.DWORD),
+            ("th32ParentProcessID", _wintypes.DWORD),
+            ("pcPriClassBase", _ctypes.c_long),
+            ("dwFlags", _wintypes.DWORD),
+            ("szExeFile", _ctypes.c_char * 260),
+        ]
+except Exception:
+    PROCESSENTRY32 = None
+
 
 def find_server_pids(name=None):
     """Return active PIDs for the writer binary (`ninfer-serve.exe`), without spawning shells."""
@@ -816,24 +1048,14 @@ def find_server_pids(name=None):
         return []
     image = os.path.basename(exe or spec_exe).lower()
     pids = []
+    if PROCESSENTRY32 is None:
+        return []
     try:
         import ctypes
         from ctypes import wintypes
 
         TH32CS_SNAPPROCESS = 0x00000002
         INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
-
-        class PROCESSENTRY32(ctypes.Structure):
-            _fields_ = [("dwSize", wintypes.DWORD),
-                        ("cntUsage", wintypes.DWORD),
-                        ("th32ProcessID", wintypes.DWORD),
-                        ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
-                        ("th32ModuleID", wintypes.DWORD),
-                        ("cntThreads", wintypes.DWORD),
-                        ("th32ParentProcessID", wintypes.DWORD),
-                        ("pcPriClassBase", ctypes.c_long),
-                        ("dwFlags", wintypes.DWORD),
-                        ("szExeFile", ctypes.c_char * 260)]
 
         k32 = ctypes.WinDLL("kernel32", use_last_error=True)
         k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
@@ -866,6 +1088,59 @@ def _card_free_gb():
         return torch.cuda.mem_get_info(dev)[0] / 2 ** 30 if dev.type == "cuda" else None
     except Exception:
         return None
+
+
+class LLMError(RuntimeError):
+    """A failure the panel should show verbatim. Messages are written for the
+    person reading them, not for a log -- `routes.py` puts them straight in the
+    status line."""
+
+
+# -- One card, two tenants ---------------------------------------------------
+#
+# A 30B writer and an H3 render do not fit on one card. The render always wins:
+# the writer is put to sleep before it, is refused while it runs, and may come
+# back when the queue is empty. The gate sits where a writer gets LOADED, not
+# where a feature asks for one, so no caller can forget it.
+_LAST_WRITER = [""]
+_ASLEEP = set()     # backends put to sleep for a render and not woken since
+
+
+class RenderBusy(LLMError):
+    """The writer may not load now; the same request works after the render."""
+
+
+RENDER_BUSY = ("A render is using the graphics card, so the writer is asleep. "
+               "It can answer when the render is done.")
+
+
+def render_running():
+    """Is ComfyUI working, or about to?"""
+    try:
+        import server as _srv
+        pq = getattr(getattr(_srv, "PromptServer", None), "instance", None)
+        pq = getattr(pq, "prompt_queue", None)
+        return bool(getattr(pq, "currently_running", None) or getattr(pq, "queue", None))
+    except Exception:
+        return False
+
+
+def render_blocks(name=None):
+    """True while loading this backend's model would take the card from a render."""
+    n = backend_name(name or CONN.get("backend"))
+    spec = backend_spec(n)
+    url = (CONN.get("servers") or {}).get(n, {}).get("server_url") or spec["default_base"]
+    # unload_on_run off is how someone with a second card says both fit.
+    return bool(spec.get("local_vram", True) and CONN.get("unload_on_run", True)
+                and shares_this_gpu(url) and render_running())
+
+
+def fell_asleep(name=None):
+    _ASLEEP.add(backend_name(name or CONN.get("backend")))
+
+
+def is_asleep(name=None):
+    return backend_name(name or CONN.get("backend")) in _ASLEEP
 
 
 def free_comfy_vram_if_idle():
@@ -917,13 +1192,19 @@ async def start_process_async(model_file=None, name=None, ctx_size=None):
     async with lock:
         if await server_running_async(n):
             return True, f"{backend_spec(n)['label']} is already running."
+        if render_blocks(n):
+            return False, RENDER_BUSY
+        if _effective_conn_mode(None, n) == "spawn":
+            taken = await loop.run_in_executor(None, make_room, n)
+            if taken:
+                return False, taken
         pids = find_server_pids(n)
         if len(pids) == 1:
             return True, f"{backend_spec(n)['label']} is already loading (pid {pids[0]}); waiting for it to listen."
         if len(pids) >= 2:
             print(f"[{TAG}] detected {len(pids)} stacked {n} processes ({pids}); stopping before clean start", flush=True)
             await loop.run_in_executor(None, stop_process, n)
-        if can_start(n) and shares_this_gpu((CONN.get("servers") or {}).get(n, {}).get("server_url") or backend_spec(n)["default_base"]):
+        if _effective_conn_mode(None, n) == "spawn" and shares_this_gpu((CONN.get("servers") or {}).get(n, {}).get("server_url") or backend_spec(n)["default_base"]):
             await loop.run_in_executor(None, free_comfy_vram_if_idle)
         return start_process(model_file=model_file, name=n, already_checked=True, ctx_size=ctx_size)
 
@@ -933,8 +1214,18 @@ def start_process(model_file=None, name=None, already_checked=False, ctx_size=No
     import os
     import subprocess
     n = backend_name(name or CONN.get("backend"))
+    if backend_spec(n).get("attach_only"):
+        return False, (f"{backend_spec(n)['label']} is not running, and this pack does not "
+                       f"start it. Start it yourself, then press Test.")
+    if _effective_conn_mode(None, n) == "attach":
+        return False, (f"{backend_spec(n)['label']} is not running. It is set to \"I run it "
+                       f"myself\", so this pack will not start it. Start it, or pick \"HTC "
+                       f"runs it\" in Setup.")
     if not already_checked and server_running(n):
         return True, f"{backend_spec(n)['label']} is already running."
+    if render_blocks(n):
+        return False, RENDER_BUSY
+    _ASLEEP.discard(n)
     pids = find_server_pids(n)
     if len(pids) == 1:
         return True, f"{backend_spec(n)['label']} is already loading (pid {pids[0]}); waiting for it to listen."
@@ -1051,26 +1342,15 @@ def stop_process(name=None):
     # the extension: tasklist reported "ninfer-serve.exe" and the first
     # version matched a bare stem, so it silently stopped nothing.
     image = os.path.basename(exe or spec_exe).lower()
+    if PROCESSENTRY32 is None:
+        return 0
     try:
         import ctypes
-        from ctypes import wintypes
 
         TH32CS_SNAPPROCESS = 0x00000002
         SYNCHRONIZE = 0x00100000
         PROCESS_TERMINATE = 0x0001
         INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
-
-        class PROCESSENTRY32(ctypes.Structure):
-            _fields_ = [("dwSize", wintypes.DWORD),
-                        ("cntUsage", wintypes.DWORD),
-                        ("th32ProcessID", wintypes.DWORD),
-                        ("th32DefaultHeapID", ctypes.POINTER(ctypes.c_ulong)),
-                        ("th32ModuleID", wintypes.DWORD),
-                        ("cntThreads", wintypes.DWORD),
-                        ("th32ParentProcessID", wintypes.DWORD),
-                        ("pcPriClassBase", ctypes.c_long),
-                        ("dwFlags", wintypes.DWORD),
-                        ("szExeFile", ctypes.c_char * 260)]
 
         k32 = ctypes.WinDLL("kernel32", use_last_error=True)
         snap = k32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
@@ -1137,8 +1417,51 @@ MAX_TOKENS = 12288
 
 CONN_FILE = "htc_llm.json"
 
-CONN = {
+# Two jobs, two writers when the user wants it: the control centre reads a lot
+# (long context), the Scribe answers short questions fast. `job("scribe")` makes
+# every read of the settings below answer for the Scribe's writer, so no function
+# needs a second argument for it. Writes always go to the main writer.
+_JOB = contextvars.ContextVar("htc_writer_job", default="")
+
+
+@contextlib.contextmanager
+def job(name):
+    token = _JOB.set(str(name or ""))
+    try:
+        yield
+    finally:
+        _JOB.reset(token)
+
+
+class _Settings(dict):
+    def _own(self):
+        name = dict.get(self, "scribe_backend") if _JOB.get() == "scribe" else ""
+        if not name or name not in BACKENDS or name == dict.get(self, "backend"):
+            return {}
+        spec = BACKENDS[name]
+        pair = (dict.get(self, "servers") or {}).get(name) or {}
+        return {"backend": name, "server_url": pair.get("server_url") or spec["default_base"],
+                "model": str(pair.get("model") or ""), "ctx_size": pair.get("ctx_size") or DEFAULT_CTX_SIZE,
+                "conn_mode": pair.get("conn_mode") or "",
+                "api_key_ref": pair.get("api_key_ref") or spec.get("default_api_key_ref") or ""}
+
+    def get(self, key, default=None):
+        own = self._own()
+        return own[key] if key in own else dict.get(self, key, default)
+
+    def __getitem__(self, key):
+        own = self._own()
+        return own[key] if key in own else dict.__getitem__(self, key)
+
+
+CONN = _Settings({
     "backend": "lmstudio",
+    # Who owns the server process of the ACTIVE backend: "spawn" (this pack
+    # starts it and stops it for a render) or "attach" (the user does both).
+    # Kept per backend in `servers`; this is a mirror. See _effective_conn_mode.
+    "conn_mode": "attach",
+    # Reference to credential ("env:VAR_NAME"), never a plaintext secret.
+    "api_key_ref": "",
     # Address and model are PER BACKEND. One shared pair is what makes a
     # second server a nuisance rather than a choice: you switch to nInfer, and
     # either it inherits ":1234" and answers nothing, or you retype the address
@@ -1164,19 +1487,138 @@ CONN = {
     # that safe rather than merely convenient. See `free_for_render`.
     "keep_warm": True,
     "unload_on_run": True,
+    # After a render: False = wake when somebody needs it, True = always.
+    "wake_after_run": False,
+    # "" = the Scribe uses the same writer as everything else.
+    "scribe_backend": "",
     # Seconds to wait after evicting, before a diffusion model loads. The
     # unload endpoint returns when the server drops its reference, not when the
     # driver has released the allocation, and on a slower card those are not
     # the same instant. Settable because 5 is a guess about someone else's
     # hardware; skipped entirely when nothing was actually unloaded.
     "vram_settle_s": 5.0,
-}
+})
 _CONN_KEYS = tuple(CONN)
 
 
 def _conn_path():
     import os
     return os.path.join(os.path.dirname(os.path.abspath(__file__)), CONN_FILE)
+
+
+def _secrets_path():
+    import os
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), SECRETS_FILE)
+
+
+def resolve_api_key(ref=""):
+    """The key a reference such as `env:OPENAI_API_KEY` names, or "".
+
+    Keys live in `htc_secrets.json` beside this file: git-ignored, never in a
+    workflow, never sent back to the panel. The process environment is NOT read,
+    whatever the `env:` prefix suggests: a pack that reads it looks like one
+    that harvests it (tools/check_publish.py).
+    """
+    name = str(ref or "").strip()
+    if name.lower().startswith("env:"):
+        name = name[4:].strip()
+    return str(_read_secrets().get(name) or "").strip() if name else ""
+
+
+def _read_secrets():
+    try:
+        with open(_secrets_path(), encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return data["env"] if isinstance(data.get("env"), dict) else data
+
+
+def key_ref_for(backend_id=None):
+    """The name a backend's key is stored under."""
+    n = backend_name(backend_id or CONN.get("backend"))
+    entry = (CONN.get("servers") or {}).get(n) or {}
+    return str(entry.get("api_key_ref") or backend_spec(n).get("default_api_key_ref")
+               or f"env:HTC_{n.upper()}_KEY").strip()
+
+
+def set_api_key(backend_id, key):
+    """Store (or, when blank, forget) one backend's key on this machine."""
+    ref = key_ref_for(backend_id)
+    name = ref[4:].strip() if ref.lower().startswith("env:") else ref
+    keys = dict(_read_secrets())
+    key = str(key or "").strip()
+    if key:
+        keys[name] = key
+    else:
+        keys.pop(name, None)
+    path = _secrets_path()
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"env": keys}, fh, indent=2)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+
+def _effective_conn_mode(mode=None, backend_id=None):
+    """"spawn" or "attach" for one backend. `mode` overrides what is saved.
+
+    A backend this pack has no program for is always "attach". One it can start
+    is "spawn" until the user says otherwise: that is how it worked before the
+    choice existed, and a settings file from then has no key to read. Reading
+    the absence as "attach" would leave a 30B resident under every render.
+    """
+    n = backend_name(backend_id or CONN.get("backend"))
+    if backend_spec(n).get("attach_only") or not can_start(n):
+        return "attach"
+    if mode in (None, ""):
+        entry = (CONN.get("servers") or {}).get(n) or {}
+        mode = entry.get("conn_mode") if isinstance(entry, dict) else ""
+    return "attach" if str(mode or "").strip().lower() == "attach" else "spawn"
+
+
+def _api_format_for(base_url=None, backend_id=None):
+    b = str(backend_id or CONN.get("backend") or "").strip().lower()
+    if b in BACKENDS:
+        return BACKENDS[b].get("api_format", "openai")
+    low_url = str(base_url or "").lower()
+    if "anthropic.com" in low_url:
+        return "anthropic"
+    return "openai"
+
+
+def _auth_headers(backend_id=None, base_url=None):
+    """The headers that carry this backend's key, or {}.
+
+    The key goes to the address saved for ITS backend (or that provider's own
+    address) and nowhere else, so a mistyped or swapped URL is never handed
+    another provider's key.
+    """
+    n = backend_name(backend_id or CONN.get("backend"))
+    key = resolve_api_key(key_ref_for(n))
+    if not key:
+        return {}
+    if base_url:
+        entry = (CONN.get("servers") or {}).get(n) or {}
+        mine = {_host_of(entry.get("server_url")), _host_of(backend_spec(n)["default_base"])}
+        if n == backend_name(CONN.get("backend")):
+            mine.add(_host_of(CONN.get("server_url")))
+        if _host_of(base_url) not in mine - {""}:
+            return {}
+    if _api_format_for(backend_id=n) == "anthropic":
+        return {"x-api-key": key, "anthropic-version": "2023-06-01"}
+    return {"Authorization": f"Bearer {key}"}
+
+
+def _host_of(url):
+    try:
+        u = urllib.parse.urlparse(normalise_base(url))
+        return f"{u.scheme}://{u.netloc}".lower() if u.netloc else ""
+    except ValueError:
+        return ""
 
 
 _HEALED = set()
@@ -1235,8 +1677,20 @@ def _heal_copied_banks(servers):
 
 
 def load_conn():
-    """Read the saved settings. A missing or broken file is not an error --
-    the defaults are a working LM Studio install."""
+    """Read the saved settings, answered for the current job's writer.
+
+    The reading itself always happens as the main writer. Read as the Scribe it
+    wrote the Scribe's backend over the main one in memory, and from then on the
+    main model was never put to sleep for anything.
+    """
+    with job(""):
+        _read_conn()
+    return {**CONN, **CONN._own()}
+
+
+def _read_conn():
+    """A missing or broken file is not an error -- the defaults are a working
+    LM Studio install."""
     import os
     path = _conn_path()
     saved = {}
@@ -1289,6 +1743,9 @@ def load_conn():
     servers = CONN.get("servers")
     if not isinstance(servers, dict):
         servers = {}
+    for _sname, _sentry in list(servers.items()):
+        if isinstance(_sentry, dict) and "api_key" in _sentry:
+            _sentry.pop("api_key", None)
     # Before the seeding, so a healed backend cannot be re-seeded straight back
     # into the same wrong pair from the flat keys.
     servers = _heal_copied_banks(servers)
@@ -1298,6 +1755,7 @@ def load_conn():
                          "model": CONN.get("model") or ""}
     CONN["servers"] = servers
     CONN["backend"] = name
+    CONN["conn_mode"] = _effective_conn_mode(None, name)
     spec = backend_spec(name)
     pair = servers.get(name) or {}
     url = normalise_base(pair.get("server_url")) or spec["default_base"]
@@ -1306,11 +1764,62 @@ def load_conn():
     # name that server has never heard of, and the failure reads as "the server
     # is down" rather than "that model is not loaded here".
     CONN["model"] = str(pair.get("model") or "").strip()
-    CONN["ctx_size"] = _server_ctx_size(name)
-    return dict(CONN)
+    CONN["api_key_ref"] = str(pair.get("api_key_ref") or spec.get("default_api_key_ref") or "").strip()
+    CONN["ctx_size"] = _server_ctx_size(name, clamp_max=(CONN["conn_mode"] == "spawn"))
 
 
-def _merge_servers(current, patch):
+def writers_in_use():
+    """The backends that may sit on the card: the main one, and the Scribe's."""
+    with job(""):
+        main = backend_name(CONN.get("backend"))
+    with job("scribe"):
+        second = backend_name(CONN.get("backend"))
+    return [main] if second == main else [main, second]
+
+
+def _address(name):
+    return (normalise_base((CONN.get("servers") or {}).get(name, {}).get("server_url"))
+            or backend_spec(name)["default_base"])
+
+
+def _other_at_same_address(name):
+    """The other writer, when it is the one answering at the address they share.
+
+    nInfer and basalt both default to :8080, so "something answers there" does
+    not mean this writer runs.
+    """
+    for other in writers_in_use():
+        if (other != name and _address(other) == _address(name)
+                and find_server_pids(other) and not find_server_pids(name)):
+            return other
+    return ""
+
+
+def make_room(name):
+    """Two local writers do not fit on one card either. -> "" or why it is taken."""
+    for other in writers_in_use():
+        if other == name or not shares_this_gpu(_address(other)) or not shares_this_gpu(_address(name)):
+            continue
+        spec = backend_spec(other)
+        if not spec.get("local_vram", True) or not backend_spec(name).get("local_vram", True):
+            continue
+        if can_start(other) and find_server_pids(other):
+            if _effective_conn_mode(None, other) == "attach":
+                return (f"{spec['label']} is using the graphics card, and you run it yourself. Close it, "
+                        f"or pick \"HTC runs it\" for it in Write > Setup.")
+            stop_process(other)
+            print(f"[{TAG}] {spec['label']} sleeps while {backend_spec(name)['label']} works", flush=True)
+        elif spec.get("evictable", True) and not can_start(other):
+            with job("" if other == writers_in_use()[0] else "scribe"):
+                n, note = _run_coro(lambda: unload_all(CONN.get("server_url"), CONN.get("model") or ""))
+            if n:
+                print(f"[{TAG}] {spec['label']} sleeps while {backend_spec(name)['label']} works", flush=True)
+            elif "busy" in note:
+                return f"{spec['label']} is answering something else right now. Try again when it is done."
+    return ""
+
+
+def _merge_servers(current, patch, clamp_max=True):
     """Merge a `servers` patch one backend at a time.
 
     Only the keys the panel actually sends are touched, and a BLANK string is a
@@ -1325,9 +1834,13 @@ def _merge_servers(current, patch):
         if not isinstance(entry, dict):
             continue
         keep = dict(out.get(name) or {})
+        keep.pop("api_key", None)
+        entry_clamp = False if str(entry.get("conn_mode") or "").strip().lower() == "attach" else clamp_max
         for k, v in entry.items():
+            if k == "api_key":
+                continue
             if k == "ctx_size":
-                keep[k] = normalize_ctx_size(v, DEFAULT_CTX_SIZE)
+                keep[k] = normalize_ctx_size(v, DEFAULT_CTX_SIZE, clamp_max=entry_clamp)
             elif isinstance(v, str):
                 keep[k] = v.strip()
             else:
@@ -1339,48 +1852,72 @@ def _merge_servers(current, patch):
 def save_conn(patch):
     """Merge and persist. Blank strings are SKIPPED, not stored.
 
-    PromptMasterLD does the same, and for a reason worth inheriting: a settings
-    panel that posts before its model dropdown has populated would otherwise
-    write an empty model over a working one, and the next generate fails with
-    "no model is selected" on a box the user never touched.
+    Plaintext `api_key` fields are stripped and never persisted; store `api_key_ref`
+    (`env:VAR_NAME`) instead.
     """
-    # The outgoing pair, captured BEFORE any key below runs. `_CONN_KEYS` is in
-    # declaration order and `backend` comes first, so banking inside that branch
-    # stored the pre-patch URL and then the flat keys moved on without
-    # re-banking -- which is how the first backend lost its address on the way
-    # to the second and switching back found nothing.
+    patch = dict(patch) if isinstance(patch, dict) else {}
+    patch.pop("api_key", None)
+    if _JOB.get():
+        # The Scribe's own settings panel: "backend" there means its writer, and
+        # an address or model belongs to that writer, not to the main one.
+        pick = backend_name(patch.pop("backend")) if patch.get("backend") else ""
+        with job(""):
+            if pick:
+                CONN["scribe_backend"] = "" if pick == backend_name(CONN.get("backend")) else pick
+        own = CONN._own()
+        if own:
+            mine = {k: patch.pop(k) for k in ("server_url", "model", "ctx_size", "conn_mode", "api_key_ref") if k in patch}
+            mine = {k: v for k, v in mine.items() if str(v or "").strip() or k == "model"}
+            if "server_url" in mine:
+                mine["server_url"] = normalise_base(mine["server_url"])
+            servers = dict(CONN["servers"])
+            servers[own["backend"]] = {**(servers.get(own["backend"]) or {}), **mine,
+                                       **((patch.pop("servers", None) or {}).get(own["backend"]) or {})}
+            CONN["servers"] = servers
+        with job(""):
+            out = save_conn(patch)
+        return {**out, **CONN._own(), "backend_label": backend_spec(CONN.get("backend"))["label"]}
+
     prev_name = backend_name(CONN.get("backend"))
     prev_url = normalise_base(CONN.get("server_url"))
     prev_model = str(CONN.get("model") or "").strip()
-    prev_ctx = _server_ctx_size(prev_name)
+    prev_key_ref = str(CONN.get("api_key_ref") or "").strip()
+    prev_clamp = (_effective_conn_mode(None, prev_name) == "spawn")
+    prev_ctx = _server_ctx_size(prev_name, clamp_max=prev_clamp)
+
+    next_name = backend_name(patch["backend"]) if "backend" in patch else prev_name
+    eff_mode = _effective_conn_mode(patch.get("conn_mode"), next_name)
+    clamp_max = (eff_mode == "spawn")
     servers = CONN.get("servers") if isinstance(CONN.get("servers"), dict) else {}
 
     for k in _CONN_KEYS:
         if k not in patch:
             continue
         v = patch[k]
-        if isinstance(v, str) and not v.strip() and k not in ("model",):
+        if isinstance(v, str) and not v.strip() and k not in ("model", "api_key_ref", "scribe_backend"):
             continue
         if k == "backend":
             v = backend_name(v)
+        elif k == "scribe_backend":
+            v = str(v or "") if v in BACKENDS else ""
+        elif k == "conn_mode":
+            v = eff_mode
+        elif k == "api_key_ref":
+            v = str(v or "").strip()
         elif k == "servers":
-                # MERGE, not replace. The panel posts one backend's entry at a
-                # time, so an assignment would drop the other backends' saved
-                # paths -- a user who set nInfer's model file, switched to LM
-                # Studio, and switched back would find it gone.
-                v = _merge_servers(CONN["servers"], v)
+            v = _merge_servers(CONN["servers"], v, clamp_max=clamp_max)
         elif k == "server_url":
             v = normalise_base(v)
             if not v:
                 continue
         elif k == "ctx_size":
-            v = normalize_ctx_size(v, DEFAULT_CTX_SIZE)
+            v = normalize_ctx_size(v, DEFAULT_CTX_SIZE, clamp_max=clamp_max)
         elif k == "temperature":
             try:
                 v = max(0.0, min(2.0, float(v)))
             except (TypeError, ValueError):
                 continue
-        elif k in ("keep_warm", "unload_on_run"):
+        elif k in ("keep_warm", "unload_on_run", "wake_after_run"):
             v = bool(v)
         elif k == "vram_settle_s":
             try:
@@ -1413,41 +1950,55 @@ def save_conn(patch):
     # entry, so the model came back blank.
     name = backend_name(CONN.get("backend"))
     spec = backend_spec(name)
+    if patch.get("conn_mode") and can_start(name):
+        servers[name] = dict(servers.get(name) or {}, conn_mode=eff_mode)
+        CONN["servers"] = servers
+    eff_mode = _effective_conn_mode(None, name)
+    clamp_max = (eff_mode == "spawn")
     switched = "backend" in patch and name != prev_name
     if switched:
         servers[prev_name] = dict(servers.get(prev_name) or {}, **{
-            "server_url": prev_url, "model": prev_model, "ctx_size": prev_ctx})
+            "server_url": prev_url, "model": prev_model,
+            "ctx_size": prev_ctx, "api_key_ref": prev_key_ref})
+        servers[prev_name].pop("api_key", None)
     if switched and not normalise_base(patch.get("server_url")) \
             and not str(patch.get("model") or "").strip():
         banked = servers.get(name) or {}
         CONN["server_url"] = (normalise_base(banked.get("server_url"))
                               or spec["default_base"])
         CONN["model"] = str(banked.get("model") or "").strip()
-        CONN["ctx_size"] = normalize_ctx_size(banked.get("ctx_size"), DEFAULT_CTX_SIZE)
+        if "ctx_size" not in patch:
+            CONN["ctx_size"] = normalize_ctx_size(banked.get("ctx_size"), DEFAULT_CTX_SIZE, clamp_max=clamp_max)
+        if "api_key_ref" not in patch:
+            CONN["api_key_ref"] = str(banked.get("api_key_ref") or spec.get("default_api_key_ref") or "").strip()
 
     # Mirror the active backend's pair onto the flat keys, and remember it under
-    # its own name, so each backend keeps its own address and model.
+    # its own name, so each backend keeps its own address, model, and key ref.
     url = normalise_base(CONN.get("server_url")) or spec["default_base"]
     model = str(CONN.get("model") or "").strip()
+    key_ref = str(CONN.get("api_key_ref") or "").strip()
     srv_patch_ctx = (
         (patch.get("servers") or {}).get(name, {}).get("ctx_size")
         if isinstance(patch.get("servers"), dict) and isinstance((patch.get("servers") or {}).get(name), dict)
         else None
     )
-    if "ctx_size" in patch and not switched and srv_patch_ctx is None:
-        ctx = normalize_ctx_size(CONN.get("ctx_size"), DEFAULT_CTX_SIZE)
+    if "ctx_size" in patch and srv_patch_ctx is None:
+        ctx = normalize_ctx_size(CONN.get("ctx_size"), DEFAULT_CTX_SIZE, clamp_max=clamp_max)
     else:
-        ctx = _server_ctx_size(name)
+        ctx = _server_ctx_size(name, clamp_max=clamp_max)
+    pair_update = {"server_url": url, "model": model, "ctx_size": ctx, "api_key_ref": key_ref}
     if not switched:
-        servers[prev_name] = dict(servers.get(prev_name) or {}, **{
-            "server_url": url, "model": model, "ctx_size": ctx})
+        servers[prev_name] = dict(servers.get(prev_name) or {}, **pair_update)
+        servers[prev_name].pop("api_key", None)
     else:
-        servers[name] = dict(servers.get(name) or {}, **{
-            "server_url": url, "model": model, "ctx_size": ctx})
+        servers[name] = dict(servers.get(name) or {}, **pair_update)
+        servers[name].pop("api_key", None)
     CONN["servers"] = servers
     CONN["backend"] = name
+    CONN["conn_mode"] = eff_mode
     CONN["server_url"] = url
     CONN["model"] = model
+    CONN["api_key_ref"] = key_ref
     CONN["ctx_size"] = ctx
 
     out = dict(CONN)
@@ -1456,8 +2007,21 @@ def save_conn(patch):
     # a red field on a backend where empty is the normal state.
     out["backend_label"] = spec["label"]
     out["model_optional"] = bool(spec["model_optional"])
-    out["backends"] = [{"id": k, "label": v["label"]}
-                       for k, v in BACKENDS.items()]
+    out["api_format"] = spec.get("api_format", "openai")
+    out["local_vram"] = bool(spec.get("local_vram", True))
+    out["evictable"] = bool(spec.get("evictable", True))
+    out["attach_only"] = bool(spec.get("attach_only", False))
+    out["backends"] = [{
+        "id": k,
+        "label": v["label"],
+        "default_base": v["default_base"],
+        "attach_only": bool(v.get("attach_only", False)),
+        "local_vram": bool(v.get("local_vram", True)),
+        "evictable": bool(v.get("evictable", True)),
+        "api_format": v.get("api_format", "openai"),
+        "key_set": bool(resolve_api_key(key_ref_for(k))),
+        "program": can_start(k),
+    } for k, v in BACKENDS.items()]
     # Whether it reached disk is the caller's business. A read-only or
     # root-owned custom_nodes -- a system-wide ComfyUI, any container image --
     # used to fail here, print to a console nobody was reading, and answer the
@@ -1472,12 +2036,6 @@ def save_conn(patch):
         print(f"[{TAG}] could not save {CONN_FILE}: {exc}", flush=True)
         out["saved"], out["save_error"] = False, str(exc)
     return out
-
-
-class LLMError(RuntimeError):
-    """A failure the panel should show verbatim. Messages are written for the
-    person reading them, not for a log -- `routes.py` puts them straight in the
-    status line."""
 
 
 def _start_hint():
@@ -1628,30 +2186,48 @@ def _active_base():
 
 
 def normalise_base(url):
-    """Store the server root, never the `/v1` suffix.
+    """Store the server root or versioned API prefix, never a trailing slash.
 
-    `cpld_conn.json` in PromptMasterLD stores `http://127.0.0.1:1234` and
-    appends the rest in code, so a URL can be copied between the two packs
-    without editing. People also paste the `/v1` form because that is what LM
-    Studio's own UI shows them, so accept both and keep one.
+    Strips bare `/v1` at host root for parity with `htc_llm.json`, while
+    preserving multi-segment versioned paths such as `/v1beta/openai` or
+    `/api/v1` so Gemini/OpenRouter endpoints are never mangled.
     """
     url = (url or "").strip().rstrip("/")
     if not url:
         return ""
-    if url.endswith("/v1"):
-        url = url[:-3].rstrip("/")
     if "://" not in url:
         url = "http://" + url
+    parsed = urllib.parse.urlparse(url)
+    if parsed.path.rstrip("/") == "/v1":
+        url = urllib.parse.urlunparse(parsed._replace(path="")).rstrip("/")
     return url
 
 
-async def _post(session, url, body, timeout):
+def _endpoint_url(base_url, path):
+    """Join `base_url` with an API endpoint path without doubly appending `/v1`."""
+    base = normalise_base(base_url)
+    if not base:
+        return ""
+    p = "/" + str(path or "").lstrip("/")
+    if p.startswith("/v1/"):
+        p = p[3:]
+    parsed_path = (urllib.parse.urlparse(base).path or "").rstrip("/")
+    has_version = any(
+        parsed_path == seg or parsed_path.endswith(seg)
+        for seg in ("/v1", "/v2", "/v1beta", "/v1beta/openai", "/api/v1", "/openai")
+    ) or bool(re.search(r"/v\d+(?:beta|alpha)?(?:/openai)?$", parsed_path))
+    if has_version:
+        return base.rstrip("/") + p
+    return base.rstrip("/") + "/v1" + p
+
+
+async def _post(session, url, body, timeout, headers=None):
     """POST JSON, return the decoded object. Raises LLMError, never aiohttp's."""
     import aiohttp
 
     try:
         async with session.post(
-            url, json=body,
+            url, json=body, headers=headers or None,
             timeout=aiohttp.ClientTimeout(total=timeout),
         ) as resp:
             text = await resp.text()
@@ -1715,14 +2291,8 @@ async def _post(session, url, body, timeout):
         raise LLMError(f"request failed: {exc}") from exc
 
 
-async def models(base_url):
+async def models(base_url, *, backend_id=None):
     """Model ids the server offers, each flagged with whether it is LOADED.
-
-    `/v1/models` lists what is *installed*, not what is in memory, so a
-    dropdown built from it happily offers a model that answers the next request
-    with `HTTP 400: Model unloaded by user or API request`. LM Studio's native
-    `/api/v0/models` carries a `state` field, so it is asked first and the
-    OpenAI route is the fallback for servers that have no such thing.
 
     Returns `[]` rather than raising. A missing model list must never block the
     settings panel -- the user needs it open to fix the URL that is the reason
@@ -1733,10 +2303,14 @@ async def models(base_url):
     base = normalise_base(base_url)
     if not base:
         return []
+    if not await _somebody_home(base):
+        return []
+    spec = backend_spec(backend_id or CONN.get("backend"))
+    hdrs = _auth_headers(backend_id=backend_id, base_url=base)
 
-    async def _get(session, path, timeout=LIST_TIMEOUT):
+    async def _get(session, url, timeout=LIST_TIMEOUT):
         async with session.get(
-            base + path, timeout=aiohttp.ClientTimeout(total=timeout),
+            url, headers=hdrs or None, timeout=aiohttp.ClientTimeout(total=timeout),
         ) as resp:
             if resp.status >= 400:
                 return None
@@ -1745,10 +2319,11 @@ async def models(base_url):
     try:
         async with aiohttp.ClientSession() as session:
             native = None
-            try:
-                native = await _get(session, "/api/v0/models")
-            except Exception:
-                native = None
+            if shares_this_gpu(base) and spec.get("local_vram", True):
+                try:
+                    native = await _get(session, base.rstrip("/") + "/api/v0/models")
+                except Exception:
+                    native = None
             if native is None:
                 _CTX_NO_NATIVE.add(base)
             if native is not None:
@@ -1773,9 +2348,15 @@ async def models(base_url):
                     # without a wait should be the one the eye lands on.
                     return sorted(out, key=lambda r: (not r["loaded"], r["id"]))
 
-            data = await _get(session, "/v1/models")
+            data = await _get(session, _endpoint_url(base, "/models")
+                              + ("?limit=100" if _api_format_for(backend_id=backend_id) == "anthropic" else ""))
             if not data:
                 return []
+            state = None
+            if _is_basalt():
+                health = await _get(session, base + "/health")
+                if isinstance(health, dict) and isinstance(health.get("loaded"), bool):
+                    state = health["loaded"]
     except Exception as exc:
         # Nothing listening is the normal state of this pack before Start, and
         # the panel calls this route on mount. It printed
@@ -1802,11 +2383,205 @@ async def models(base_url):
         mid = (row or {}).get("id")
         if mid:
             # No state information on this route, so nothing is claimed.
-            seen.append({"id": str(mid), "loaded": None})
+            seen.append({"id": str(mid), "loaded": state})
     return sorted(seen, key=lambda r: r["id"])
 
 
+async def _probe_json(session, url, timeout=0.6):
+    import aiohttp
+    try:
+        async with session.get(url, timeout=aiohttp.ClientTimeout(total=timeout)) as resp:
+            txt = await resp.text()
+            try:
+                data = json.loads(txt)
+            except Exception:
+                data = None
+            return resp.status, data, txt
+    except Exception:
+        return 0, None, ""
+
+
+async def scan_local_ports_async(timeout=0.6):
+    """Concurrently probe known local LLM ports with shared-port disambiguation.
+
+    Probes 8080 (basalt/ninfer/unsloth), 1234 (lmstudio), 8000 (unsloth/vllm),
+    11434 (ollama), and 30000 (vllm/sglang) with a 0.6s per-port timeout.
+    """
+    import asyncio
+    import aiohttp
+
+    targets = [
+        (8080, "ninfer", "nInfer / basalt"),
+        (8081, "unsloth", "llama.cpp"),
+        (1234, "lmstudio", "LM Studio"),
+        (8000, "unsloth", "Unsloth / vLLM"),
+        (11434, "ollama", "Ollama"),
+        (30000, "vllm", "vLLM / SGLang"),
+    ]
+
+    async def _probe_one(session, port, default_id, default_name):
+        base = f"http://127.0.0.1:{port}"
+        st, data, _ = await _probe_json(session, f"{base}/v1/models", timeout=timeout)
+        rows = (data.get("data") or []) if isinstance(data, dict) else []
+        model_ids = [str(r.get("id") or "") for r in rows if isinstance(r, dict) and r.get("id")]
+        owned = " ".join(str(r.get("owned_by") or "") for r in rows if isinstance(r, dict)).lower()
+        joined_ids = " ".join(model_ids).lower()
+
+        up = 200 <= st < 300
+        bid = default_id
+        name = default_name
+        caps = ["openai"]
+
+        if not up and port == 11434:
+            ost, odata, _ = await _probe_json(session, f"{base}/api/tags", timeout=timeout)
+            if 200 <= ost < 300:
+                up = True
+                orows = (odata.get("models") or []) if isinstance(odata, dict) else []
+                model_ids = [str(r.get("name") or r.get("model") or "") for r in orows if isinstance(r, dict)]
+                model_ids = [m for m in model_ids if m]
+                caps.append("ollama_keep_alive")
+
+        if up and port in (8080, 8081):
+            # Disambiguate basalt vs ninfer vs unsloth/llama.cpp on :8080.
+            is_basalt = any(k in joined_ids or k in owned for k in (".basalt", "basalt", "nvfp4"))
+            if not is_basalt:
+                hst, hdata, htxt = await _probe_json(session, f"{base}/health", timeout=timeout)
+                if 200 <= hst < 300 and ("basalt" in htxt.lower() or (isinstance(hdata, dict) and "basalt" in str(hdata).lower())):
+                    is_basalt = True
+            if not is_basalt:
+                ust, _, _ = await _probe_json(session, f"{base}/v1/unload", timeout=timeout)
+                if ust in (200, 405, 409):
+                    is_basalt = True
+            if is_basalt and ".ninfer" not in joined_ids:
+                bid = "basalt" if port == 8080 else "basalt_own"
+                name = "basalt"
+                caps.append("evictable:/v1/unload")
+            elif "llamacpp" in owned or "unsloth" in owned or "gguf" in joined_ids:
+                bid = "unsloth"
+                name = "Unsloth / llama.cpp"
+            else:
+                bid = "ninfer"
+                name = "nInfer"
+
+        elif up and port == 8000:
+            # Disambiguate vLLM vs Unsloth/llama.cpp on :8000.
+            is_vllm = "vllm" in owned or "vllm" in joined_ids
+            if not is_vllm:
+                vst, vdata, vtxt = await _probe_json(session, f"{base}/version", timeout=timeout)
+                if 200 <= vst < 300 and ("vllm" in vtxt.lower() or (isinstance(vdata, dict) and "version" in vdata)):
+                    is_vllm = True
+            if is_vllm:
+                bid = "vllm"
+                name = "vLLM"
+            else:
+                bid = "unsloth"
+                name = "Unsloth / llama.cpp"
+
+        elif up and port == 1234:
+            bid = "lmstudio"
+            name = "LM Studio"
+            caps.append("evictable:lmstudio")
+
+        elif up and port == 11434:
+            bid = "ollama"
+            name = "Ollama"
+            if "ollama_keep_alive" not in caps:
+                caps.append("ollama_keep_alive")
+
+        elif up and port == 30000:
+            bid = "vllm"
+            name = "vLLM / SGLang"
+
+        return {
+            "id": bid,
+            "name": name,
+            "port": port,
+            "up": bool(up),
+            "model": model_ids[0] if model_ids else "",
+            "models": model_ids,
+            "caps": caps,
+            "base_url": base,
+        }
+
+    async with aiohttp.ClientSession() as session:
+        results = await asyncio.gather(
+            *(_probe_one(session, p, bid, lbl) for p, bid, lbl in targets),
+            return_exceptions=True,
+        )
+    out = []
+    for res in results:
+        if isinstance(res, dict):
+            out.append(res)
+    out.sort(key=lambda r: (not r["up"], r["port"]))
+    return out
+
+
+# What a hosted API turned out not to accept, per (address, model): learned from
+# its own 400 and not sent again this session.
+_REFUSED = {}
+_MAYBE_REFUSED = ("temperature", "max_completion_tokens", "max_tokens", "strict")
+
+
+def _cloud_body(model, messages, *, schema, temperature, max_tokens):
+    """A request for a hosted OpenAI-style API: standard fields only.
+
+    The thinking switches and `top_p` in `_chat_body` are for local servers. A
+    hosted API answers a field it does not know with HTTP 400, so none of them
+    may be sent. Which of the standard ones a given model takes still differs
+    (reasoning models refuse `temperature`, older routes want `max_tokens`), and
+    that is learned from the refusal: see `_learn_refusal`.
+    """
+    gone = _REFUSED.get((_active_base(), str(model or "")), set())
+    body = {"model": model, "messages": messages, "stream": False}
+    if "temperature" not in gone:
+        body["temperature"] = float(temperature)
+    # Reasoning is billed against this cap too, so a tight one returns nothing.
+    room = max(int(max_tokens), CLOUD_MIN_TOKENS)
+    if "max_completion_tokens" not in gone:
+        body["max_completion_tokens"] = room
+    elif "max_tokens" not in gone:
+        body["max_tokens"] = room
+    if schema is not None and structured_supported():
+        body["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "hand_tie_clips_plan", "schema": schema},
+        }
+    return body
+
+
+CLOUD_MIN_TOKENS = 16000
+
+
+def _learn_refusal(model, body, note):
+    """True when the 400 names a field we can leave out: rebuild and resend."""
+    low = str(note or "").lower()
+    if "http 400" not in low and "http 422" not in low:
+        return False
+    gone = _REFUSED.setdefault((_active_base(), str(model or "")), set())
+    for k in _MAYBE_REFUSED:
+        if k in body and k not in gone and re.search(rf"\b{k}\b", low):
+            gone.add(k)
+            return True
+    return False
+
+
+async def _post_chat(session, url, make, model, timeout, headers):
+    """POST `make()`, leaving out a field the server refuses by name."""
+    for _ in range(len(_MAYBE_REFUSED)):
+        body = make()
+        try:
+            return await _post(session, url, body, timeout, headers=headers)
+        except LLMError as exc:
+            if not _learn_refusal(model, body, exc):
+                raise
+    return await _post(session, url, make(), timeout, headers=headers)
+
+
 def _chat_body(model, messages, *, schema, temperature, max_tokens):
+    if not backend_spec(CONN.get("backend")).get("local_vram", True) \
+            and not shares_this_gpu(_active_base()):
+        return _cloud_body(model, messages, schema=schema, temperature=temperature,
+                           max_tokens=max_tokens)
     body = {
         "model": model,
         "messages": messages,
@@ -1911,6 +2686,69 @@ def _cut_off(usage, reasoned, max_tokens):
             f"model's context length in {active_label()}.")
 
 
+async def _take_the_card(base, model):
+    """One card, one tenant. Raises when a render has it; puts the other writer to sleep."""
+    import asyncio
+    here = backend_name(CONN.get("backend"))
+    # Loaded or not: right after Queue the model still reads as loaded while its
+    # unload is on the way, and a request in that gap loaded it into the render.
+    if render_blocks(here):
+        raise RenderBusy(RENDER_BUSY)
+    loop = asyncio.get_running_loop()
+    if backend_spec(here).get("evictable", True) and backend_spec(here).get("local_vram", True):
+        # LM Studio, Ollama and basalt load a model because a request named it.
+        served = await models(base)
+        state = next((m.get("loaded") for m in served if m.get("id") == model), None)
+        cold = state is False or (state is None and (here in _ASLEEP or _LAST_WRITER[0] != here))
+        if cold and CONN.get("unload_on_run", True) and shares_this_gpu(base):
+            await loop.run_in_executor(None, free_comfy_vram_if_idle)
+    if _LAST_WRITER[0] != here and len(writers_in_use()) > 1:
+        taken = await loop.run_in_executor(None, make_room, here)
+        if taken:
+            raise LLMError(taken)
+    _LAST_WRITER[0] = here
+    _ASLEEP.discard(here)
+
+
+# Answers under way: turn -> (task, backend). A render that is queued cuts the
+# ones that use its card; the panel sends them again when the render is done.
+ANSWERS = {}
+_CUT = set()
+
+
+async def stoppable(turn, coro):
+    import asyncio
+    if not turn:
+        return await coro
+    task = asyncio.ensure_future(coro)
+    ANSWERS[turn] = (task, backend_name(CONN.get("backend")))
+    try:
+        return await task
+    except asyncio.CancelledError:
+        if turn in _CUT:
+            raise RenderBusy(RENDER_BUSY) from None
+        if task.cancelled():
+            raise LLMError("Stopped.") from None
+        task.cancel()
+        raise
+    finally:
+        ANSWERS.pop(turn, None)
+        _CUT.discard(turn)
+
+
+def cut_answers(name):
+    """A render is about to need the card this writer is answering on."""
+    n = 0
+    for turn, (task, backend) in list(ANSWERS.items()):
+        if backend == name and not task.done():
+            _CUT.add(turn)
+            task.cancel()
+            n += 1
+    if n:
+        print(f"[{TAG}] the writer stops for the render; the message is sent again afterwards", flush=True)
+    return n
+
+
 async def complete_stream(base_url, model, messages, *, schema=None,
                           temperature=0.35, max_tokens=MAX_TOKENS,
                           timeout=GEN_TIMEOUT, on_delta=None):
@@ -1943,22 +2781,38 @@ async def complete_stream(base_url, model, messages, *, schema=None,
     model = await _adopt_served_model(base, model)
     if not model:
         raise LLMError("no model is selected -- open Settings in the panel")
-    url = base + "/v1/chat/completions"
+    await _take_the_card(base, model)
+    if _api_format_for(base_url=base) == "anthropic":
+        got = await complete(base_url, model, messages, schema=schema,
+                             temperature=temperature, max_tokens=max_tokens,
+                             timeout=timeout)
+        on_delta(got)
+        return got
+    url = _endpoint_url(base, "/chat/completions")
+    hdrs = _auth_headers(base_url=base)
     _fit = fit_error(messages, await known_context(base, model), model)
     if _fit:
         raise LLMError(_fit)
 
+    body = dict(_chat_body(model, messages, schema=schema, temperature=temperature,
+                           max_tokens=max_tokens), stream=True)
     async with aiohttp.ClientSession() as session:
-        body = _chat_body(model, messages, schema=schema,
-                          temperature=temperature, max_tokens=max_tokens)
-        body = dict(body, stream=True)
         try:
             async with session.post(
-                    url, json=body,
+                    url, json=body, headers=hdrs or None,
                     timeout=aiohttp.ClientTimeout(total=timeout)) as resp:
                 if resp.status >= 400:
                     text = await resp.text()
-                    raise LLMError(_clean_http(resp.status, text))
+                    note = f"server returned HTTP {resp.status}: {text[:400].strip()}"
+                    if resp.status in (400, 422):
+                        # Nothing has been shown yet, so the plain path can take
+                        # over: it knows how to drop what was refused.
+                        got = await complete(base_url, model, messages, schema=schema,
+                                             temperature=temperature,
+                                             max_tokens=max_tokens, timeout=timeout)
+                        on_delta(got)
+                        return got
+                    raise LLMError(note)
                 if "text/event-stream" not in (
                         resp.headers.get("Content-Type") or ""):
                     # The server ignored `stream` and answered in one piece.
@@ -2021,7 +2875,115 @@ async def complete_stream(base_url, model, messages, *, schema=None,
                     raise LLMError("the reply streamed nothing")
                 return text
         except aiohttp.ClientError as exc:
-            raise LLMError(_clean(exc, url)) from exc
+            raise LLMError(f"request failed: {exc}") from exc
+
+
+def _to_anthropic_messages(messages):
+    system_parts = []
+    conv = []
+    for m in messages or []:
+        if not isinstance(m, dict):
+            continue
+        role = str(m.get("role") or "user")
+        content = m.get("content")
+        if role == "system":
+            if isinstance(content, str):
+                system_parts.append(content)
+            elif isinstance(content, list):
+                system_parts.append("\n".join(str(p.get("text") or "") for p in content if isinstance(p, dict)))
+            continue
+        if isinstance(content, list):
+            blocks = []
+            for p in content:
+                if not isinstance(p, dict):
+                    continue
+                if p.get("type") == "text":
+                    blocks.append({"type": "text", "text": str(p.get("text") or "")})
+                elif p.get("type") == "image_url":
+                    u = str(((p.get("image_url") or {}).get("url")) or "")
+                    if u.startswith("data:") and ";base64," in u:
+                        head, b64 = u.split(";base64,", 1)
+                        mt = head[5:] or "image/png"
+                        blocks.append({"type": "image", "source": {"type": "base64", "media_type": mt, "data": b64}})
+            conv.append({"role": "assistant" if role == "assistant" else "user", "content": blocks or [{"type": "text", "text": ""}]})
+        else:
+            conv.append({"role": "assistant" if role == "assistant" else "user", "content": str(content or "")})
+    return "\n\n".join(s for s in system_parts if s), conv
+
+
+# Keywords Claude's structured output refuses with a 400. They only narrow a
+# value; the plan validator checks the same limits on the reply.
+_ANTHROPIC_NO = {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+                 "multipleOf", "minLength", "maxLength", "maxItems", "pattern",
+                 "uniqueItems", "minProperties", "maxProperties", "nullable",
+                 "$schema", "title", "default", "examples"}
+
+
+def _anthropic_schema(node, names=False):
+    """`schema` as Claude's structured output takes it. `names`: the keys of this
+    dict are property names, not schema keywords."""
+    if isinstance(node, list):
+        return [_anthropic_schema(x) for x in node]
+    if not isinstance(node, dict):
+        return node
+    if names:
+        return {k: _anthropic_schema(v) for k, v in node.items()}
+    out = {}
+    for k, v in node.items():
+        if k in _ANTHROPIC_NO or (k == "minItems" and v not in (0, 1)):
+            continue
+        if k in ("enum", "const", "required"):
+            out[k] = v
+        else:
+            out[k] = _anthropic_schema(v, names=k in ("properties", "$defs", "definitions"))
+    if out.get("type") == "object" or "properties" in out:
+        out["additionalProperties"] = False
+    return out
+
+
+async def _anthropic_send(base, model, messages, *, max_tokens, timeout, schema=None):
+    """One Claude request. No sampling fields: current models refuse them."""
+    import aiohttp
+
+    system, conv = _to_anthropic_messages(messages)
+    # Thinking counts against max_tokens, so a small cap can return no text.
+    body = {"model": model, "messages": conv,
+            "max_tokens": max(int(max_tokens), CLOUD_MIN_TOKENS)}
+    if system:
+        body["system"] = system
+    if schema is not None:
+        body["output_config"] = {"format": {"type": "json_schema",
+                                            "schema": _anthropic_schema(schema)}}
+    async with aiohttp.ClientSession() as session:
+        data = await _post(session, _endpoint_url(base, "/messages"), body, timeout,
+                           headers=_auth_headers(base_url=base))
+    stop = str((data or {}).get("stop_reason") or "")
+    if stop == "refusal":
+        why = ((data.get("stop_details") or {}).get("explanation") or "").strip()
+        raise LLMError("Claude declined this request" + (f": {why}" if why else "."))
+    if stop == "schema_enforcement_failed":
+        raise LLMError("schema_enforcement_failed")
+    if stop == "max_tokens":
+        raise LLMError("the reply was cut off at the token limit. Ask for fewer hops at a time.")
+    text = "\n".join(str(b.get("text") or "") for b in (data.get("content") or [])
+                     if isinstance(b, dict) and b.get("type") == "text").strip()
+    if not text:
+        raise LLMError("the server returned an empty reply")
+    return text
+
+
+async def _anthropic_text(base, model, messages, *, schema, max_tokens, timeout):
+    use = schema if structured_supported() else None
+    try:
+        return await _anthropic_send(base, model, messages, schema=use,
+                                     max_tokens=max_tokens, timeout=timeout)
+    except LLMError as exc:
+        low = str(exc).lower()
+        if use is None or not ("schema" in low or "output_config" in low):
+            raise
+        # The planner reads JSON out of plain text as well, so ask again bare.
+        return await _anthropic_send(base, model, messages, max_tokens=max_tokens,
+                                     timeout=timeout)
 
 
 async def _adopt_served_model(base, model):
@@ -2067,16 +3029,24 @@ async def complete(base_url, model, messages, *, schema=None,
     model = await _adopt_served_model(base, model)
     if not model:
         raise LLMError("no model is selected -- open Settings in the panel")
-    url = base + "/v1/chat/completions"
+    await _take_the_card(base, model)
+    if _api_format_for(base_url=base) == "anthropic":
+        return await _anthropic_text(base, model, messages, schema=schema,
+                                     max_tokens=max_tokens, timeout=timeout)
+    url = _endpoint_url(base, "/chat/completions")
+    hdrs = _auth_headers(base_url=base)
     _fit = fit_error(messages, await known_context(base, model), model)
     if _fit:
         raise LLMError(_fit)
 
     async with aiohttp.ClientSession() as session:
-        body = _chat_body(model, messages, schema=schema,
-                          temperature=temperature, max_tokens=max_tokens)
+        def send(msgs, sch):
+            return _post_chat(session, url, lambda: _chat_body(
+                model, msgs, schema=sch, temperature=temperature,
+                max_tokens=max_tokens), model, timeout, hdrs)
+
         try:
-            data = await _post(session, url, body, timeout)
+            data = await send(messages, schema)
             return _content(data, max_tokens=max_tokens)
         except LLMError as first:
             note = str(first)
@@ -2085,11 +3055,7 @@ async def complete(base_url, model, messages, *, schema=None,
                 nudged = _nudge_no_think(messages)
                 print(f"[{TAG}] reply was reasoning only; retrying with "
                       f"/no_think", flush=True)
-                data = await _post(
-                    session, url,
-                    _chat_body(model, nudged, schema=schema,
-                               temperature=temperature, max_tokens=max_tokens),
-                    timeout)
+                data = await send(nudged, schema)
                 try:
                     return _content(data, max_tokens=max_tokens)
                 except LLMError as second:
@@ -2120,11 +3086,7 @@ async def complete(base_url, model, messages, *, schema=None,
                     _remember_no_structured()
                     print(f"[{TAG}] server rejected structured output; "
                           f"retrying without it.", flush=True)
-                data = await _post(
-                    session, url,
-                    _chat_body(model, messages, schema=None,
-                               temperature=temperature, max_tokens=max_tokens),
-                    timeout)
+                data = await send(messages, None)
                 return _content(data, max_tokens=max_tokens)
 
             raise
@@ -2189,6 +3151,7 @@ async def known_context(base_url, model):
         return None
     for name, entry in (CONN.get("servers") or {}).items():
         if (backend_name(name) == "ninfer" and isinstance(entry, dict)
+                and _effective_conn_mode(None, "ninfer") == "spawn"
                 and normalise_base(entry.get("server_url") or "") == base):
             return _server_ctx_size("ninfer")
     if base in _CTX_NO_NATIVE:
@@ -2365,10 +3328,25 @@ async def unload(base_url, model):
 
 def _is_basalt():
     """The configured backend is basalt. Read raw: backend_name() logs on a miss."""
-    return str(CONN.get("backend") or "").strip().lower() == "basalt"
+    return backend_spec(CONN.get("backend")).get("unload") == "basalt"
+
+
+BUSY_WAIT_S = 6.0
 
 
 async def _basalt_unload(session, base):
+    """`_basalt_unload_once`, patient: basalt still calls itself busy for a moment
+    after its last word, and after a request was cancelled."""
+    import asyncio
+    until = time.monotonic() + BUSY_WAIT_S
+    while True:
+        ok, note = await _basalt_unload_once(session, base)
+        if ok or "busy" not in note or time.monotonic() >= until:
+            return ok, note
+        await asyncio.sleep(0.4)
+
+
+async def _basalt_unload_once(session, base):
     """basalt's own verb: POST /v1/unload ends its engine. -> (freed, note).
 
     Only a JSON `"status": "unloaded"` counts as freed, so a server that answers
@@ -2425,6 +3403,8 @@ async def unload_all(base_url, fallback_model=""):
     base = normalise_base(base_url)
     if not base:
         return 0, "no server configured"
+    if not backend_spec(CONN.get("backend")).get("local_vram", True):
+        return 0, "cloud backend uses no local VRAM"
     if not shares_this_gpu(base):
         # The laptop-and-desktop bug: never reach across a network to evict
         # someone else's model. Freeing VRAM here would free the wrong VRAM.
@@ -2492,7 +3472,7 @@ def configured():
         conn = load_conn() or {}
         if conn.get("model"):
             return True
-        if str(conn.get("backend") or "").strip().lower() == "basalt":
+        if _is_basalt():
             # basalt unloads without a model name, so an empty model box is set up.
             return True
         return not backend_spec(conn.get("backend")).get("evictable", True)
@@ -2513,8 +3493,11 @@ def _run_coro(factory):
     import asyncio
     from concurrent.futures import ThreadPoolExecutor
 
+    # A new thread starts with an empty context and would forget whose job this is.
+    ctx = contextvars.copy_context()
+
     def _in_thread():
-        return asyncio.run(factory())
+        return ctx.run(asyncio.run, factory())
 
     try:
         asyncio.get_running_loop()
@@ -2525,6 +3508,15 @@ def _run_coro(factory):
 
 
 def free_for_render(settle_sleep=None):
+    """Put every writer to sleep before a render. Blocking. -> note or ""."""
+    notes = [_free_main_for_render(settle_sleep)]
+    if configured() and len(writers_in_use()) > 1:
+        with job("scribe"):
+            notes.append(_free_main_for_render(settle_sleep))
+    return "; ".join(n for n in notes if n)
+
+
+def _free_main_for_render(settle_sleep=None):
     """Evict the writer and wait for the card. Blocking. -> note or "".
 
     **Blocking is correct here, and this is the one place in this module where
@@ -2549,7 +3541,12 @@ def free_for_render(settle_sleep=None):
     if not conn.get("unload_on_run"):
         return ""
     spec = backend_spec(conn.get("backend"))
+    if not spec.get("local_vram", True):
+        return ""
     if not spec.get("evictable", True):
+        # Never end a server the user started and said is theirs.
+        if _effective_conn_mode(None, conn.get("backend")) == "attach":
+            return ""
         # The card is held by a PROCESS, not by a loaded model, so the only
         # way to hand the VRAM back is to end it. This is not a courtesy: on
         # a 32 GB card a resident 27B leaves ~1.5 GB and the render OOMs.
@@ -2557,6 +3554,7 @@ def free_for_render(settle_sleep=None):
             return ""
         stopped = stop_process(conn.get("backend"))
         if stopped:
+            fell_asleep(conn.get("backend"))
             settle = float(conn.get("vram_settle_s") or 0.0)
             if settle > 0:
                 if settle_sleep is not None:
@@ -2568,11 +3566,7 @@ def free_for_render(settle_sleep=None):
                             time.sleep(min(settle, 0.5))
                     except Exception:
                         time.sleep(min(settle, 0.25))
-            return (f"stopped {spec['label']} to free the card for the render. "
-                    f"Start it again before writing -- that costs about 30 s "
-                    f"of model load, and this pack will not start it for you: "
-                    f"launching a server from a settings save is how a "
-                    f"workflow file becomes a way to run something.")
+            return f"stopped {spec['label']} to free the card for the render"
         return ""
     try:
         # ComfyUI's execute path is async: node.run() is reached from a
@@ -2585,6 +3579,8 @@ def free_for_render(settle_sleep=None):
     except Exception as exc:  # noqa: BLE001
         print(f"[{TAG}] could not free the writer's VRAM: {exc!r}", flush=True)
         return ""
+    if n:
+        fell_asleep(conn.get("backend"))
     if not n:
         # Nothing was resident, so there is nothing to settle. This is the
         # common path once a user has written a plan earlier in the session and

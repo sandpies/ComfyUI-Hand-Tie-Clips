@@ -34,6 +34,35 @@ export function rowParts(width, height = 20) {
     };
 }
 
+/* Only colours: without the theme helper the panel works in ComfyUI's own. */
+let htcThemeColor = () => "";
+import("./editor/widget_utils.js").then((m) => { htcThemeColor = m.htcThemeColor; }).catch(() => {});
+
+/* LiteGraph reads these per widget while it draws; they are not part of what it saves. */
+const COLORS = { text_color: "--htc-text", secondary_text_color: "--htc-muted", disabledTextColor: "--htc-faint",
+                 background_color: "--htc-sunken" };
+
+/* The getters sit on the class in some ComfyUI versions and on each widget in others. */
+const themed = new WeakSet();
+function themeWidget(w) {
+    if (themed.has(w)) return;
+    themed.add(w);
+    for (const [prop, token] of Object.entries(COLORS)) {
+        let at = w;
+        while (at && !Object.getOwnPropertyDescriptor(at, prop)) at = Object.getPrototypeOf(at);
+        const base = at && Object.getOwnPropertyDescriptor(at, prop);
+        if (!base?.get || (at === w && !base.configurable)) continue;
+        Object.defineProperty(w, prop, { configurable: true, enumerable: base.enumerable,
+            get() { return htcThemeColor(token) || base.get.call(this); }, set: base.set });
+    }
+    const outline = w.getOutlineColor;
+    if (typeof outline !== "function") return;
+    Object.defineProperty(w, "getOutlineColor", { configurable: true, value() {
+        const own = outline.call(this);   // promoted and advanced widgets keep their marking
+        return own === globalThis.LiteGraph?.WIDGET_OUTLINE_COLOR ? htcThemeColor("--htc-border") || own : own;
+    } });
+}
+
 const hit = (x, y, r) => r && x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3];
 
 export function rowHit(x, y, width, height = 20) {
@@ -145,6 +174,8 @@ export class Panel {
             const off = this.disabled.has(slot.L);
             const outline = row.getOutlineColor();
             const text = row.text_color;
+            const fillBg = row.background_color;
+            const removeErr = htcThemeColor("--htc-err") || "#e46b6b";
             // the file picker, inset between the box and the buttons
             ctx.save();
             ctx.translate(p.combo[0], y - row.y);
@@ -156,7 +187,7 @@ export class Panel {
             ctx.lineWidth = 1;
             // on/off box
             ctx.strokeStyle = outline;
-            ctx.fillStyle = row.background_color;
+            ctx.fillStyle = fillBg;
             ctx.beginPath(); ctx.roundRect(...p.box, 3); ctx.fill(); ctx.stroke();
             if (!off) {
                 ctx.strokeStyle = text; ctx.lineWidth = 2;
@@ -171,7 +202,7 @@ export class Panel {
             ctx.save();
             if (!this.canRemove(slot)) ctx.globalAlpha *= 0.3;
             const rx = p.remove[0] + BTN / 2, ry = p.remove[1] + 10;
-            ctx.strokeStyle = "#e46b6b"; ctx.lineWidth = 2;
+            ctx.strokeStyle = removeErr; ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.moveTo(rx - 4, ry - 4); ctx.lineTo(rx + 4, ry + 4);
             ctx.moveTo(rx + 4, ry - 4); ctx.lineTo(rx - 4, ry + 4); ctx.stroke();
@@ -394,6 +425,7 @@ export class Panel {
         this.disabledW.hidden = !this.badJson && !this.linked(this.disabledW);
         this.addBtn.disabled = this.badJson;
         this.node.widgets = ordered;
+        ordered.forEach(themeWidget);
         const [w, h] = this.node.computeSize();
         this.node.setSize([Math.max(340, this.node.size[0], w), h]);
         for (const s of this.slots) s.row.triggerDraw?.();

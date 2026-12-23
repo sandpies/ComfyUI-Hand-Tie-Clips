@@ -23,6 +23,7 @@ import threading
 import contextvars
 import io as pyio
 import json
+import logging
 import math
 import os
 import re
@@ -112,6 +113,14 @@ from .refs import MAX_REF_IMAGES
 
 FPS = 24
 TAG = "HandTieClips"
+
+
+def _detail(text, flush=True):  # noqa: ARG001 -- called like print
+    """A line only wanted when something is being looked into: ComfyUI shows it when it is
+    started with --verbose DEBUG."""
+    logging.getLogger(TAG).log(15, text)
+
+
 
 # quality=draft. Low enough to be genuinely fast, high enough that blocking,
 # camera and whether a join lands are all still readable. Both values are in
@@ -1178,7 +1187,7 @@ def _condition_pin_latent(lat, anchor, mode="off", noise=0.0, seed=0):
     # a decode, which is how the wrong statistic went unnoticed for a release.
     for i, (c, a) in enumerate(zip(cur, anchor)):
         if c["ratio"] is not None and a["ratio"]:
-            print(f"[{TAG}] pin drift[{i}]: sigma {c['sigma']:.4f} "
+            _detail(f"[{TAG}] pin drift[{i}]: sigma {c['sigma']:.4f} "
                   f"(x{c['sigma'] / a['sigma']:.4f} vs anchor)  "
                   f"high-band fraction {c['ratio']:.4f} "
                   f"(x{c['ratio'] / a['ratio']:.4f})", flush=True)
@@ -2035,7 +2044,7 @@ def _pin_continue(cond, latent, vae, audio_vae, overlap_n,
                 # then its only soundtrack. Keyframes already on `cond` are kept.
                 cond = _strip_audio_keyframes(cond)
                 a_ctx = 0
-            print(
+            _detail(
                 f"[{TAG}] Motion-Context pin: previous hop latent "
                 f"({ctx_label}f picture, {a_ctx}f audio, trim {trim})",
                 flush=True,
@@ -2566,7 +2575,7 @@ def _offload_text_encoder(clip, model):
     try:
         mm.soft_empty_cache()
         free = mm.get_free_memory(dev) / (1024 ** 3)
-        print(f"[{TAG}] TE evicted; {free:.1f} GB free for the DiT", flush=True)
+        _detail(f"[{TAG}] TE evicted; {free:.1f} GB free for the DiT", flush=True)
     except Exception as e:
         print(f"[{TAG}] VRAM purge skipped: {e}", flush=True)
 
@@ -3963,7 +3972,7 @@ def _log_upsample_resources(total_frames, uw, uh, regen2k=False):
         tdir = folder_paths.get_temp_directory()
         os.makedirs(tdir, exist_ok=True)
         free_disk_gb = _shutil.disk_usage(tdir).free / float(1024 ** 3)
-        print(f"[{TAG}] upsample temp disk ({tdir}): {free_disk_gb:.1f} GB free, "
+        _detail(f"[{TAG}] upsample temp disk ({tdir}): {free_disk_gb:.1f} GB free, "
               f"master memmap {memmap_gb:.1f} GB (float16)", flush=True)
         if free_disk_gb < memmap_gb:
             print(f"[{TAG}] WARNING: temp disk free ({free_disk_gb:.1f} GB) is below "
@@ -3975,7 +3984,7 @@ def _log_upsample_resources(total_frames, uw, uh, regen2k=False):
         vm = psutil.virtual_memory()
         avail_gb = vm.available / float(1024 ** 3)
         total_gb = vm.total / float(1024 ** 3)
-        print(f"[{TAG}] upsample RAM: {avail_gb:.1f} / {total_gb:.1f} GB available",
+        _detail(f"[{TAG}] upsample RAM: {avail_gb:.1f} / {total_gb:.1f} GB available",
               flush=True)
         if regen2k and avail_gb < 48.0:
             print(f"[{TAG}] WARNING: < 48 GB RAM available ({avail_gb:.1f} GB) with "
@@ -6115,17 +6124,18 @@ def _wt_listener(hops, pl, audio_vae, overlap_n, label):
     stray = {}
 
     def _hear_hop(k, lat):
+        """(words, sound); words None = Whisper is there but did not work."""
         au = vae_decode_audio(audio_vae, lat)
         wav = _wav32(au["waveform"], au["sample_rate"])
         got = _hear.transcribe_words(wav, _alock.VAE_SR, _ht.hop_language(texts[k]))
-        return _dlg.end_words((got or ("", []))[1], wav, _alock.VAE_SR), wav
+        return (None if got is None else _dlg.end_words(got[1], wav, _alock.VAE_SR)), wav
 
     def _listen(k, lat):
         h = hops[k]
         if h.get("enc") is None:
             return None
         _t0 = _clk()
-        got = drawn.pop(k - 1)[-1] if drawn.get(k - 1) else _hear_hop(k - 1, lat)[0]
+        got = (drawn.pop(k - 1)[-1] if drawn.get(k - 1) else _hear_hop(k - 1, lat)[0]) or []
         w = pl["windows"][k - 1]
         span = ((w["f1"] - w["f0"]) / float(FPS), int(overlap_n) / float(FPS), _dlg.align_words)
         again[k] = (texts[k - 1], texts[k], got, *span, h.get("held"))
@@ -6150,6 +6160,8 @@ def _wt_listener(hops, pl, audio_vae, overlap_n, label):
         got, wav = _hear_hop(k, lat)
         drawn.setdefault(k, []).append(got)
         asked.setdefault(k, []).append((texts[k], ahead.get(k)))
+        if got is None:                          # nothing was heard, which is not "she said nothing"
+            return 0
         bad = _take.wrong(texts[k], _dlg.loud_words(got, wav, _alock.VAE_SR), _dlg.align_words,
                           ahead.get(k) or (), last=k == len(hops) - 1)
         hard = _take.breaks(bad, texts[k], ahead.get(k) or ())
@@ -7096,7 +7108,7 @@ def _calibrate_overlap_latent(sampled, pin_latent, overlap_n, hop_no=0, stats=Tr
     s_parts[0] = v_cur.to(dtype=s_parts[0].dtype).reshape(s_parts[0].shape)
     out = dict(sampled)
     out["samples"] = _latents.rebuild(sampled["samples"], s_parts)
-    print(f"[{TAG}] hop {hop_no}: overlap latent locked to previous tail "
+    _detail(f"[{TAG}] hop {hop_no}: overlap latent locked to previous tail "
           f"(gain={float(gain.mean().item()):.4f}, "
           f"dMean={float((m_src - m_open).mean().item()):+.4f}, "
           f"prefix={v_steps} steps exact)", flush=True)
@@ -9357,7 +9369,7 @@ class _HandTieClipsImpl:
             _off3_ov = (int(overlap_n) % 3) != 0
             _off3_hops = [idx + 1 for idx, ln in enumerate(lengths) if (int(ln) % 3) != 0]
             if _off3_ov or _off3_hops:
-                print(f"[{TAG}] audio grid note: 40 Hz audio vs 24 fps video aligns cleanly on "
+                _detail(f"[{TAG}] audio grid note: 40 Hz audio vs 24 fps video aligns cleanly on "
                       "multiples of 3 frames (overlap 1.6 s / 39f and 6 s / 8 s / 10 s / 12 s hops) "
                       "to avoid 1/3-step audio seam rounding.", flush=True)
         if windowed:
@@ -9372,7 +9384,10 @@ class _HandTieClipsImpl:
                     raise ValueError(f"{TAG}: pin_mech=sand_tie: {_we}. Use overlap 0.9 s and "
                                      "hop lengths of 17n+5 frames (8 s = 192).") from None
             _w_off = [nm for nm, on in (
-                ("hop_refine", str(hop_refine) != "off"), ("realism_boost", bool(boost_on)),
+                ("hop_refine", str(hop_refine) != "off"),
+                ("steps of a single shot", any(int((_s or {}).get("steps") or steps) != int(steps)
+                                               for _s in shots)),
+                ("tone_compensate (tone_lock is its own)", bool(tone_on)),
                 ("last_frame_guide", str(last_frame_guide) == "still"),
                 ("render_from", int(start_at) > 0),
                 ("shot locked", any((_s or {}).get("locked") for _s in shots)),
@@ -10454,7 +10469,7 @@ class _HandTieClipsImpl:
                     refvid=refvid_line,
                     cut=str((shot.get("directives") or {}).get("join") or "") == "hard_cut",
                 )
-                print(f"[{TAG}] hop {i + 1} next-beat assembled "
+                _detail(f"[{TAG}] hop {i + 1} next-beat assembled "
                       f"(Picture {live_p}, Video {live_v}, "
                       f"{len(id_ords or [])} identity stills of {n_stills}, "
                       f"continuity {len(hop_continuity)} chars, "
@@ -11962,7 +11977,7 @@ class _HandTieClipsImpl:
                         latent, _mc_inpaint_hold, _mc_prior_mask = _pin_inpaint_head(
                             latent, pin_latent, overlap_n)
                         if _mc_inpaint_hold > 0:
-                            print(f"[{TAG}] hop {i + 1}: inpaint head holds first "
+                            _detail(f"[{TAG}] hop {i + 1}: inpaint head holds first "
                                   f"{_mc_inpaint_hold} video steps at committed tail",
                                   flush=True)
 

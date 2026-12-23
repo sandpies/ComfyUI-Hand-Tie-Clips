@@ -570,7 +570,7 @@ def follow_on(prev, text, heard, secs, ov, align, held=None, name=FLOW_NAME):
             if left or not who or (inside and secs - float(heard[-1][2]) < 0.1):
                 # still being said (a last word cut by the join is named, no more than that)
                 if inside and not left:
-                    said = re.sub(r"(<d>\S+ ).*(</d>)", lambda m: m.group(1) + inside[-1] + m.group(2), said)
+                    said = f"<d>{tag.group(1) if tag else '[English]'} {inside[-1]}</d>"
                 ev[0][2] = ev[0][2].replace(LINE_ENDING, said if inside or left else "just done speaking")
             else:                                # said: nothing of it is asked for again
                 ev[0][2] = f"{who} has finished the line and listens, lips closed."
@@ -598,6 +598,8 @@ def takes(shots):
 
 
 _FRAMING = re.compile(r"\b(?:shot|close-?up|two-shot|wide|camera|lens|framing|framed|angle|view|\d+\s?mm)\b", re.I)
+# a beat written as a whole H3 prompt: its sections are not moments (directives.is_full_h3_prompt)
+_FULL = re.compile(r"subject_definitions:|integrated_multimodal_description:")
 _ABBR = re.compile(r"\b(?:Mr|Mrs|Ms|Dr|St|vs|No)\.$")
 
 
@@ -672,7 +674,7 @@ def compile_take(shots, hop_frames, overlap_frames, fps=24, log=None, talk=False
         parsed = [parse_beat((shots[i] or {}).get("beat")) for i in idx]
         beats = [str((shots[i] or {}).get("beat") or "") for i in idx]
         if talk and len(idx) > 1 and any(p is None for p in parsed) and any(line_spans(b) for b in beats) \
-                and all(b.strip() for b in beats):
+                and all(b.strip() for b in beats) and not any(_FULL.search(b) for b in beats):
             # people talk and no times are written: the take still needs one clock
             new = [idx[j] + 1 for j, p in enumerate(parsed) if p is None]
             parsed = [p or time_beat(beats[j], ov if j else 0.0, float(hop_frames[idx[j]]) / float(fps), j == 0)

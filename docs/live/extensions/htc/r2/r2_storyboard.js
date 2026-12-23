@@ -108,7 +108,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
 
     /* Header */
     const hdr = el("div");
-    hdr.style.cssText = "display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--h3-border-soft,rgba(255,255,255,0.1));";
+    hdr.style.cssText = "display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid var(--htc-border);";
     const hdrTitle = el("strong", null, "🎞 Storyboard Forge");
     hdrTitle.style.fontSize = "13px";
     const hdrSub = el("span", "h3e-hint", "Plan N sequential panels with Scribe → paint panel-by-panel with Qwen i2i → stitch into a storyboard sheet → wire to Scribe");
@@ -122,7 +122,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
 
     /* -- LEFT COLUMN: Refs, Brief, Settings ------------------------------- */
     const left = el("div");
-    left.style.cssText = "display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--h3-border-soft,rgba(255,255,255,0.12));border-radius:8px;background:rgba(0,0,0,0.22);";
+    left.style.cssText = "display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--htc-border);border-radius:8px;background:var(--htc-panel);";
     body.appendChild(left);
 
     const pickRow = el("div");
@@ -228,7 +228,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
     stampLbl.append(stampChk, el("span", null, " Burn 1/N timestamps & captions on stitch"));
 
     const existWrap = el("div");
-    existWrap.style.cssText = "display:flex;flex-direction:column;gap:4px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.1);";
+    existWrap.style.cssText = "display:flex;flex-direction:column;gap:4px;padding-top:6px;border-top:1px solid var(--htc-border);";
     existWrap.appendChild(el("div", "h3e-hint", "Or pick existing Storyboard Sheet (skip Steps 1–3)"));
     const existPick = createPicker({
         kind: "image",
@@ -244,10 +244,10 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
     existWrap.appendChild(existPick.root);
 
     const stitchPrev = el("div");
-    stitchPrev.style.cssText = "display:none;flex-direction:column;gap:4px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.1);";
+    stitchPrev.style.cssText = "display:none;flex-direction:column;gap:4px;padding-top:6px;border-top:1px solid var(--htc-border);";
     const stitchPrevLbl = el("div", "h3e-hint", "Stitched Storyboard Sheet");
     const stitchPrevImg = document.createElement("img");
-    stitchPrevImg.style.cssText = "width:100%;max-height:190px;object-fit:contain;border-radius:6px;border:1px solid rgba(255,255,255,0.14);background:#0b0b0d;";
+    stitchPrevImg.style.cssText = "width:100%;max-height:190px;object-fit:contain;border-radius:6px;border:1px solid var(--htc-border);background:var(--htc-sunken);";
     stitchPrev.append(stitchPrevLbl, stitchPrevImg);
 
     const dialSels = {};
@@ -266,7 +266,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
     }
 
     const lookWrap = el("div");
-    lookWrap.style.cssText = "display:flex;flex-direction:column;gap:5px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.1);";
+    lookWrap.style.cssText = "display:flex;flex-direction:column;gap:5px;padding-top:6px;border-top:1px solid var(--htc-border);";
     const lookHead = el("div");
     lookHead.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px;";
     lookHead.appendChild(el("div", "h3e-hint", "Board Look & Staging (Step 1 + Step 4)"));
@@ -318,7 +318,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
     gridEl.style.cssText = "display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;";
 
     const editWrap = el("div");
-    editWrap.style.cssText = "display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid var(--h3-border-soft,rgba(255,255,255,0.12));border-radius:8px;background:rgba(0,0,0,0.22);";
+    editWrap.style.cssText = "display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid var(--htc-border);border-radius:8px;background:var(--htc-panel);";
     const editHead = el("div");
     editHead.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;";
     const editLbl = el("span", null, "Select a panel to inspect or edit its Qwen i2i prompt");
@@ -336,7 +336,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
     editWrap.append(editHead, editPrompt);
 
     const h3Wrap = el("div");
-    h3Wrap.style.cssText = "display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid var(--h3-border-soft,rgba(255,255,255,0.12));border-radius:8px;background:rgba(0,0,0,0.22);";
+    h3Wrap.style.cssText = "display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid var(--htc-border);border-radius:8px;background:var(--htc-panel);";
     const h3Head = el("div");
     h3Head.style.cssText = "display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;";
     const h3Lbl = el("span", null, "Step 4 · H3 Storyboard Prompt (auto-wired to <Picture 1> + Script)");
@@ -368,7 +368,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
 
     /* Bottom H3 Motion, Audio & POV Bar (drives Step 4 + POV on Step 1) */
     const h3Bar = el("div");
-    h3Bar.style.cssText = "display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.15fr) repeat(4,minmax(82px,0.75fr));gap:6px;padding:7px 10px;border:1px solid var(--h3-border-soft,rgba(255,255,255,0.12));border-radius:8px;background:rgba(0,0,0,0.22);align-items:center;";
+    h3Bar.style.cssText = "display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.15fr) repeat(4,minmax(82px,0.75fr));gap:6px;padding:7px 10px;border:1px solid var(--htc-border);border-radius:8px;background:var(--htc-panel);align-items:center;";
     const musicSel = makeDialSelect("music", "Music · Auto");
     const ambSel = makeDialSelect("ambience", "Ambience · Auto");
 
@@ -498,7 +498,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
         const panels = Array.isArray(state.panels) ? state.panels : [];
         if (!panels.length) {
             const empty = el("div", "h3e-hint", "Pick <IMAGE1> on the left, enter a brief, and click ✦ 1. Plan Panels (Scribe).");
-            empty.style.cssText = "grid-column:1 / -1;padding:22px 12px;text-align:center;border:1px dashed rgba(255,255,255,0.14);border-radius:8px;";
+            empty.style.cssText = "grid-column:1 / -1;padding:22px 12px;text-align:center;border:1px dashed var(--htc-border);border-radius:8px;";
             gridEl.appendChild(empty);
             editLbl.textContent = "No panels planned yet";
             editPrompt.value = "";
@@ -510,11 +510,11 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
         panels.forEach((p, idx) => {
             const isSel = idx === (state.selected || 0);
             const tile = el("div");
-            tile.style.cssText = `cursor:pointer;border:1px solid ${isSel ? "var(--h3-accent,#d4a84b)" : "rgba(255,255,255,0.14)"};border-radius:8px;overflow:hidden;background:rgba(0,0,0,0.3);display:flex;flex-direction:column;`;
+            tile.style.cssText = `cursor:pointer;border:1px solid ${isSel ? "var(--h3-accent,#d4a84b)" : "var(--htc-border)"};border-radius:8px;overflow:hidden;background:var(--htc-panel);display:flex;flex-direction:column;`;
             tile.addEventListener("click", () => { state.selected = idx; renderGrid(); });
 
             const thumb = el("div");
-            thumb.style.cssText = "position:relative;height:164px;display:flex;align-items:center;justify-content:center;background:#080808;overflow:hidden;";
+            thumb.style.cssText = "position:relative;height:164px;display:flex;align-items:center;justify-content:center;background:var(--htc-sunken);overflow:hidden;";
             if (p.file) {
                 const img = document.createElement("img");
                 img.src = `/view?filename=${encodeURIComponent(p.file)}&subfolder=h3_refs&type=input&t=${p.seed || 1}`;
@@ -538,7 +538,7 @@ export function createStoryboardPane(node, { onChange, onOpenWrite, onOpenRun } 
             thumb.append(badge, refTag);
 
             const footer = el("div", null, `${p.shot || `Shot ${idx + 1}`}${p.caption ? " — " + p.caption : ""}`);
-            footer.style.cssText = "padding:5px 8px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid rgba(255,255,255,0.08);opacity:0.9;";
+            footer.style.cssText = "padding:5px 8px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-top:1px solid var(--htc-border);opacity:0.9;";
             tile.append(thumb, footer);
             gridEl.appendChild(tile);
         });

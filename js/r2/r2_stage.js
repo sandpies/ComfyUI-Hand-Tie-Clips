@@ -28,8 +28,6 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     const headSub = el("span", "sub");
     head.appendChild(headSub);
     head.appendChild(el("span", "spacer"));
-    const fitChip = el("span", "r2-chip", "fit");
-    const fpsChip = el("span", "r2-chip", "24 fps");
     const expandBtn = el("button", "r2-mini", "\u26f6");
     expandBtn.type = "button";
     expandBtn.title = "Fullscreen timeline (T)";
@@ -81,7 +79,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         popPhone.textContent = why.length > 34 ? "\u{1F4F1} see tooltip" : `\u{1F4F1} ${why}`;
         setTimeout(() => { popPhone.textContent = was; }, 3500);
     });
-    head.append(popDesk, popPhone, wallBtn, fitChip, fpsChip, expandBtn);
+    head.append(popDesk, popPhone, wallBtn, expandBtn);
     root.appendChild(head);
 
     /* -- body ------------------------------------------------------------- */
@@ -143,8 +141,9 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     fixBtn.type = "button";
     fixBtn.title = "Redraw one stretch from a line of text.";
     transport.append(prevBtn, smallPlay, nextBtn, tc2, totalTc, fixBtn, el("span", "spacer"),
-        el("span", "r2-muted", "space play \u00b7 \u2190\u2192 frame"));
+        el("span", "r2-muted r2-keyhint", "space play \u00b7 \u2190\u2192 frame"));
     side.appendChild(transport);
+    const st = { t: 0, hop: 0, playing: false, timer: 0, key: null, seek: null };
     const fix = buildFixPanel({
         node, video, shots: () => currentShots(),
         active: () => st.hop,      // the hop on screen: the editor's selection follows a moment later
@@ -258,7 +257,6 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     wallBtn.addEventListener("click", () => setWall(wall.hidden));
 
     /* -- state ------------------------------------------------------------ */
-    const st = { t: 0, hop: 0, playing: false, timer: 0, key: null, seek: null };
 
     /** Go to a second of the clip, now or as soon as it has loaded. */
     function seekTo(sec) {
@@ -458,11 +456,12 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     function show(i, roll = false) {
         paintAspect();
         const list = currentShots();
+        root.classList.toggle("empty", !list.length);
         if (!list.length) {
             st.hop = 0;
             st.t = 0;
             label.textContent = "no shots";
-            placeholder.textContent = "Add a shot to see the timeline";
+            placeholder.textContent = "Your film shows up here once it is rendered.";
             placeholder.hidden = false;
             video.hidden = true;
             paint();
@@ -711,6 +710,21 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         buildWall();
     }
 
+    /** Fix a part, opened from outside: `shot` counts from 1, seconds count from the start of that
+     *  shot. Fills the panel in and starts nothing. -> "" or why it cannot. */
+    async function openFix({ shot, from_s, to_s, text } = {}) {
+        const count = currentShots().length;
+        if (!count) return "There is no film yet. Press Run first.";
+        const i = shot == null ? st.hop : Math.round(Number(shot)) - 1;
+        if (!(i >= 0 && i < count)) return `There is no shot ${shot}. This film has ${count}.`;
+        if (!wall.hidden) setWall(false);
+        stop();
+        pick(i);
+        fixBtn.classList.add("on");
+        const why = await fix.open({ a: from_s, b: to_s, text });
+        return why && !hopKey(node, i) ? `Shot ${i + 1} is not rendered yet. Press Run first.` : why;
+    }
+
     if (node.properties?.[WALL_PROP]) setWall(true);
     render();
 
@@ -721,6 +735,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
         pick,
         active,
         setTime,
+        openFix,
         destroy,
     };
 }

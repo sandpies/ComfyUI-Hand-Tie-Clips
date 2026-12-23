@@ -84,12 +84,31 @@ Missing a file? The **⤓ Downloads** tab (or `python htc_fetch.py`) shows what 
 | **🖼️ Refs** | Up to 9 stills on the node, no `Load Image` chains: `@tags`, subject numbers, per-photo megapixel caps (plus an optional `qwen` size for the text encoder), per-hop schedules, per-character voices. |
 | **🎞️ Timeline** | Scrub every hop, inspect the join frames, **lock** keepers, or `⏵` re-roll one shot while the rest load from the lossless cache. **Fix a part** redraws just one stretch of a finished hop from a line of text (needs `cache_hops` on). |
 | **🎵 Media** | Start frame, up to 3 reference videos and 3 voice clips, a ducked music bed, or a **Master Audio File** that locks lip sync across the film. |
-| **✍️ Write** *(WIP)* | A local OpenAI-compatible LLM drafts films, shot cards, single-hop edits and bar-synced music videos. A drafting aid: review beats before rendering. |
+| **✍️ Write** | The control centre. Say what you want in plain words: write a film, change a shot, fix a moment, "8 steps", or just ask how something works. The assistant knows HTC and sees your film; every change comes as a card you apply, with **Undo**. [More below](#the-control-centre). |
 | **🎭 Swap** | One-hop character or head swap driven by a reference video's motion and audio (`replace_person`, `head_swap`, `face_only`, `keep_person`), wardrobe override, Swap LoRAs loaded for you. |
 | **↦ Extend** | Drop a clip and the chain continues it from its last frames and sound; output = source + new hops. |
 | **📄 Standard** | SandTie Scribe: clean-room single-generation prompt rig (`Ref2VA`, `T2VA`, `I2VA`/`FL2VA`/`L2VA`, Start-Frame Prep), 19 dials, Reference Bible, Eye Scan, time-tied beats, video → beats. Also the standalone **SandTie PromptRig (H3)** node. |
 | **✦ Editorial** | 1–3 photos → a 15 or 20 s beat-cut ad with giant type (`3:4`, `9:16`, `16:9`, 1–3 hops): 8 palettes or your own, 3–12 cuts from 50 layouts, beat, tone and sung language; the LLM writes the words (`⚡ Auto-Cook`) or a built-in deck needs no GPU (`♻ Instant Deck`). 12 spot presets, 8 one-click Supercombos. |
 | **⤓ Downloads** | Every file each feature needs, what you have marked; one click fetches the rest (resumable, sha256-checked). |
+
+---
+
+The tabs sit in five workspaces (Story & Script, Cast & Refs, Stage & Fix, Run & Audio, Lab & Assets), with four themes in the header.
+
+---
+
+## The control centre
+
+The **Write** tab talks to an AI writer of your choice, picked under **Setup**:
+
+- **On your computer:** LM Studio, llama.cpp, Ollama, KoboldCpp, vLLM, or nInfer / basalt, which HTC can start for you.
+- **Online:** paste an API key. It stays in `htc_secrets.json` on your computer and is never saved in a workflow or a video.
+
+**One graphics card is enough.** A writer on your computer sleeps while a film renders and wakes when you need it. A message sent during a render is answered when the render is done. Quick commands ("8 steps", "render", "open timeline") work at any moment, without a writer. **Free GPU** puts it to sleep at once.
+
+**Two writers:** the Scribe can use its own small, fast writer while the control centre uses a big one. They take turns on the card. A server you started yourself is never closed.
+
+**Your own AI agent** (Claude Code, Codex, Gemini CLI, OpenCode or any MCP program on the same computer) can join: **Setup > Connect another AI agent**. It sees your film and gets the same HTC knowledge. What it proposes appears as cards; it cannot change anything or start a render by itself.
 
 ---
 
@@ -145,7 +164,7 @@ The Starter note lists what a plain chain loads; everything else is optional. Ev
 | Feature | Needs |
 |---|---|
 | **Upsample** | Latent upscaler + Regen2K LoRA; `ic` adds the IC + HyperFlow LoRAs on the plain ref2va DiT |
-| **Write, Standard, Studio lyrics** | A local LLM on any OpenAI-compatible server (LM Studio, llama.cpp, Ollama, KoboldCpp, vLLM…) with **16k+ context**; a **vision** model for Eye Scan and start-image reading |
+| **Write, Standard, Studio lyrics** | A local LLM (LM Studio, llama.cpp, Ollama, KoboldCpp, vLLM, nInfer, basalt…) with **16k+ context**, or an API key for an online one; a **vision** model for Eye Scan and start-image reading |
 | **Swap** | Viggle Remake `swap` + `edit` LoRAs; Track People / Paint Shot Pins add SAM 3.1 `sam3.1_multiplex_fp16` (`checkpoints`) |
 | **RefMod Sheet → Single Shot, Studio images** | One Image Forge engine: Qwen-Image 2.1 (+ Viggle Turbo LoRA), MOSS-Image, MiniMax-H3-Image or P-H3-Image (the tab shows which it finds) |
 | **RefMod cut-outs** | SAM in `models/sams` (+ `segment_anything`), or `pip install rembg` |

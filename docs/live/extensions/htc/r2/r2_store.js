@@ -176,6 +176,25 @@ export function hopKey(node, index) {
     return timelineRec(node)?.hops?.[index]?.key || null;
 }
 
+/** Where hop `index` sits in its clip, in seconds, when the clip holds more than that hop: a
+ *  sand_tie take is one clip for all its hops. null = the clip is the hop. */
+export function hopSpan(node, index) {
+    const h = timelineRec(node)?.hops?.[index];
+    if (!h?.key || h.from == null || h.to == null) return null;
+    const fps = h.fps || 24;
+    return { from: h.from / fps, to: h.to / fps, end: (h.frames || h.to) / fps };
+}
+
+/** The hop on screen at second `t` of the clip `key`. */
+export function hopAt(node, key, t) {
+    const hops = timelineRec(node)?.hops || [];
+    let at = -1;
+    for (let i = 0; i < hops.length; i += 1) {
+        if (hops[i]?.key === key && hopSpan(node, i) && (at < 0 || t >= hopSpan(node, i).from - 0.001)) at = i;
+    }
+    return at;
+}
+
 export function cachedCount(node, shots, missing = null) {
     const rec = timelineRec(node);
     if (!rec) return 0;
@@ -191,12 +210,13 @@ export function clipURL(key) {
     return `/h3_ref_chain/hop_clip?key=${encodeURIComponent(key)}`;
 }
 
-export function seamURL(prevKey, nextKey) {
-    return `/h3_ref_chain/seam_clip?prev=${encodeURIComponent(prevKey)}&next=${encodeURIComponent(nextKey)}`;
+export function seamURL(prevKey, nextKey, trim = 0) {
+    return `/h3_ref_chain/seam_clip?a=${encodeURIComponent(prevKey)}&b=${encodeURIComponent(nextKey)}&trim=${trim}`;
 }
 
-export function spriteURL(key, n) {
-    return `/h3_ref_chain/hop_sprite?key=${encodeURIComponent(key)}&n=${n || 1}`;
+export function spriteURL(key, n, span = null) {
+    const part = span ? `&from=${Math.round(span.from * 24)}&to=${Math.round(span.to * 24)}` : "";
+    return `/h3_ref_chain/hop_sprite?key=${encodeURIComponent(key)}&n=${n || 1}${part}`;
 }
 
 export function fmtTime(t) {

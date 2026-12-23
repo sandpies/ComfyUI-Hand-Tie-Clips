@@ -35,6 +35,7 @@ docs/DEVLOG.md
 
 # Lever-sweep working notes. Engineering, not installer material.
 docs/LEVER_AUDIT.md
+docs/V5_PREP_HANDOFF.md
 docs/demo.html
 docs/live/
 
@@ -43,3 +44,8 @@ docs/live/
 # imports them, and a scanner with no taint analysis reads their environment
 # reads and process launches as the node's own. On GitHub in full.
 prompt_pack/skills/
+
+# Local untracked secrets/tokens and automated verification tests.
+htc_secrets.json
+htc_agent_token.json
+tests/

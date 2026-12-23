@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import hashlib
 import os
 
@@ -67,10 +68,14 @@ async def ensure_writer_ready(_llm, auto_wake: bool = True) -> tuple[bool, str]:
     backend = _llm.backend_name(conn.get("backend"))
     if await _llm.server_running_async(backend):
         return True, "running"
-    startable = (_llm.can_start(backend) if hasattr(_llm, "can_start")
-                 else backend == "ninfer")
-    if not startable or not auto_wake:
-        return False, f"{_llm.active_label()} is not running."
+    if not _llm.backend_spec(backend).get("local_vram", True):
+        if not _llm.resolve_api_key(_llm.key_ref_for(backend)):
+            return False, f"{_llm.active_label()} needs an API key. Add it in Write > Setup."
+        return False, f"{_llm.active_label()} did not answer. Check the key and your connection."
+    if _llm.render_blocks(backend):
+        return False, _llm.RENDER_BUSY
+    if _llm._effective_conn_mode(None, backend) == "attach" or not auto_wake:
+        return False, f"{_llm.active_label()} is not running. Start it, then try again."
     lbl = (_llm.backend_spec(backend)["label"] if hasattr(_llm, "backend_spec")
            else {"ninfer": "nInfer"}.get(backend, backend))
     loop = asyncio.get_running_loop()
@@ -145,8 +150,35 @@ def _wait_for_ninfer_exit(timeout_ms: int = 2500) -> int:
     return stopped
 
 
+class _ScribeRoutes:
+    """The server's route table, with every handler answering as the Scribe's writer."""
+
+    def __init__(self, instance, llm):
+        self._real, self._llm = instance, llm
+        self.routes = self
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+    def _wrap(self, method, path):
+        def add(handler):
+            @functools.wraps(handler)
+            async def run(request):
+                with self._llm.job("scribe"):
+                    return await handler(request)
+            return getattr(self._real.routes, method)(path)(run)
+        return add
+
+    def get(self, path):
+        return self._wrap("get", path)
+
+    def post(self, path):
+        return self._wrap("post", path)
+
+
 def register_sandtie_routes(instance, web) -> None:
     from .. import llm as _llm
+    instance = _ScribeRoutes(instance, _llm)
     from .. import media as _media
     from .. import mv_solver as _mvs
     from . import catalogs as _cat
@@ -180,6 +212,12 @@ def register_sandtie_routes(instance, web) -> None:
         )
 
     def _free_writer_on_prompt(json_data):
+        for name in ("", "scribe")[:len(_llm.writers_in_use())]:
+            with _llm.job(name):
+                _free_one_writer(json_data)
+        return json_data
+
+    def _free_one_writer(json_data):
         try:
             if not _llm.configured():
                 return json_data
@@ -188,11 +226,17 @@ def register_sandtie_routes(instance, web) -> None:
             conn = _llm.load_conn()
             if conn.get("unload_on_run", True):
                 spec = _llm.backend_spec(conn.get("backend"))
+                if not spec.get("local_vram", True):
+                    return json_data
+                if _llm.shares_this_gpu(conn.get("server_url")):
+                    _llm.cut_answers(_llm.backend_name(conn.get("backend")))
                 if not spec.get("evictable", True):
-                    if _llm.shares_this_gpu(conn.get("server_url")):
+                    if (_llm._effective_conn_mode(None, conn.get("backend")) == "spawn"
+                            and _llm.shares_this_gpu(conn.get("server_url"))):
                         n_stopped = _llm.stop_process(conn.get("backend"))
-                        n_waited = _wait_for_ninfer_exit(1500)
+                        n_waited = _wait_for_ninfer_exit(1500) if spec["label"] == "nInfer" else 0 if spec["label"] == "nInfer" else 0
                         if n_stopped or n_waited:
+                            _llm.fell_asleep(conn.get("backend"))
                             print(f"[{TAG}] auto-stopped {spec['label']} before render", flush=True)
                 else:
                     # Never block ComfyUI's aiohttp event loop waiting on HTTP unload
@@ -204,7 +248,8 @@ def register_sandtie_routes(instance, web) -> None:
                     if loop is not None:
                         async def _bg_unload(url=conn.get("server_url") or "", mdl=conn.get("model") or ""):
                             try:
-                                await _llm.unload_all(url, mdl)
+                                if (await _llm.unload_all(url, mdl))[0]:
+                                    _llm.fell_asleep()
                             except Exception:
                                 pass
                         loop.create_task(_bg_unload())

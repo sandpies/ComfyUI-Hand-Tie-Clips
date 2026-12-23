@@ -2163,6 +2163,14 @@ async def write_edit(message, shot_text, ref_text, *, complete_fn, hops=None,
                             shot_text=shot_text, ref_text=ref_text,
                             instruction=instruction,
                             images=all_images or None)
+    # An edit answers for what it breaks, not for what was there. A film without
+    # reference pictures has no ref_plan, and every edit of it was refused three
+    # times over a document the model is told not to send.
+    if not str(ref_text or "").strip():
+        ref_text = '{"refs": []}'
+    already = set(validate(shot_text, ref_text, hops=hops, known_files=files,
+                           pinned=pinned, duration=duration, pin_mech=pin_mech,
+                           mv=mv)[0])
     last_errors = []
     for attempt in range(1, int(attempts) + 1):
         if on_step:
@@ -2213,6 +2221,8 @@ async def write_edit(message, shot_text, ref_text, *, complete_fn, hops=None,
                                             known_files=files, pinned=pinned,
                                             duration=duration, pin_mech=pin_mech,
                                             mv=mv)
+                warnings = [e for e in errors if e in already] + list(warnings)
+                errors = [e for e in errors if e not in already]
                 if not errors:
                     diffs = []
                     for idx, before, after in sorted(spliced, key=lambda t: t[0]):

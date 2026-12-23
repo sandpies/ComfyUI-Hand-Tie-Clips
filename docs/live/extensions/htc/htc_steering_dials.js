@@ -2,7 +2,7 @@
 // Backs the native ComfyUI widgets (`motion`, `expression`, `energy`, `mood_dial`,
 // `mood_strength`, `scope`, `rack_json`) without altering `widgets_values` positions.
 import { app } from "../../scripts/app.js";
-import { el, button, widgetByName, hideWidget, isolateEvents } from "./editor/widget_utils.js";
+import { el, button, widgetByName, hideWidget, isolateEvents, applyHtcTheme } from "./editor/widget_utils.js";
 
 const NODE = "HTCSteeringDials";
 const DIALS_LIST_URL = "/h3_ref_chain/dials/list";
@@ -10,28 +10,15 @@ const STYLE_ID = "htc-steering-dials-style";
 
 const CSS = `
 .htcsd-root {
-    --sd-bg: #0a0a0a;
-    --sd-panel: #111111;
-    --sd-sunken: #0d0d0d;
-    --sd-border: #2a2a2a;
-    --sd-border-soft: #1c1c1c;
-    --sd-text: #e8e8e8;
-    --sd-muted: #9a9a9a;
-    --sd-faint: #6a6a6a;
-    --sd-accent: #e8ff47;
-    --sd-accent-soft: rgba(232,255,71,0.12);
-    --sd-ok: #5fbf7a;
-    --sd-warn: #ffb020;
-    --sd-err: #ff453a;
-    background: var(--sd-bg);
-    color: var(--sd-text);
-    border: 1px solid var(--sd-border);
-    border-radius: 4px;
+    background: var(--htc-bg, var(--sd-bg, #0a0a0a));
+    color: var(--htc-text, var(--sd-text, #ececec));
+    border: 1px solid var(--htc-border, var(--sd-border, #2a2a2a));
+    border-radius: var(--htc-radius, 4px);
     padding: 8px;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    font: 11.5px/1.35 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font: 11.5px/1.35 var(--htc-sans, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif);
     box-sizing: border-box;
     width: 100%;
     height: 100%;
@@ -39,68 +26,93 @@ const CSS = `
 }
 .htcsd-root * { box-sizing: border-box; }
 .htcsd-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
-.htcsd-title { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--sd-accent); }
+.htcsd-title { font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--htc-accent, var(--sd-accent, #e8ff47)); }
 .htcsd-badge {
-    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 3px;
-    border: 1px solid rgba(232,255,71,0.45); background: var(--sd-accent-soft); color: var(--sd-accent);
-    font-family: ui-monospace, Consolas, monospace;
+    font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: var(--htc-radius-sm, 3px);
+    border: 1px solid color-mix(in srgb, var(--htc-accent, #e8ff47) 45%, transparent);
+    background: var(--htc-accent-soft, rgba(232,255,71,0.12));
+    color: var(--htc-accent, var(--sd-accent, #e8ff47));
+    font-family: var(--htc-mono, ui-monospace, Consolas, monospace);
 }
-.htcsd-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; align-items: start; }
+.htcsd-cost-badge {
+    font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: var(--htc-radius-sm, 3px);
+    border: 1px solid color-mix(in srgb, var(--htc-warn, #ffb020) 55%, transparent);
+    background: color-mix(in srgb, var(--htc-warn, #ffb020) 14%, transparent);
+    color: var(--htc-warn, #ffb020);
+    font-family: var(--htc-mono, ui-monospace, Consolas, monospace);
+    white-space: nowrap;
+}
+.htcsd-cost-badge[hidden] { display: none; }
+.htcsd-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 8px; align-items: start; }
 .htcsd-col { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .htcsd-row {
-    display: grid; grid-template-columns: 18px minmax(80px, 1fr) minmax(60px, 1.15fr) 44px auto;
+    display: grid; grid-template-columns: 16px minmax(62px, 1fr) minmax(48px, 1.15fr) 38px auto;
     align-items: center; gap: 5px; padding: 4px 6px;
-    background: var(--sd-panel); border: 1px solid var(--sd-border-soft); border-radius: 3px;
+    background: var(--htc-panel, var(--sd-panel, #111111));
+    border: 1px solid var(--htc-border-soft, #1d1d1d);
+    border-radius: var(--htc-radius-sm, 3px);
 }
-.htcsd-row.is-muted { opacity: 0.45; }
-.htcsd-row.is-missing .htcsd-lbl { color: #ff6b6b; }
-.htcsd-row.is-missing .htcsd-num { color: #ff6b6b; text-decoration: line-through; }
-.htcsd-row input[type="range"] { width: 100%; accent-color: var(--sd-accent); cursor: pointer; margin: 0; }
-.htcsd-row input[type="checkbox"] { width: auto; accent-color: var(--sd-accent); cursor: pointer; margin: 0; }
-.htcsd-row.is-hold { border-color: rgba(255,176,32,0.45); }
+.htcsd-row.is-muted { opacity: 0.7; }
+.htcsd-row.is-missing .htcsd-lbl { color: var(--htc-err, #ff453a); }
+.htcsd-row.is-missing .htcsd-num { color: var(--htc-err, #ff453a); text-decoration: line-through; }
+.htcsd-row input[type="range"] { width: 100%; accent-color: var(--htc-accent, #e8ff47); cursor: pointer; margin: 0; }
+.htcsd-row input[type="checkbox"] { width: auto; accent-color: var(--htc-accent, #e8ff47); cursor: pointer; margin: 0; }
+.htcsd-row.is-hold { border-color: color-mix(in srgb, var(--htc-warn, #ffb020) 45%, transparent); }
 .htcsd-row.is-hold input[type="range"], .htcsd-row.is-hold .htcsd-num { opacity: 0.35; pointer-events: none; }
 .htcsd-acts { display: inline-flex; align-items: center; gap: 3px; justify-content: flex-end; }
 .htcsd-lbl { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.htcsd-num { font-family: ui-monospace, Consolas, monospace; font-size: 10.5px; text-align: right; color: var(--sd-accent); }
+.htcsd-num { font-family: var(--htc-mono, ui-monospace, Consolas, monospace); font-size: 10.5px; text-align: right; color: var(--htc-accent, #e8ff47); }
 .htcsd-btn {
-    border: 1px solid var(--sd-border); background: var(--sd-sunken); color: var(--sd-text);
-    border-radius: 3px; padding: 3px 7px; font: inherit; font-size: 10.5px; cursor: pointer;
+    border: 1px solid var(--htc-border, #2a2a2a);
+    background: var(--htc-sunken, #070707);
+    color: var(--htc-text, #ececec);
+    border-radius: var(--htc-radius-sm, 3px); padding: 3px 7px; font: inherit; font-size: 10.5px; cursor: pointer;
 }
-.htcsd-btn:hover { border-color: var(--sd-accent); }
-.htcsd-btn.on { border-color: var(--sd-warn); color: var(--sd-warn); background: rgba(255,176,32,0.14); }
+.htcsd-btn:hover { border-color: var(--htc-accent, #e8ff47); }
+.htcsd-btn.on {
+    border-color: var(--htc-warn, #ffb020);
+    color: var(--htc-warn, #ffb020);
+    background: color-mix(in srgb, var(--htc-warn, #ffb020) 14%, transparent);
+}
 .htcsd-sel {
-    background: var(--sd-sunken); color: var(--sd-text); border: 1px solid var(--sd-border);
-    border-radius: 3px; padding: 3px 5px; font: inherit; font-size: 11px; min-width: 0;
+    background: var(--htc-sunken, #070707);
+    color: var(--htc-text, #ececec);
+    border: 1px solid var(--htc-border, #2a2a2a);
+    border-radius: var(--htc-radius-sm, 3px); padding: 3px 5px; font: inherit; font-size: 11px; min-width: 0;
 }
 .htcsd-map-card {
-    background: var(--sd-panel); border: 1px solid var(--sd-border-soft); border-radius: 3px; padding: 6px;
+    background: var(--htc-panel, var(--sd-panel, #111111));
+    border: 1px solid var(--htc-border-soft, #1d1d1d);
+    border-radius: var(--htc-radius-sm, 3px); padding: 6px;
     display: flex; flex-direction: column; gap: 5px;
 }
 .htcsd-map-axes { display: grid; grid-template-columns: 1fr 14px 1fr; gap: 4px; align-items: center; }
 .htcsd-map-pad {
     position: relative; width: min(100%, 168px); aspect-ratio: 1 / 1; margin: 0 auto;
-    background: radial-gradient(circle at center, rgba(232,255,71,0.07) 0%, #08090b 74%);
-    border: 1px solid var(--sd-border); border-radius: 3px; cursor: crosshair; overflow: hidden;
+    background: radial-gradient(circle at center, color-mix(in srgb, var(--htc-accent, #e8ff47) 7%, transparent) 0%, var(--htc-sunken, #070707) 74%);
+    border: 1px solid var(--htc-border, #2a2a2a); border-radius: var(--htc-radius-sm, 3px); cursor: crosshair; overflow: hidden;
 }
 .htcsd-ring-ok {
     position: absolute; left: 50%; top: 50%; width: 44%; height: 44%; transform: translate(-50%,-50%);
-    border: 1px dashed rgba(95,191,122,0.55); border-radius: 50%; pointer-events: none;
+    border: 1px dashed color-mix(in srgb, var(--htc-ok, #5fbf7a) 55%, transparent); border-radius: 50%; pointer-events: none;
 }
 .htcsd-ring-warn {
     position: absolute; left: 50%; top: 50%; width: 72%; height: 72%; transform: translate(-50%,-50%);
-    border: 1px dashed rgba(255,176,32,0.48); border-radius: 50%; pointer-events: none;
+    border: 1px dashed color-mix(in srgb, var(--htc-warn, #ffb020) 48%, transparent); border-radius: 50%; pointer-events: none;
 }
-.htcsd-ax-x, .htcsd-ax-y { position: absolute; background: rgba(255,255,255,0.08); pointer-events: none; }
+.htcsd-ax-x, .htcsd-ax-y { position: absolute; background: color-mix(in srgb, var(--htc-text, #ececec) 10%, transparent); pointer-events: none; }
 .htcsd-ax-x { left: 0; right: 0; top: 50%; height: 1px; }
 .htcsd-ax-y { top: 0; bottom: 0; left: 50%; width: 1px; }
 .htcsd-dot {
     position: absolute; width: 10px; height: 10px; border-radius: 50%;
-    background: var(--sd-accent); border: 2px solid #0a0a0a;
-    box-shadow: 0 0 0 2px rgba(232,255,71,0.35); transform: translate(-50%,-50%); pointer-events: none;
+    background: var(--htc-accent, #e8ff47);
+    border: 2px solid var(--htc-bg, #0a0a0a);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--htc-accent, #e8ff47) 35%, transparent);
+    transform: translate(-50%,-50%); pointer-events: none;
 }
-.htcsd-mlbl { position: absolute; font-size: 8.5px; color: var(--sd-faint); font-weight: 700; pointer-events: none; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.htcsd-sub { font-size: 10px; color: var(--sd-muted); line-height: 1.3; }
-.htcsd-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--sd-border-soft); padding-top: 6px; }
+.htcsd-mlbl { position: absolute; font-size: 8.5px; color: var(--htc-faint, #6c6c6c); font-weight: 700; pointer-events: none; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.htcsd-sub { font-size: 10px; color: var(--htc-muted, #9c9c9c); line-height: 1.3; }
+.htcsd-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--htc-border-soft, #1d1d1d); padding-top: 6px; }
 `;
 
 function ensureStyle() {
@@ -137,6 +149,7 @@ function mountSteeringDialsNode(node) {
     }
 
     const root = el("div", "htcsd-root");
+    applyHtcTheme(root);
     isolateEvents(root);
 
     const head = el("div", "htcsd-head");
@@ -423,7 +436,7 @@ function mountSteeringDialsNode(node) {
         const isEarlyScope = String(wScope?.value || "").startsWith("blocks_0_24");
         if (Math.abs(sv) >= 0.05 && isEarlyScope) {
             mapNote.textContent = "Sound active: switch Scope -> all_blocks to reach late audio blocks.";
-            mapNote.style.color = "var(--sd-warn)";
+            mapNote.style.color = "var(--htc-warn, #ffb020)";
         } else {
             mapNote.textContent = "Drag dot inside green ellipse; Shift = fine; double-click resets.";
             mapNote.style.color = "";
@@ -469,13 +482,13 @@ function mountSteeringDialsNode(node) {
         o.value = optVal;
         stepsSel.appendChild(o);
     }
-    stepsSel.addEventListener("change", () => { if (wSteps) commit(wSteps, stepsSel.value); });
+    stepsSel.addEventListener("change", () => { if (wSteps) commit(wSteps, stepsSel.value); updateProtectCost(); });
     if (!wSteps) stepsSel.disabled = true;
 
     // audio_protect: the panel hides the native widgets, so the toggle lives here.
     const protectBox = el("input");
     protectBox.type = "checkbox";
-    protectBox.addEventListener("change", () => { if (wProtect) commit(wProtect, protectBox.checked); });
+    protectBox.addEventListener("change", () => { if (wProtect) commit(wProtect, protectBox.checked); updateProtectCost(); });
     if (!wProtect) protectBox.disabled = true;
     const protectLbl = el("label", "htcsd-sub");
     protectLbl.title = "Protect sound: keep the dials off the generated sound. H3 runs a dialled and a plain "
@@ -483,9 +496,19 @@ function mountSteeringDialsNode(node) {
         + "About 2x sampling time with Steps 'all', about 1.5x with 'early 50%'.";
     protectLbl.append(protectBox, document.createTextNode(" Protect sound"));
     protectLbl.style.cursor = "pointer";
+    const protectCostBadge = el("span", "htcsd-cost-badge", "~2x render time");
+    protectCostBadge.title = "Audio protection runs a plain pass alongside dialled steps";
+    function updateProtectCost() {
+        const on = Boolean(wProtect?.value);
+        protectCostBadge.hidden = !on;
+        if (!on) return;
+        const stVal = String(wSteps?.value || "all").trim();
+        const isEarly50 = stVal === "early_50" || stVal.toLowerCase().startsWith("early 50");
+        protectCostBadge.textContent = isEarly50 ? "~1.5x render time" : "~2x render time";
+    }
 
     foot.append(el("span", "htcsd-sub", "Scope:"), scopeSel, el("span", "htcsd-sub", "Steps:"), stepsSel,
-        protectLbl, el("span", "htcsd-sub", "Extra:"), moodSel, addRackBtn);
+        protectLbl, protectCostBadge, el("span", "htcsd-sub", "Extra:"), moodSel, addRackBtn);
     root.appendChild(foot);
 
     function syncMoodOptions() {
@@ -510,6 +533,7 @@ function mountSteeringDialsNode(node) {
         scopeSel.value = wScope?.value || "blocks_0_24 (voice safe)";
         stepsSel.value = wSteps?.value || "all";
         protectBox.checked = Boolean(wProtect?.value);
+        updateProtectCost();
         syncMoodOptions();
         syncAxisSelects();
 

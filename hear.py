@@ -31,13 +31,9 @@ def _cached(repo):
 
 
 def available():
-    """The cached model this machine would use, or None. Reads the cache only."""
-    if _state["path"] is None and not _state["tried"]:
-        try:
-            import huggingface_hub  # noqa: F401,PLC0415
-        except Exception:
-            _state["tried"] = True
-            return None
+    """The cached model this machine would use, or None. Reads the cache only, and looks again
+    until there is one: it can be downloaded while ComfyUI runs."""
+    if _state["path"] is None:
         for repo in MODELS:
             try:
                 _state["path"] = _cached(repo)
@@ -46,8 +42,6 @@ def available():
             if _state["path"]:
                 _state["name"] = repo
                 break
-        if _state["path"] is None:
-            _state["tried"] = True
     return _state["name"]
 
 
@@ -76,6 +70,12 @@ def _pipe():
     return _state["pipe"]
 
 
+def _failed(e):
+    print("[HandTieClips] sound check: could not listen (%r); this one goes unchecked" % (e,),
+          flush=True)
+    return None
+
+
 def transcribe(waveform, sample_rate, language="en"):
     """The words in a [B, C, T] or [C, T] waveform, or None when no model is
     available to listen."""
@@ -89,7 +89,10 @@ def transcribe(waveform, sample_rate, language="en"):
     mono = w.mean(0, keepdim=True) if w.dim() == 2 else w.unsqueeze(0)
     mono = resample(mono, int(sample_rate), _SR)[0].numpy()
     kw = {"generate_kwargs": {"task": "transcribe", **({"language": language} if language else {})}}
-    out = pipe({"raw": mono, "sampling_rate": _SR}, **kw)
+    try:
+        out = pipe({"raw": mono, "sampling_rate": _SR}, **kw)
+    except Exception as e:
+        return _failed(e)
     return str((out or {}).get("text") or "").strip()
 
 
@@ -113,8 +116,11 @@ def transcribe_words(waveform, sample_rate, language="en"):
     except Exception as e:
         print("[HandTieClips] sound check: word timestamps failed (%r); words only" % (e,),
               flush=True)
-        out = pipe({"raw": mono, "sampling_rate": _SR},
-                   generate_kwargs=kw["generate_kwargs"]) or {}
+        try:
+            out = pipe({"raw": mono, "sampling_rate": _SR},
+                       generate_kwargs=kw["generate_kwargs"]) or {}
+        except Exception as e2:
+            return _failed(e2)
     words = []
     for ch in out.get("chunks") or []:
         ts = ch.get("timestamp") or (None, None)

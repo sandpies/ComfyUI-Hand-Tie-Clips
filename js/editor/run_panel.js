@@ -27,6 +27,27 @@ import {
 
 const OPEN_PROP = "h3_run_open";
 
+/** Why "better sound" stays out of the next run, or "". Same cases, same order as why_not() in
+ *  sound_draft.py: change both. (The hand_tie case has no line here: that mode renders as auto.) */
+export function soundDraftWhyNot(node, hopCount) {
+    const val = (name) => String(widgetByName(node, name)?.value ?? "").trim();
+    const on = (name) => !["", "off", "false"].includes(val(name).toLowerCase());
+    const hops = Math.max(1, Number(hopCount?.() || val("chains")) || 1);
+    if (on("dry_run")) return "Not used: nothing is rendered in this run.";
+    if (val("master_audio_file")) return "Not used: your own track is the sound of this film.";
+    if (on("dialogue_lock")) return "Not used: Dialogue Lock already holds the voices.";
+    if (val("swap_script")) return "Not used: Swap has its own sound.";
+    if (hops > 1 && ["sand_tie", "windowed"].includes(val("pin_mech"))) return "Not used: it does not work with Sand Tie yet.";
+    if (hops > 1) return `Not used: it is for a single clip, and this film has ${hops} hops.`;
+    if (val("extend_video_file")) return "Not used: it is for a new clip, and this one continues another.";
+    return "";
+}
+
+function isSoundDraftOn(node) {
+    const v = String(widgetByName(node, "sound_draft")?.value ?? "").trim();
+    return Boolean(v && !["off", "none", "disabled", "false"].includes(v.toLowerCase()));
+}
+
 /**
  * "clear hop cache": deletes the cache at the node's current cache_location.
  * Two clicks (no browser confirm(): a modal blocks the page): the first shows
@@ -145,7 +166,7 @@ const GROUPS = [
     // steps, audio_refine -> 2nd pass chunking) so Upscale 2nd Pass and
     // Upsample (Regen2K) are completely separate stages.
     ["upscale 2nd pass", ["realism_boost",
-                          "audio_denoise", "upsample_model", "upsample_sharpness",
+                          "audio_denoise",
                           "audio_steps", "audio_refine",
                           "boost_lora_1", "boost_lora_1_strength",
                           "boost_lora_2", "boost_lora_2_strength",
@@ -357,8 +378,6 @@ const OPTION_TEXT = {};
 const BOOST_GROUP_LABELS = {
     realism_boost: "upscale 2nd pass",
     audio_denoise: "2nd pass megapixels",
-    upsample_model: "2nd pass upscaler",
-    upsample_sharpness: "2nd pass upscaler sharpness",
     audio_steps: "2nd pass steps",
     audio_refine: "2nd pass chunking",
     boost_lora_1: "2nd pass lora 1",
@@ -799,6 +818,22 @@ export function createRunPanel(node, { onChange, suppressed, hopCount, onBack } 
                 const l = el("label", spanCls);
                 l.appendChild(el("span", null, labelFor(w, title)));
                 l.appendChild(f.input);
+                if (name === "sound_draft") {
+                    const sdDiag = el("div", "h3e-sd-diag");
+                    const cost = el("span", null, "Better sound for a single clip. Adds roughly half a minute on a short clip.");
+                    const whyLine = el("span", "h3e-sd-why");
+                    sdDiag.append(cost, whyLine);
+                    const paintSoundDraftDiag = () => {
+                        const isOn = isSoundDraftOn(node);
+                        const why = soundDraftWhyNot(node, hopCount);
+                        whyLine.hidden = !isOn && !why;
+                        whyLine.textContent = why || "On: the sound is made first, then the picture is drawn to it.";
+                        whyLine.dataset.tone = !isOn ? "" : (why ? "warn" : "ok");
+                    };
+                    paintSoundDraftDiag();
+                    readers.push(paintSoundDraftDiag);
+                    l.appendChild(sdDiag);
+                }
                 // The tooltip is the widget's own, straight from INPUT_TYPES.
                 // Set on the label, which wraps both the caption and the
                 // control, so the hover target is the whole field rather than
@@ -857,6 +892,10 @@ export function createRunPanel(node, { onChange, suppressed, hopCount, onBack } 
             if (!n) continue;                      // nothing found: draw nothing
             group.appendChild(grid);
             if (title === "cache") group.appendChild(cacheClearRow(node));
+            if (title === "upscale 2nd pass") {
+                group.appendChild(el("div", "h3e-note h3e-note-hint",
+                    "The upscaler and its sharpness are set under Upsample, just below. This pass uses them too, even with Upsample off."));
+            }
             body.appendChild(group);
             // Repaint this group's off-state whenever anything is re-read, so
             // flipping hop_refine to `full` un-collapses the dials it was

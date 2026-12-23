@@ -29,8 +29,11 @@ cannot stop the pack from loading.
 """
 
 import hashlib as _hashlib
+import hmac as _hmac
+import json as _json
 import os as _os
 import re
+import secrets as _secrets
 
 from . import directives as _d
 from . import media as _media
@@ -79,6 +82,14 @@ SWAP_PREP_CROP_ROUTE = "/h3_ref_chain/swap/prep_crop"
 SWAP_STITCH_CROP_ROUTE = "/h3_ref_chain/swap/stitch_crop"
 MV_IMPORT_ROUTE = "/h3_ref_chain/mv/import_output"
 STEERING_DIALS_ROUTE = "/h3_ref_chain/dials/list"
+LLM_SCAN_ROUTE = "/h3_ref_chain/llm/scan"
+AGENT_STATE_ROUTE = "/h3_ref_chain/agent/state"
+AGENT_CHAT_ROUTE = "/h3_ref_chain/agent/chat"
+AGENT_STOP_ROUTE = "/h3_ref_chain/agent/stop"
+AGENT_CONNECT_ROUTE = "/h3_ref_chain/agent/connect"
+AGENT_MCP_ROUTE = "/h3_ref_chain/agent/mcp"
+
+AGENT_TOKEN_FILE = "htc_agent_token.json"
 
 # Scrub sheets for the timeline, keyed (hop key, n). A hop key names content,
 # so an entry can never go stale -- only the cache behind it can vanish, and
@@ -327,33 +338,30 @@ def _payload():
     }
 
 
-async def _addon_writer_ready(llm):
-    """Ensure the SandTie local writer server is ready before generation."""
-    try:
-        from .htc_sandtie import routes as ext
-    except Exception:
-        return False
-    fn = getattr(ext, "ensure_writer_ready", None)
-    if fn is None:
-        return False
-    try:
-        await fn(llm, auto_wake=True)
-        return True
-    except Exception:
-        return False
+async def _writer_ready(auto_wake=True):
+    """(True, "") when the writer can answer, else (False, why). Wakes it when it may."""
+    from . import llm as _llm
+    from .htc_sandtie.routes import ensure_writer_ready
+    ok, note = await ensure_writer_ready(_llm, auto_wake=auto_wake)
+    return ok, "" if ok else note
 
 
-def register():
-    """Attach the route if a PromptServer exists. Never raises on import."""
-    try:
-        from aiohttp import web
-        from server import PromptServer
-    except ImportError:
-        return False
-    instance = getattr(PromptServer, "instance", None)
-    if instance is None or not hasattr(instance, "routes"):
-        return False
+def _writer_refusal(why):
+    """`waiting` tells the panel to send the same request again after the render."""
+    from . import llm as _llm
+    out = {"ok": False, "error": str(why)}
+    if str(why) == _llm.RENDER_BUSY or _llm.render_blocks():
+        out.update(waiting="render", error=_llm.RENDER_BUSY)
+    return out
 
+
+async def _stoppable(turn, coro):
+    """A long answer can be stopped: the panel names its request, `_STOP_ROUTE` cancels it."""
+    from . import llm as _llm
+    return await _llm.stoppable(turn, coro)
+
+
+def _register_vocab_media_routes(instance, web):
     @instance.routes.get(ROUTE)
     async def _vocab(_request):
         try:
@@ -385,6 +393,212 @@ def register():
             print(f"[{TAG}] files route failed: {exc!r}", flush=True)
             return web.json_response({"ok": False, "error": str(exc)}, status=500)
 
+    @instance.routes.post(PEAKS_ROUTE)
+    async def _peaks(request):
+        """A waveform summary for the trim bar: `{peaks: [...], seconds}`.
+
+        The decode runs in an executor, NOT on this coroutine. These handlers
+        share ComfyUI's event loop, and decoding a three-minute file on it
+        freezes the canvas, the queue and the progress bar together -- the same
+        constraint `llm.py`'s docstring spells out for the writer.
+        """
+        import asyncio
+
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        name = str((body or {}).get("name") or "").strip()
+        n = (body or {}).get("n") or _waveform.DEFAULT_N
+
+        path = _media.resolve(name, kinds={"audio", "video"})
+        if path is None:
+            # Not an error the panel can act on -- the file is simply gone, and
+            # the picker already says so. A flat line draws an empty bar.
+            return web.json_response({"ok": True, "peaks": [], "seconds": 0.0})
+
+        try:
+            mtime = _os.path.getmtime(path)
+        except OSError:
+            mtime = 0.0
+        key = (name, mtime, int(n))
+        hit = _PEAKS.get(key)
+        if hit is not None:
+            return web.json_response({"ok": True, "peaks": hit[0],
+                                      "seconds": hit[1], "cached": True})
+
+        def work():
+            audio = _media.load_audio(name)
+            if audio is None:
+                # A video with no audio track, or a file PyAV cannot open. The
+                # bar still has to position its grips, so report the duration
+                # even when there is nothing to draw.
+                return [], 0.0
+            return _waveform.peaks(audio, n)
+
+        try:
+            got = await asyncio.get_running_loop().run_in_executor(None, work)
+        except Exception as exc:
+            print(f"[{TAG}] peaks route failed for {name!r}: {exc!r}", flush=True)
+            return web.json_response({"ok": False, "error": str(exc)}, status=500)
+
+        if len(_PEAKS) >= _PEAKS_MAX:
+            _PEAKS.clear()
+        _PEAKS[key] = got
+        return web.json_response({"ok": True, "peaks": got[0], "seconds": got[1]})
+
+    @instance.routes.post(UPLOAD_ROUTE)
+    async def _upload(request):
+        """Stream dropped media into the reference folder.
+
+        Multipart, not JSON+base64: a batch of stills should not be inflated by
+        a third and held in memory twice on the way through the browser. The
+        destination is fixed -- `media.refs_dir()` -- so a filename can only
+        ever name a file *inside* it, and `media.resolve` re-checks that on the
+        way back out.
+        """
+        if not (request.content_type or "").startswith("multipart/"):
+            return web.json_response(
+                {"ok": False, "error": "expected multipart/form-data"}, status=400)
+        try:
+            reader = await request.multipart()
+        except Exception as exc:
+            return web.json_response(
+                {"ok": False, "error": f"bad multipart: {exc}"}, status=400)
+
+        dest = _media.refs_dir(create=True)
+        saved, skipped, total = [], [], 0
+        try:
+            while True:
+                part = await reader.next()
+                if part is None:
+                    break
+                if not getattr(part, "filename", None):
+                    continue
+                if len(saved) >= MAX_UPLOAD_FILES:
+                    skipped.append(f"{part.filename}: batch limit "
+                                   f"{MAX_UPLOAD_FILES} reached")
+                    break
+                # Basename only, and the extension has to be one we can open.
+                # Rejecting here means nothing unreadable is ever written.
+                name = _os.path.basename(part.filename or "")
+                kind = _media.kind_of(name)
+                if kind is None:
+                    skipped.append(f"{name}: not an image, video or audio file")
+                    continue
+                size = 0
+                digest = _hashlib.sha256()
+                temp = _os.path.join(
+                    dest, f".upload_{_os.getpid()}_{len(saved)}.part")
+                try:
+                    # D1i: hashed WHILE it streams, so a duplicate costs one
+                    # pass rather than a write followed by a read. The bytes
+                    # land on a temp name first, because a dedup decision
+                    # cannot be made until the last byte.
+                    with open(temp, "wb") as fh:
+                        while True:
+                            chunk = await part.read_chunk()
+                            if not chunk:
+                                break
+                            size += len(chunk)
+                            total += len(chunk)
+                            if total > MAX_UPLOAD_BYTES:
+                                raise ValueError("upload too large")
+                            digest.update(chunk)
+                            fh.write(chunk)
+                except Exception:
+                    # A partial file is worse than no file: it would list in
+                    # the picker and fail to open.
+                    try:
+                        _os.remove(temp)
+                    except OSError:
+                        pass
+                    raise
+
+                # D1i: dedup by CONTENT, not by name. `unique_path` only
+                # ever appended _1, _2, -- so dropping the same picture
+                # twice left photo.png AND photo_1.png forever. Two files
+                # with the same bytes ARE the same file here: nothing reads
+                # a path back out, only a name, and the name is the store.
+                #
+                # The existing file is kept, never replaced. If the author
+                # has already wired photo.png into a plan, overwriting the
+                # bytes under that name would silently change what their
+                # film renders from.
+                hexed = digest.hexdigest()
+                same = _media.find_by_hash(dest, hexed)
+                if same:
+                    try:
+                        _os.remove(temp)
+                    except OSError:
+                        pass
+                    print(f"[{TAG}] {name}: identical to {same}, not copied "
+                          f"again", flush=True)
+                    saved.append({"name": same, "size": size,
+                                  "kind": kind, "deduped": True})
+                    continue
+
+                # The temp file BECOMES the real one only now, and only when
+                # it is genuinely new -- which is what lets an upload land
+                # under the name it asked for instead of always a suffix.
+                path = _media.claim_for_hash(dest, name, hexed)
+                try:
+                    _os.replace(temp, path)
+                except OSError:
+                    # Another upload took the name between the check and
+                    # here. Never overwrite it.
+                    path = _media.unique_path(dest, name)
+                    _os.replace(temp, path)
+                w = h = 0
+                if kind == "image":
+                    path, w, h = _media.shrink_image(path)
+                    # Oversized images re-encode on disk, changing their bytes
+                    # and sha256. Re-check content hash post-shrink so dropping
+                    # the same large picture twice dedups against the shrunk
+                    # copy instead of spawning _1, _2, _3 clones forever.
+                    shrunk_hex = _media._hash_of(path)
+                    if shrunk_hex and shrunk_hex != hexed:
+                        dup = _media.find_by_hash(
+                            dest, shrunk_hex, exclude=_os.path.basename(path))
+                        if dup:
+                            try:
+                                _os.remove(path)
+                            except OSError:
+                                pass
+                            print(f"[{TAG}] {name}: shrunk copy identical to "
+                                  f"{dup}, not kept", flush=True)
+                            saved.append({"name": dup, "size": size,
+                                          "kind": kind, "deduped": True})
+                            continue
+                saved.append({"name": _os.path.basename(path), "kind": kind,
+                              "width": w, "height": h, "bytes": size})
+        except Exception as exc:
+            print(f"[{TAG}] upload failed: {exc!r}", flush=True)
+            return web.json_response(
+                {"ok": False, "error": str(exc), "files": saved}, status=400)
+
+        if saved:
+            print(f"[{TAG}] uploaded {len(saved)} reference file(s) -> "
+                  + ", ".join(f["name"] for f in saved), flush=True)
+        for note in skipped:
+            print(f"[{TAG}] upload skipped {note}", flush=True)
+        return web.json_response({"ok": True, "files": saved, "skipped": skipped})
+
+    @instance.routes.get(STEERING_DIALS_ROUTE)
+    async def _steering_dials_list(_request):
+        import asyncio
+        from . import steering_dials as _sd
+
+        try:
+            loop = asyncio.get_running_loop()
+            items = await loop.run_in_executor(None, _sd.dial_catalog_info)
+            axes = await loop.run_in_executor(None, _sd.axis_files)
+            return web.json_response({"ok": True, "dials": items, "axes": axes})
+        except Exception as exc:  # noqa: BLE001
+            return web.json_response({"ok": False, "error": str(exc), "dials": []})
+
+
+def _register_refmod_routes(instance, web):
     @instance.routes.post(REFMOD_EST_ROUTE)
     async def _refmod_estimate(request):
         """Price a mod_plan before it is built: canvas, frames, tokens.
@@ -621,26 +835,10 @@ def register():
                 status=400,
             )
 
+        ready, why = await _writer_ready(auto_wake)
+        if not ready:
+            return web.json_response(_writer_refusal(why))
         conn = _llm.load_conn()
-        backend = _llm.backend_name(conn.get("backend"))
-        is_up = await _llm.server_running_async(backend)
-        if not is_up:
-            if auto_wake and _llm.can_start(backend):
-                woke = await _addon_writer_ready(_llm)
-                conn = _llm.load_conn()
-                is_up = await _llm.server_running_async(backend)
-                if not is_up and not woke:
-                    err = _llm.startup_error(backend)
-                    return web.json_response({
-                        "ok": False,
-                        "error": (f"{_llm.backend_spec(backend)['label']} failed to start: {err}" if err
-                                  else f"Could not auto-start {_llm.backend_spec(backend)['label']} — check LLM Settings in Studio."),
-                    })
-            else:
-                lbl = _llm.backend_spec(backend)["label"]
-                hint = ("press Start in Studio's LLM bar" if _llm.can_start(backend)
-                        else "start your local server and load a model")
-                return web.json_response({"ok": False, "error": f"{lbl} is offline — {hint}."})
 
         try:
             found = await _llm.models(conn["server_url"])
@@ -699,214 +897,63 @@ def register():
 
         return web.json_response({"ok": True, "description": caption, "inspect": insp})
 
-    @instance.routes.post(PEAKS_ROUTE)
-    async def _peaks(request):
-        """A waveform summary for the trim bar: `{peaks: [...], seconds}`.
 
-        The decode runs in an executor, NOT on this coroutine. These handlers
-        share ComfyUI's event loop, and decoding a three-minute file on it
-        freezes the canvas, the queue and the progress bar together -- the same
-        constraint `llm.py`'s docstring spells out for the writer.
-        """
-        import asyncio
+async def _free_one(_llm, body):
+    """Free the current job's writer. -> {"ok", "unloaded", "note"}"""
+    import asyncio
+    conn = _llm.load_conn()
+    backend = _llm.backend_name(conn.get("backend"))
+    spec = _llm.backend_spec(backend)
+    conn_mode = _llm._effective_conn_mode(None, backend)
+    if body.get("auto") and not conn.get("unload_on_run", True):
+        return {"ok": True, "unloaded": 0, "note": "unload_on_run is off"}
+    if not spec.get("local_vram", True):
+        return {"ok": True, "unloaded": 0, "note": "this writer runs online and uses no video memory"}
+    if not spec.get("evictable", True):
+        if conn_mode == "attach":
+            return {
+                "ok": True,
+                "unloaded": 0,
+                "note": f"you run {spec['label']} yourself, so HTC leaves it running; close it to free its memory",
+            }
+        if not _llm.shares_this_gpu(conn["server_url"]):
+            return {"ok": True, "unloaded": 0, "note": "writer is remote"}
+        stopped = _llm.stop_process(backend)
+        if stopped:
+            await asyncio.sleep(min(1.5, float(conn.get("vram_settle_s") or 1.0)))
+        return {
+            "ok": True,
+            "unloaded": int(stopped),
+            "note": f"stopped {stopped} {spec['label']} process(es)" if stopped else f"{spec['label']} is not running",
+        }
+    n, note = await _llm.unload_all(conn["server_url"], conn["model"])
+    return {"ok": True, "unloaded": n, "note": note}
 
-        try:
-            body = await request.json()
-        except Exception:
-            body = {}
-        name = str((body or {}).get("name") or "").strip()
-        n = (body or {}).get("n") or _waveform.DEFAULT_N
 
-        path = _media.resolve(name, kinds={"audio", "video"})
-        if path is None:
-            # Not an error the panel can act on -- the file is simply gone, and
-            # the picker already says so. A flat line draws an empty bar.
-            return web.json_response({"ok": True, "peaks": [], "seconds": 0.0})
+def _for_job(handler):
+    """`?job=scribe`: the same settings, seen from the Scribe's own writer."""
+    import functools
 
-        try:
-            mtime = _os.path.getmtime(path)
-        except OSError:
-            mtime = 0.0
-        key = (name, mtime, int(n))
-        hit = _PEAKS.get(key)
-        if hit is not None:
-            return web.json_response({"ok": True, "peaks": hit[0],
-                                      "seconds": hit[1], "cached": True})
+    @functools.wraps(handler)
+    async def run(request):
+        from . import llm as _llm
+        with _llm.job("scribe" if request.query.get("job") == "scribe" else ""):
+            return await handler(request)
+    return run
 
-        def work():
-            audio = _media.load_audio(name)
-            if audio is None:
-                # A video with no audio track, or a file PyAV cannot open. The
-                # bar still has to position its grips, so report the duration
-                # even when there is nothing to draw.
-                return [], 0.0
-            return _waveform.peaks(audio, n)
 
-        try:
-            got = await asyncio.get_running_loop().run_in_executor(None, work)
-        except Exception as exc:
-            print(f"[{TAG}] peaks route failed for {name!r}: {exc!r}", flush=True)
-            return web.json_response({"ok": False, "error": str(exc)}, status=500)
-
-        if len(_PEAKS) >= _PEAKS_MAX:
-            _PEAKS.clear()
-        _PEAKS[key] = got
-        return web.json_response({"ok": True, "peaks": got[0], "seconds": got[1]})
-
-    @instance.routes.post(UPLOAD_ROUTE)
-    async def _upload(request):
-        """Stream dropped media into the reference folder.
-
-        Multipart, not JSON+base64: a batch of stills should not be inflated by
-        a third and held in memory twice on the way through the browser. The
-        destination is fixed -- `media.refs_dir()` -- so a filename can only
-        ever name a file *inside* it, and `media.resolve` re-checks that on the
-        way back out.
-        """
-        if not (request.content_type or "").startswith("multipart/"):
-            return web.json_response(
-                {"ok": False, "error": "expected multipart/form-data"}, status=400)
-        try:
-            reader = await request.multipart()
-        except Exception as exc:
-            return web.json_response(
-                {"ok": False, "error": f"bad multipart: {exc}"}, status=400)
-
-        dest = _media.refs_dir(create=True)
-        saved, skipped, total = [], [], 0
-        try:
-            while True:
-                part = await reader.next()
-                if part is None:
-                    break
-                if not getattr(part, "filename", None):
-                    continue
-                if len(saved) >= MAX_UPLOAD_FILES:
-                    skipped.append(f"{part.filename}: batch limit "
-                                   f"{MAX_UPLOAD_FILES} reached")
-                    break
-                # Basename only, and the extension has to be one we can open.
-                # Rejecting here means nothing unreadable is ever written.
-                name = _os.path.basename(part.filename or "")
-                kind = _media.kind_of(name)
-                if kind is None:
-                    skipped.append(f"{name}: not an image, video or audio file")
-                    continue
-                size = 0
-                digest = _hashlib.sha256()
-                temp = _os.path.join(
-                    dest, f".upload_{_os.getpid()}_{len(saved)}.part")
-                try:
-                    # D1i: hashed WHILE it streams, so a duplicate costs one
-                    # pass rather than a write followed by a read. The bytes
-                    # land on a temp name first, because a dedup decision
-                    # cannot be made until the last byte.
-                    with open(temp, "wb") as fh:
-                        while True:
-                            chunk = await part.read_chunk()
-                            if not chunk:
-                                break
-                            size += len(chunk)
-                            total += len(chunk)
-                            if total > MAX_UPLOAD_BYTES:
-                                raise ValueError("upload too large")
-                            digest.update(chunk)
-                            fh.write(chunk)
-                except Exception:
-                    # A partial file is worse than no file: it would list in
-                    # the picker and fail to open.
-                    try:
-                        _os.remove(temp)
-                    except OSError:
-                        pass
-                    raise
-
-                # D1i: dedup by CONTENT, not by name. `unique_path` only
-                # ever appended _1, _2, -- so dropping the same picture
-                # twice left photo.png AND photo_1.png forever. Two files
-                # with the same bytes ARE the same file here: nothing reads
-                # a path back out, only a name, and the name is the store.
-                #
-                # The existing file is kept, never replaced. If the author
-                # has already wired photo.png into a plan, overwriting the
-                # bytes under that name would silently change what their
-                # film renders from.
-                hexed = digest.hexdigest()
-                same = _media.find_by_hash(dest, hexed)
-                if same:
-                    try:
-                        _os.remove(temp)
-                    except OSError:
-                        pass
-                    print(f"[{TAG}] {name}: identical to {same}, not copied "
-                          f"again", flush=True)
-                    saved.append({"name": same, "size": size,
-                                  "kind": kind, "deduped": True})
-                    continue
-
-                # The temp file BECOMES the real one only now, and only when
-                # it is genuinely new -- which is what lets an upload land
-                # under the name it asked for instead of always a suffix.
-                path = _media.claim_for_hash(dest, name, hexed)
-                try:
-                    _os.replace(temp, path)
-                except OSError:
-                    # Another upload took the name between the check and
-                    # here. Never overwrite it.
-                    path = _media.unique_path(dest, name)
-                    _os.replace(temp, path)
-                w = h = 0
-                if kind == "image":
-                    path, w, h = _media.shrink_image(path)
-                    # Oversized images re-encode on disk, changing their bytes
-                    # and sha256. Re-check content hash post-shrink so dropping
-                    # the same large picture twice dedups against the shrunk
-                    # copy instead of spawning _1, _2, _3 clones forever.
-                    shrunk_hex = _media._hash_of(path)
-                    if shrunk_hex and shrunk_hex != hexed:
-                        dup = _media.find_by_hash(
-                            dest, shrunk_hex, exclude=_os.path.basename(path))
-                        if dup:
-                            try:
-                                _os.remove(path)
-                            except OSError:
-                                pass
-                            print(f"[{TAG}] {name}: shrunk copy identical to "
-                                  f"{dup}, not kept", flush=True)
-                            saved.append({"name": dup, "size": size,
-                                          "kind": kind, "deduped": True})
-                            continue
-                saved.append({"name": _os.path.basename(path), "kind": kind,
-                              "width": w, "height": h, "bytes": size})
-        except Exception as exc:
-            print(f"[{TAG}] upload failed: {exc!r}", flush=True)
-            return web.json_response(
-                {"ok": False, "error": str(exc), "files": saved}, status=400)
-
-        if saved:
-            print(f"[{TAG}] uploaded {len(saved)} reference file(s) -> "
-                  + ", ".join(f["name"] for f in saved), flush=True)
-        for note in skipped:
-            print(f"[{TAG}] upload skipped {note}", flush=True)
-        return web.json_response({"ok": True, "files": saved, "skipped": skipped})
-
-    # -- the optional plan writer -----------------------------------------
-    #
-    # Everything below is inert until someone opens Settings in the panel and
-    # points it at a server. With no server configured the panel shows the
-    # manual paste recipe and nothing here is ever called.
-
+def _register_llm_routes(instance, web):
     @instance.routes.get(LLM_ROUTE)
+    @_for_job
     async def _llm_get(_request):
-        """Saved settings plus whatever models the server currently offers.
-
-        Answers 200 with an empty model list when the server is down, rather
-        than an error: the user needs this panel open in order to fix the URL
-        that is the reason the list is empty.
-        """
+        """Saved settings plus whatever models the server currently offers."""
         try:
             from . import llm as _llm
             conn = _llm.load_conn()
+            backend = _llm.backend_name(conn.get("backend"))
+            spec = _llm.backend_spec(backend)
+            conn_mode = _llm._effective_conn_mode(None, backend)
+            clamp_max = (conn_mode == "spawn")
             found = await _llm.models(conn["server_url"])
             return web.json_response({
                 "ok": True,
@@ -921,36 +968,43 @@ def register():
                 "keep_warm": conn["keep_warm"],
                 "unload_on_run": conn["unload_on_run"],
                 "vram_settle_s": conn["vram_settle_s"],
-                # Which server this is, what to call it in a message, and
-                # whether an empty model is legal here. The panel draws the
-                # backend picker from `backends` and spells errors with
-                # `backend_label`, so adding a backend is a change in llm.py
-                # alone rather than an edit in three places.
-                "backend": conn.get("backend") or "lmstudio",
-                "backend_label": _llm.backend_spec(conn.get("backend"))["label"],
-                "model_optional": bool(_llm.backend_spec(
-                    conn.get("backend"))["model_optional"]),
-                "backends": [{"id": k, "label": v["label"],
-                              "program": k in dict(_llm.SERVER_EXES)}
-                             for k, v in _llm.BACKENDS.items()],
-                  # D1h: the per-backend paths this pack would launch with, so
-                  # the panel can show them. Before this the Start button's
-                  # failure ("set the path in Settings") pointed at a field that
-                  # did not exist, and the only way to set one was to hand-edit
-                  # htc_llm.json. Both are read from the same file the settings
-                  # write to, so this is a read-out and nothing more.
-                  "server_paths": {
-                      name: {
-                          "exe": str((conn.get("servers") or {}).get(name, {})
-                                     .get("exe") or ""),
-                          "model_file": str((conn.get("servers") or {}).get(name, {})
-                                            .get("model_file") or ""),
-                          "found_exe": _llm._server_exe(name) or "",
-                          "ctx_size": _llm._server_ctx_size(name),
-                      }
-                      for name in _llm.BACKENDS
-                  },
-                "ctx_size": _llm._server_ctx_size(conn.get("backend")),
+                "conn_mode": conn_mode,
+                "key_set": bool(_llm.resolve_api_key(_llm.key_ref_for(backend))),
+                "asleep": _llm.is_asleep(backend),
+                "rendering": _llm.render_running(),
+                "wake_after_run": bool(conn.get("wake_after_run")),
+                "scribe_backend": str(conn.get("scribe_backend") or ""),
+                "same_gpu": bool(spec.get("local_vram", True)) and _llm.shares_this_gpu(conn["server_url"]),
+                "api_format": spec.get("api_format", "openai"),
+                "local_vram": bool(spec.get("local_vram", True)),
+                "evictable": bool(spec.get("evictable", True)),
+                "attach_only": bool(spec.get("attach_only", False)),
+                "backend": backend,
+                "backend_label": spec["label"],
+                "model_optional": bool(spec["model_optional"]),
+                "backends": [{
+                    "id": k,
+                    "label": v["label"],
+                    "program": _llm.can_start(k),
+                    "default_base": v["default_base"],
+                    "attach_only": bool(v.get("attach_only", False)),
+                    "local_vram": bool(v.get("local_vram", True)),
+                    "evictable": bool(v.get("evictable", True)),
+                    "api_format": v.get("api_format", "openai"),
+                    "key_set": bool(_llm.resolve_api_key(_llm.key_ref_for(k))),
+                } for k, v in _llm.BACKENDS.items()],
+                "server_paths": {
+                    name: {
+                        "exe": str((conn.get("servers") or {}).get(name, {})
+                                   .get("exe") or ""),
+                        "model_file": str((conn.get("servers") or {}).get(name, {})
+                                          .get("model_file") or ""),
+                        "found_exe": _llm._server_exe(name) or "",
+                        "ctx_size": _llm._server_ctx_size(name, clamp_max=clamp_max),
+                    }
+                    for name in _llm.BACKENDS
+                },
+                "ctx_size": _llm._server_ctx_size(backend, clamp_max=clamp_max),
                 "ctx_choices": list(_llm.CTX_SIZE_CHOICES),
                 # Whether the writer is up. The panel's Start button is disabled
                 # when it is, so a second click cannot launch a second 27B --
@@ -972,6 +1026,7 @@ def register():
             return web.json_response({"ok": False, "error": str(exc)}, status=500)
 
     @instance.routes.post(LLM_ROUTE)
+    @_for_job
     async def _llm_set(request):
         try:
             body = await request.json()
@@ -980,11 +1035,26 @@ def register():
                 {"ok": False, "error": "expected a JSON body"}, status=400)
         try:
             from . import llm as _llm
-            # `action: "start"` is the ONLY thing here that launches a process,
-            # and it is deliberately a separate verb rather than something a
-            # settings save can trigger. The panel's Start button posts it; a
-            # queued graph never can.
+            if isinstance(body, dict):
+                body = dict(body)
+                body.pop("api_key", None)
+            if isinstance(body, dict) and body.get("action") == "key":
+                _name = str(body.get("backend") or "")
+                if _name not in _llm.BACKENDS:
+                    return web.json_response({"ok": False, "error": "unknown provider"}, status=400)
+                try:
+                    _llm.set_api_key(_name, body.get("key"))
+                except OSError as exc:
+                    return web.json_response({"ok": False, "error": f"The key could not be saved: {exc}"})
+                return web.json_response({
+                    "ok": True, "key_set": bool(_llm.resolve_api_key(_llm.key_ref_for(_name)))})
+            if isinstance(body, dict) and body.get("action") == "wake":
+                from .htc_sandtie.routes import ensure_writer_ready
+                _ok, _msg = await ensure_writer_ready(_llm)
+                return web.json_response({"ok": _ok, "note": _msg, "error": "" if _ok else _msg})
             if isinstance(body, dict) and body.get("action") == "start":
+                conn = _llm.load_conn()
+                backend = _llm.backend_name(conn.get("backend"))
                 _ok, _msg = await _llm.start_process_async(
                     model_file=str(body.get("model_file") or "").strip() or None,
                     ctx_size=body.get("ctx_size"),
@@ -996,6 +1066,16 @@ def register():
                                           "startup_error": "" if _run else _llm.startup_error(),
                                           **_llm.load_conn()})
             if isinstance(body, dict) and body.get("action") == "stop":
+                conn = _llm.load_conn()
+                backend = _llm.backend_name(conn.get("backend"))
+                if _llm._effective_conn_mode(None, backend) == "attach":
+                    return web.json_response({
+                        "ok": False,
+                        "error": "You run this server yourself, so stop it where you started it.",
+                        "running": await _llm.server_running_async(),
+                        "startup_error": "",
+                        **conn,
+                    })
                 _n = _llm.stop_process()
                 return web.json_response({"ok": True,
                                           "note": f"stopped {_n} process(es)",
@@ -1014,15 +1094,20 @@ def register():
             print(f"[{TAG}] llm save failed: {exc!r}", flush=True)
             return web.json_response({"ok": False, "error": str(exc)}, status=500)
 
-    @instance.routes.post(UNLOAD_ROUTE)
-    async def _llm_unload(request):
-        """Free the writer's VRAM on demand. Never a 500, never a hard error.
+    @instance.routes.get(LLM_SCAN_ROUTE)
+    async def _llm_scan(_request):
+        try:
+            from . import llm as _llm
+            servers = await _llm.scan_local_ports_async()
+            return web.json_response({"ok": True, "servers": servers})
+        except Exception as exc:
+            print(f"[{TAG}] llm scan failed: {exc!r}", flush=True)
+            return web.json_response({"ok": False, "error": str(exc), "servers": []}, status=500)
 
-        The automatic unload after writing covers the ordinary case. This is
-        for the ones it cannot: the checkbox was off, the write failed before
-        it ran, or LM Studio's JIT put a different model in memory than the one
-        configured. Pressing it when nothing is loaded is a no-op that says so.
-        """
+    @instance.routes.post(UNLOAD_ROUTE)
+    @_for_job
+    async def _llm_unload(request):
+        """Free the writer's VRAM on demand. Never kills attached user-owned servers."""
         import asyncio
         try:
             from . import llm as _llm
@@ -1034,27 +1119,18 @@ def register():
             except Exception:
                 body = {}
             body = body if isinstance(body, dict) else {}
-            conn = _llm.load_conn()
-            backend = _llm.backend_name(conn.get("backend"))
-            spec = _llm.backend_spec(backend)
-            if body.get("auto") and not conn.get("unload_on_run", True):
-                return web.json_response({"ok": True, "unloaded": 0, "note": "unload_on_run is off"})
-            if not spec.get("evictable", True):
-                if not _llm.shares_this_gpu(conn["server_url"]):
-                    return web.json_response({"ok": True, "unloaded": 0, "note": "writer is remote"})
-                stopped = _llm.stop_process(backend)
-                if stopped:
-                    await asyncio.sleep(min(1.5, float(conn.get("vram_settle_s") or 1.0)))
-                return web.json_response({
-                    "ok": True,
-                    "unloaded": int(stopped),
-                    "note": f"stopped {stopped} {spec['label']} process(es)" if stopped else f"{spec['label']} is not running",
-                })
-            n, note = await _llm.unload_all(conn["server_url"], conn["model"])
-            return web.json_response({"ok": True, "unloaded": n, "note": note})
+            parts = []
+            for name in ("", "scribe")[:len(_llm.writers_in_use())]:
+                with _llm.job(name):
+                    parts.append(await _free_one(_llm, body))
+            return web.json_response({"ok": True, "unloaded": sum(p["unloaded"] for p in parts),
+                                      "note": "; ".join(dict.fromkeys(p["note"] for p in parts))})
         except Exception as exc:
             print(f"[{TAG}] unload failed: {exc!r}", flush=True)
             return web.json_response({"ok": False, "error": str(exc)})
+
+
+def _register_plan_routes(instance, web):
 
     @instance.routes.post(PLAN_ROUTE)
     async def _plan(request):
@@ -1265,39 +1341,10 @@ def register():
                 {"ok": False, "error": f"the plan writer failed to load: {exc}"})
 
         conn = _llm.load_conn()
-        if not conn.get("model"):
-            return web.json_response(
-                {"ok": False, "error": "no model is selected -- open Settings "
-                                       "in the panel and pick one."})
-
-        # A render on the card and a 27B on the card do not fit. ComfyUI keeps
-        # its models resident after a queue finishes, so "is something
-        # rendering" is the wrong question -- the right one is whether the
-        # writer is running at all, and if it is, whether the card is free
-        # enough to start it. Measured: nInfer asks for an 11 GB runtime
-        # reservation and fails to start with ~6.5 GB free, which is what
-        # ComfyUI's own idle models leave behind.
-        #
-# So: ask the writer's own eviction first, and only then complain. The
-        # note comes back to the panel, which says it rather than letting a
-        # cryptic server error arrive thirty seconds later.
-        #
-        # ONLY while it is down. This used to run on every plan request, so the
-        # sequence Start -> Write beats stopped the server the Start button had
-        # just launched, thirty seconds earlier, and then failed to reach it:
-        # the writer evicting itself out from under the very request about to
-        # use it. A serving backend has already proven it fits, and stopping it
-        # frees nothing this branch needs -- the render path is where the card
-        # is actually contended.
-        _writer_down = not await _llm.server_running_async(
-            conn.get("backend"))
-        if _llm.shares_this_gpu(conn["server_url"]) and _writer_down:
-            try:
-                _note = _llm.free_for_render()
-            except Exception:
-                _note = ""
-            if _note and "could not be stopped" in _note:
-                return web.json_response({"ok": False, "error": _note})
+        # Only while it is down: a serving writer has already proven it fits.
+        ready, why = await _writer_ready()
+        if not ready:
+            return web.json_response(_writer_refusal(why))
 
         pinned = _pinned_refs(body.get("refs"), _refs.MAX_REF_IMAGES)
         # A filled rail is the scene. The folder listing is only the fallback
@@ -1352,15 +1399,16 @@ def register():
                 + " (no stored looks frame)")
 
         _plan_calls = 0
+        turn = str(body.get("turn") or "")
 
         async def complete_fn(messages, schema=None):
             nonlocal _plan_calls
             _temp = min(1.2, float(conn["temperature"]) + 0.1 * _plan_calls)
             _plan_calls += 1
             try:
-                return await _llm.complete(
+                return await _stoppable(turn, _llm.complete(
                     conn["server_url"], conn["model"], messages,
-                    schema=schema, temperature=_temp)
+                    schema=schema, temperature=_temp))
             except _llm.LLMError as exc:
                 if _llm.has_images(messages) and "HTTP 4" in str(exc):
                     print(f"[{TAG}] server rejected the attached stills; "
@@ -1368,10 +1416,10 @@ def register():
                     vision_notes.append(
                         "the model could not look at the pictures; "
                         "the draft used filenames only")
-                    return await _llm.complete(
+                    return await _stoppable(turn, _llm.complete(
                         conn["server_url"], conn["model"],
                         _llm.text_only(messages),
-                        schema=schema, temperature=_temp)
+                        schema=schema, temperature=_temp))
                 raise
 
         try:
@@ -1410,7 +1458,7 @@ def register():
                               if isinstance(body.get("skeleton"), dict) else None),
                     mv=mv, start_image=start_url)
         except _llm.LLMError as exc:
-            return web.json_response({"ok": False, "error": str(exc)})
+            return web.json_response(_writer_refusal(exc))
         except Exception as exc:
             print(f"[{TAG}] plan route ({stage}) failed: {exc!r}", flush=True)
             return web.json_response({"ok": False, "error": str(exc)})
@@ -1435,6 +1483,7 @@ def register():
                   f"{out.get('attempts', 1)} attempt(s)", flush=True)
         return web.json_response(out)
 
+def _register_swap_routes(instance, web):
     def _swap_conn():
         from . import llm as _llm
         from . import planner as _planner
@@ -1521,7 +1570,7 @@ def register():
         except Exception as exc:
             return web.json_response(
                 {"ok": False, "error": f"SWAP failed to load: {exc}"})
-        if await _addon_writer_ready(_llm):
+        if (await _writer_ready())[0]:
             conn = _llm.load_conn()
         if not conn.get("model"):
             try:
@@ -1644,7 +1693,7 @@ def register():
         except Exception as exc:
             return web.json_response(
                 {"ok": False, "error": f"SWAP failed to load: {exc}"})
-        if await _addon_writer_ready(_llm):
+        if (await _writer_ready())[0]:
             conn = _llm.load_conn()
         if not conn.get("model"):
             try:
@@ -2039,6 +2088,7 @@ def register():
                   f"attempt(s)", flush=True)
         return web.json_response(out)
 
+def _register_standard_routes(instance, web):
     @instance.routes.post(STANDARD_ROUTE)
     async def _standard(request):
         """One standard H3 prompt for Simple mode: stage `plan`, then `write`."""
@@ -2158,6 +2208,7 @@ def register():
     # ComfyUI's temp folder, which is wiped on every start, so "not there" is
     # the ordinary state after a restart, not an error.
 
+def _register_hop_monitor_routes(instance, web):
     def _hop_store(*keys):
         """The store holding `keys` (all of them), looking in every cache_location
         (user, then temp). With no keys: the first one that exists."""
@@ -2386,10 +2437,10 @@ def register():
                     return web.json_response({"ok": False, "error": (
                         "Write what should happen first." if not line
                         else "Queue the film once more, then this hop can be fixed.")})
-                if not await _llm.server_running_async():
+                ready, why = await _writer_ready()
+                if not ready:
                     return web.json_response({"ok": False, "error": (
-                        "The writer is not running. Start it in the WRITE tab, or type the steps "
-                        "yourself, one per line.")})
+                        f"{why} Or type the steps yourself, one per line.")})
                 conn = _llm.load_conn()
                 text, t0, t1, clip_s = window_prompt(
                     src[0], int((hs.meta(key) or {}).get("frames") or 0),
@@ -2468,6 +2519,7 @@ def register():
             return web.json_response({"ok": False, "error": str(exc)}, status=500)
         return resp or _missing(f"the {a[:8]}|{b[:8]} join")
 
+def _register_mv_routes(instance, web):
     @instance.routes.get(MV_CAPS_ROUTE)
     async def _mv_capabilities(_request):
         import asyncio
@@ -2889,27 +2941,10 @@ def register():
             return web.json_response({"ok": False, "error": "Write a short MV concept or vibe first."})
 
         auto_wake = bool(body.get("auto_wake", True))
+        ready, why = await _writer_ready(auto_wake)
+        if not ready:
+            return web.json_response(_writer_refusal(why))
         conn = _llm.load_conn()
-        backend = _llm.backend_name(conn.get("backend"))
-        is_up = await _llm.server_running_async(backend)
-
-        if not is_up:
-            if auto_wake and _llm.can_start(backend):
-                woke = await _addon_writer_ready(_llm)
-                conn = _llm.load_conn()
-                is_up = await _llm.server_running_async(backend)
-                if not is_up and not woke:
-                    err = _llm.startup_error(backend)
-                    return web.json_response({
-                        "ok": False,
-                        "error": (f"{_llm.backend_spec(backend)['label']} failed to start: {err}" if err
-                                  else f"Could not auto-start {_llm.backend_spec(backend)['label']} — check Settings in Studio and press Start."),
-                    })
-            else:
-                lbl = _llm.backend_spec(backend)["label"]
-                hint = ("press Start in Studio's LLM bar" if _llm.can_start(backend)
-                        else "start your local server and load a model")
-                return web.json_response({"ok": False, "error": f"{lbl} is offline — {hint}."})
 
         try:
             found = await _llm.models(conn["server_url"])
@@ -2958,18 +2993,261 @@ def register():
             print(f"[{TAG}] mv ideate failed: {exc!r}", flush=True)
             return web.json_response({"ok": False, "error": str(exc)})
 
-    @instance.routes.get(STEERING_DIALS_ROUTE)
-    async def _steering_dials_list(_request):
-        import asyncio
-        from . import steering_dials as _sd
 
+def _agent_token_path():
+    return _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), AGENT_TOKEN_FILE)
+
+
+def _agent_token():
+    """The key other agents connect with, or "" while that is switched off."""
+    try:
+        with open(_agent_token_path(), encoding="utf-8") as fh:
+            return str((_json.load(fh) or {}).get("token") or "").strip()
+    except (OSError, ValueError, AttributeError):
+        return ""
+
+
+def _set_agent_token(on):
+    path = _agent_token_path()
+    if not on:
+        if _os.path.isfile(path):
+            _os.remove(path)
+        return ""
+    tok = _agent_token() or _secrets.token_urlsafe(32)
+    with open(path, "w", encoding="utf-8") as fh:
+        _json.dump({"token": tok}, fh, indent=2)
+    return tok
+
+
+def _is_loopback_request(request):
+    """Strict loopback verification on Host header (stripping :port / [::1]:port) and remote peer."""
+    raw_host = str(request.headers.get("Host") or "").strip().lower()
+    if not raw_host:
+        return False
+    if raw_host.startswith("["):
+        end_b = raw_host.find("]")
+        if end_b < 0:
+            return False
+        host_only = raw_host[1:end_b]
+        rest = raw_host[end_b + 1:]
+        if rest and not (rest.startswith(":") and rest[1:].isdigit()):
+            return False
+    elif ":" in raw_host:
+        h_part, p_part = raw_host.rsplit(":", 1)
+        host_only = h_part if p_part.isdigit() else raw_host
+    else:
+        host_only = raw_host
+    if host_only not in {"127.0.0.1", "localhost", "::1"}:
+        return False
+
+    remote = getattr(request, "remote", None)
+    transport = getattr(request, "transport", None)
+    if remote is None:
+        return transport is None
+    return str(remote).strip().lower() in {"127.0.0.1", "::1", "localhost", "::ffff:127.0.0.1"}
+
+
+def _check_agent_token(request):
+    auth = str(request.headers.get("Authorization") or "").strip()
+    expected = _agent_token()
+    if not expected or not auth.lower().startswith("bearer "):
+        return False
+    return _hmac.compare_digest(auth[7:].strip().encode(), expected.encode())
+
+
+_FILMS = {"nodes": {}, "latest": "", "asks": {}}     # the panels' last word on each node
+
+
+def _keep_film(state):
+    """Store what a panel says about its node. Only known fields: this text reaches a model."""
+    state = state if isinstance(state, dict) else {}
+    from . import agent as _agent
+    known = _agent.catalog()
+    def pick(key, node):
+        src = state.get(key)
+        if not isinstance(src, dict):
+            return {} if key == "widgets" else None
+        return {k: v for k, v in src.items() if (known.get(k) or {}).get("node") == node}
+    film = {"node_id": str(state.get("node_id") or "default"), "widgets": pick("widgets", "chain"),
+            "dials": pick("dials", "dials"), "tab": str(state.get("tab") or ""),
+            "mode": str(state.get("mode") or ""), "cached": int(state.get("cached") or 0),
+            "models": [str(m)[:200] for m in (state.get("models") or [])[:12]]}
+    _FILMS["nodes"].pop(film["node_id"], None)
+    _FILMS["nodes"][film["node_id"]] = film
+    while len(_FILMS["nodes"]) > 12:
+        _FILMS["nodes"].pop(next(iter(_FILMS["nodes"])))
+    _FILMS["latest"] = film["node_id"]
+    return film
+
+
+def _tell_panels(event, data):
+    try:
+        from server import PromptServer
+        PromptServer.instance.send_sync(event, data)
+        return True
+    except Exception:
+        return False
+
+
+async def _ask_panel(node_id="", wait=2.5):
+    """The film as it stands in the browser this second, or None when no panel answers."""
+    import asyncio
+    ask = _secrets.token_hex(6)
+    fut = asyncio.get_running_loop().create_future()
+    _FILMS["asks"][ask] = fut
+    try:
+        if not _tell_panels("htc_agent_ask", {"ask": ask, "node_id": str(node_id or "")}):
+            return None
+        return await asyncio.wait_for(fut, wait)
+    except asyncio.TimeoutError:
+        return None
+    finally:
+        _FILMS["asks"].pop(ask, None)
+
+
+def _writer_line(_llm):
+    conn = _llm.load_conn()
+    spec = _llm.backend_spec(conn.get("backend"))
+    if not spec.get("local_vram", True):
+        return f"{spec['label']}, model {conn.get('model')}, online. You can answer during a render."
+    return (f"{spec['label']}, model {conn.get('model')}, on the user's own machine. You share the graphics "
+            "card with the render: you sleep while it runs and wake after it.")
+
+
+def _register_agent_routes(instance, web):
+    from . import agent as _agent
+
+    async def _body(request):
         try:
-            loop = asyncio.get_running_loop()
-            items = await loop.run_in_executor(None, _sd.dial_catalog_info)
-            axes = await loop.run_in_executor(None, _sd.axis_files)
-            return web.json_response({"ok": True, "dials": items, "axes": axes})
-        except Exception as exc:  # noqa: BLE001
-            return web.json_response({"ok": False, "error": str(exc), "dials": []})
+            body = await request.json()
+        except Exception:
+            return {}
+        return body if isinstance(body, dict) else {}
+
+    @instance.routes.post(AGENT_STATE_ROUTE)
+    async def _agent_state(request):
+        body = await _body(request)
+        film = _keep_film(body.get("state"))
+        fut = _FILMS["asks"].get(str(body.get("ask") or ""))
+        if fut is not None and not fut.done():
+            fut.set_result(film)
+        return web.json_response({"ok": True})
+
+    @instance.routes.post(AGENT_CHAT_ROUTE)
+    async def _agent_chat(request):
+        """One message to the control centre: a reply and cards, never a change."""
+        from . import llm as _llm
+        body = await _body(request)
+        text = str(body.get("text") or "").strip()
+        if not text:
+            return web.json_response({"ok": False, "error": "Write something first."})
+        film = _keep_film(body.get("state"))
+        turn = str(body.get("turn") or "")
+        direct = _agent.quick(text, film)
+        if direct is not None:
+            cards, errors = _agent.make_cards(direct, film)
+            return web.json_response({"ok": True, "reply": "; ".join(errors) if errors else
+                                      ("" if cards else "It is already set that way."), "cards": cards, "steps": []})
+        ready, why = await _writer_ready()
+        if not ready:
+            return web.json_response(_writer_refusal(why))
+        conn = _llm.load_conn()
+
+        async def complete(messages, schema):
+            return await _stoppable(turn, _llm.complete(
+                conn["server_url"], conn["model"], messages, schema=schema, temperature=0.3, max_tokens=4096))
+
+        def on_step(step):
+            _tell_panels("htc_agent_step", {"turn": turn, **step})
+        try:
+            out = await _agent.turn(text, film, complete, thread=body.get("thread") or [],
+                                    gpu=_agent.gpu_text(_llm), writer=_writer_line(_llm), on_step=on_step)
+        except _llm.LLMError as exc:
+            return web.json_response(_writer_refusal(exc))
+        except Exception as exc:
+            print(f"[{TAG}] control centre failed: {exc!r}", flush=True)
+            return web.json_response({"ok": False, "error": str(exc)})
+        return web.json_response({"ok": True, **out})
+
+    @instance.routes.post(AGENT_STOP_ROUTE)
+    async def _agent_stop(request):
+        from . import llm as _llm
+        task = _llm.ANSWERS.get(str((await _body(request)).get("turn") or ""), (None,))[0]
+        if task is not None:
+            task.cancel()
+        return web.json_response({"ok": True, "stopped": task is not None})
+
+    @instance.routes.post(AGENT_CONNECT_ROUTE)
+    async def _agent_connect(request):
+        """Switch the door for other agents on or off. The key is shown to this computer only."""
+        if not _is_loopback_request(request):
+            return web.json_response({"ok": False, "error": "Open ComfyUI on this computer to use this."}, status=403)
+        body = await _body(request)
+        try:
+            tok = _set_agent_token(bool(body["on"])) if "on" in body else _agent_token()
+        except OSError as exc:
+            return web.json_response({"ok": False, "error": f"The key could not be saved: {exc}"})
+        return web.json_response({"ok": True, "on": bool(tok), "token": tok})
+
+    @instance.routes.get(AGENT_MCP_ROUTE)
+    async def _agent_mcp_stream(request):
+        # The protocol's answer for "this server never speaks first".
+        return web.Response(status=405, headers={"Allow": "POST"})
+
+    @instance.routes.post(AGENT_MCP_ROUTE)
+    async def _agent_mcp(request):
+        if not _is_loopback_request(request):
+            return web.json_response({"error": "this computer only"}, status=403)
+        if not _check_agent_token(request):
+            return web.json_response({"error": "wrong or missing key"}, status=401)
+        try:
+            req = await request.json()
+        except Exception:
+            return web.json_response({"jsonrpc": "2.0", "id": None,
+                                      "error": {"code": -32700, "message": "Parse error"}}, status=400)
+        film, args = None, {}
+        if isinstance(req, dict) and req.get("method") == "tools/call":
+            params = req.get("params") if isinstance(req.get("params"), dict) else {}
+            args = params.get("arguments") if isinstance(params.get("arguments"), dict) else {}
+            if params.get("name") in _agent.TOOL_NAMES - {"htc_guide"}:
+                film = await _ask_panel(args.get("node_id"))
+                if film is None:
+                    return web.json_response({"jsonrpc": "2.0", "id": req.get("id"), "result": {
+                        "isError": True, "content": [{"type": "text", "text":
+                        "No HTC panel answered. Ask the user to open ComfyUI in the browser with an "
+                        "H3 Ref2VA Chain node in the graph."}]}})
+
+        def call(name, arguments):
+            from . import llm as _llm
+            text, cards, failed = _agent.call_tool(name, arguments, film or {}, gpu=_agent.gpu_text(_llm))
+            if cards:
+                _tell_panels("htc_agent_cards", {"node_id": film["node_id"], "cards": cards,
+                                                 "note": str(arguments.get("note") or "")[:400]})
+            return text, failed
+        out = _agent.mcp(req, call)
+        return web.Response(status=202) if out is None else web.json_response(out)
+
+
+def register():
+    """Attach the route if a PromptServer exists. Never raises on import."""
+    try:
+        from aiohttp import web
+        from server import PromptServer
+    except ImportError:
+        return False
+    instance = getattr(PromptServer, "instance", None)
+    if instance is None or not hasattr(instance, "routes"):
+        return False
+
+    _register_vocab_media_routes(instance, web)
+    _register_refmod_routes(instance, web)
+    _register_llm_routes(instance, web)
+    _register_plan_routes(instance, web)
+    _register_swap_routes(instance, web)
+    _register_standard_routes(instance, web)
+    _register_hop_monitor_routes(instance, web)
+    _register_mv_routes(instance, web)
+    _register_agent_routes(instance, web)
 
     try:
         from .htc_sandtie import routes as _st_routes

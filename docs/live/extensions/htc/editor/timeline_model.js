@@ -239,6 +239,13 @@ export function forecastPlan({ shots, rec, now, range = {}, missing = new Set(),
         } else if (why.has(i)) {
             m = true;
             c = why.get(i);
+        } else if (h?.from != null) {
+            // a sand_tie take: only the hop that changed is drawn again, and the one after it
+            // when the changed one speaks (its line can run over the join)
+            if (i > 0 && !isStart(i) && why.has(i - 1) && /[\x22\u201c]|<d>|(^|\s)\x27/.test(String(shots[i - 1]?.beat || ""))) {
+                m = true;
+                c = cause[i - 1];
+            }
         } else if (!tie && i > 0 && moved[i - 1] && !isStart(i)) {
             // (Hand-tie hops do not chain: the sections above already ran it on.)
             m = true;

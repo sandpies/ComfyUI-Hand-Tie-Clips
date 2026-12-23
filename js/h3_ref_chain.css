@@ -9,77 +9,195 @@
  * Class prefixes: .h3e- editor, .h3rc- preview.
  */
 
+[data-htc-theme],
 .h3e-root,
+.r2-root,
 .h3rc-preview {
-    /* Black, one hairline, no radius -- the PromptMasterLD `.ldp-root` system.
-     *
-     * This used to derive every surface from the host theme with color-mix().
-     * The intent was light-theme safety; in practice --h3-bg mixed toward
-     * #111827 and --h3-sunken toward #000, so a light theme got dark blue-grey
-     * islands anyway while the accents stayed literal hex. Committing to one
-     * look is more honest than half-following two. */
-    --h3-bg:      #0a0a0a;
-    --h3-panel:   #111111;
-    --h3-sunken:  #0d0d0d;
-    --h3-border:  #2a2a2a;
-    --h3-border-soft: #1c1c1c;
+    color-scheme: dark;
+    --htc-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --htc-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
 
-    --h3-text:    #e8e8e8;
-    --h3-muted:   #9a9a9a;
-    --h3-faint:   #6a6a6a;
+    /* Density tokens (Expanded Studio default) */
+    --htc-pad-card: 18px;
+    --htc-pad-sm: 10px;
+    --htc-gap: 14px;
+    --htc-gap-sm: 8px;
+    --htc-row-h: 32px;
+    --htc-fs-xs: 11px;
+    --htc-fs-sm: 12px;
+    --htc-fs: 13px;
+    --htc-fs-lg: 15px;
 
-    /* Both of these were REFERENCED and never declared, so `--h3-line` made
-     * the trim bar's and the draft list's borders resolve to nothing at all,
-     * and the playhead fell back to a literal #fff that no longer matched the
-     * palette. Declared here rather than deleted because the rules that use
-     * them are right to want a hairline; they were just asking for a name that
-     * did not exist. */
-    --h3-line:    var(--h3-border-soft);
-    --h3-fg:      var(--h3-text);
+    /* Default: Theme A - Halide Studio (Swiss Darkroom) */
+    --htc-bg: #0a0a0a;
+    --htc-panel: #111111;
+    --htc-elevated: #171717;
+    --htc-sunken: #070707;
+    --htc-border: #2a2a2a;
+    --htc-border-soft: #1d1d1d;
+    --htc-text: #ececec;
+    --htc-muted: #9c9c9c;
+    --htc-faint: #8a8a8a;
+    --htc-accent: #e8ff47;
+    --htc-accent-2: #8ee5a8;
+    --htc-on-accent: #0d0d0d;
+    --htc-accent-soft: rgba(232, 255, 71, 0.12);
+    --htc-accent-wash: rgba(232, 255, 71, 0.04);
+    --htc-ok: #5fbf7a;
+    --htc-warn: #ffb020;
+    --htc-err: #ff453a;
+    --htc-info: #64d2ff;
+    --htc-radius: 4px;
+    --htc-radius-sm: 3px;
+    --htc-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+    --htc-inset: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    --htc-well-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65);
+    --htc-header-bg: rgba(10, 10, 10, 0.92);
 
-    /* One accent. Change this line and the whole panel follows. */
-    --h3-accent:  #e8ff47;
-    --h3-accent-soft: color-mix(in srgb, var(--h3-accent) 10%, transparent);
-    --h3-accent-wash: color-mix(in srgb, var(--h3-accent) 4%, transparent);
-    /* Text that sits ON the accent. Never white -- acid yellow needs ink. */
-    --h3-on-accent: #101010;
-    --h3-warn:    #ffb020;
-    --h3-error:   #ff3b30;
-    --h3-ok:      #5fbf7a;
+    /* Legacy --h3-* and --sd-* compatibility aliases */
+    --h3-bg: var(--htc-bg);
+    --h3-panel: var(--htc-panel);
+    --h3-sunken: var(--htc-sunken);
+    --h3-border: var(--htc-border);
+    --h3-border-soft: var(--htc-border-soft);
+    --h3-text: var(--htc-text);
+    --h3-muted: var(--htc-muted);
+    --h3-faint: var(--htc-faint);
+    --h3-line: var(--htc-border-soft);
+    --h3-fg: var(--htc-text);
+    --h3-sans: var(--htc-sans);
+    --h3-mono: var(--htc-mono);
+    --h3-accent: var(--htc-accent);
+    --h3-accent-soft: var(--htc-accent-soft);
+    --h3-accent-wash: var(--htc-accent-wash);
+    --h3-on-accent: var(--htc-on-accent);
+    --h3-warn: var(--htc-warn);
+    --h3-error: var(--htc-err);
+    --h3-ok: var(--htc-ok);
 
-    /* One spacing scale. */
+    --sd-bg: var(--htc-bg);
+    --sd-panel: var(--htc-panel);
+    --sd-sunken: var(--htc-sunken);
+    --sd-border: var(--htc-border);
+    --sd-border-soft: var(--htc-border-soft);
+    --sd-text: var(--htc-text);
+    --sd-muted: var(--htc-muted);
+    --sd-faint: var(--htc-faint);
+    --sd-accent: var(--htc-accent);
+    --sd-accent-soft: var(--htc-accent-soft);
+    --sd-ok: var(--htc-ok);
+    --sd-warn: var(--htc-warn);
+    --sd-err: var(--htc-err);
+
+    /* Spacing & typography scale */
     --h3-gap: 8px;
     --h3-gap-sm: 5px;
-    /* Square. Kept as tokens rather than deleted so a rounded variant is one
-     * edit, and so no rule has to change to get there. `--h3-radius-sm` is the
-     * input/control radius, so a field stays a little tighter than the cards
-     * and wells around it. */
-    --h3-radius: 4px;
-    --h3-radius-sm: 3px;
+    --h3-radius: var(--htc-radius);
+    --h3-radius-sm: var(--htc-radius-sm);
     --h3-row-h: 28px;
-  /* Row 3 of the chrome: the ACTIVE tab's own 24px header. Separate from
-   * --h3-row-h because the three rows are not interchangeable -- row 1 is the
-   * status bar, row 2 the tab strip, row 3 the tab's own tools -- and a token
-   * shared between them is a token that cannot be sized for any of them. */
-  --h3-head-h: 24px;
-  /* D2: the one card under the filmstrip. A max-height, not a min -- the
-   * detail pane is what would otherwise grow the node once per shot. */
-  --h3-detail-h: 420px;
-
-    /* A type scale, which this sheet did not have. Hierarchy was carried by
-     * four literal sizes plus alpha, with nothing bold anywhere, which is why
-     * it read flat. */
+    --h3-head-h: 24px;
+    --h3-detail-h: 420px;
     --h3-fs-xs: 11px;
     --h3-fs-sm: 12px;
     --h3-fs: 13px;
     --h3-fs-lg: 15px;
     --h3-weight-label: 700;
-    /* One label idiom. Seven different letter-spacings were doing this job. */
     --h3-track: .14em;
+}
 
+/* Theme B: Broadcast NLE (Colorist Stage) */
+[data-htc-theme="broadcast"][data-htc-theme],
+[data-htc-theme="broadcast"] :is(.h3e-root, .r2-root, .h3rc-preview) {
+    --htc-bg: #0d1015;
+    --htc-panel: #131822;
+    --htc-elevated: #1a2130;
+    --htc-sunken: #090c10;
+    --htc-border: #263145;
+    --htc-border-soft: #1b2434;
+    --htc-text: #e6edf7;
+    --htc-muted: #93a3bc;
+    --htc-faint: #8291aa;
+    --htc-accent: #38bdf8;
+    --htc-accent-2: #f59e0b;
+    --htc-on-accent: #07131d;
+    --htc-accent-soft: rgba(56, 189, 248, 0.14);
+    --htc-accent-wash: rgba(56, 189, 248, 0.05);
+    --htc-ok: #34d399;
+    --htc-warn: #f59e0b;
+    --htc-err: #fb7185;
+    --htc-info: #38bdf8;
+    --htc-radius: 5px;
+    --htc-radius-sm: 3px;
+    --htc-shadow: 0 12px 32px rgba(3, 7, 18, 0.65);
+    --htc-inset: inset 0 1px 0 rgba(148, 163, 184, 0.07);
+    --htc-well-shadow: inset 0 2px 8px rgba(3, 7, 18, 0.75);
+    --htc-header-bg: rgba(13, 16, 21, 0.92);
+}
+
+/* Theme C: Tactile Hardware Console (Analog Synth / Rack) */
+[data-htc-theme="console"][data-htc-theme],
+[data-htc-theme="console"] :is(.h3e-root, .r2-root, .h3rc-preview) {
+    --htc-bg: #121110;
+    --htc-panel: #1b1917;
+    --htc-elevated: #24211e;
+    --htc-sunken: #0c0b0a;
+    --htc-border: #38322c;
+    --htc-border-soft: #292520;
+    --htc-text: #f3ede4;
+    --htc-muted: #aba092;
+    --htc-faint: #998d7e;
+    --htc-accent: #f97316;
+    --htc-accent-2: #34d399;
+    --htc-on-accent: #190b02;
+    --htc-accent-soft: rgba(249, 115, 22, 0.16);
+    --htc-accent-wash: rgba(249, 115, 22, 0.05);
+    --htc-ok: #34d399;
+    --htc-warn: #fbbf24;
+    --htc-err: #ef4444;
+    --htc-info: #fb923c;
+    --htc-radius: 7px;
+    --htc-radius-sm: 4px;
+    --htc-shadow: 0 14px 30px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 238, 215, 0.06);
+    --htc-inset: inset 0 1px 0 rgba(255, 238, 215, 0.07);
+    --htc-well-shadow: inset 0 3px 8px rgba(0, 0, 0, 0.85), 0 1px 0 rgba(255, 255, 255, 0.04);
+    --htc-header-bg: rgba(18, 17, 16, 0.94);
+}
+
+/* Theme D: Daylight Script Desk (High-Contrast Editorial Light) */
+[data-htc-theme="daylight"][data-htc-theme],
+[data-htc-theme="daylight"] :is(.h3e-root, .r2-root, .h3rc-preview) {
+    color-scheme: light;
+    --htc-bg: #f4f1ea;
+    --htc-panel: #fcfaf5;
+    --htc-elevated: #ffffff;
+    --htc-sunken: #eae4d6;
+    --htc-border: #cfc6b4;
+    --htc-border-soft: #e2dac9;
+    --htc-text: #18181b;
+    --htc-muted: #52525b;
+    --htc-faint: #5d5d66;
+    --htc-accent: #9a4607;
+    --htc-accent-2: #0b655e;
+    --htc-on-accent: #ffffff;
+    --htc-accent-soft: rgba(154, 70, 7, 0.11);
+    --htc-accent-wash: rgba(154, 70, 7, 0.05);
+    --htc-ok: #0b655e;
+    --htc-warn: #9a4607;
+    --htc-err: #b91c1c;
+    --htc-info: #0369a1;
+    --htc-radius: 5px;
+    --htc-radius-sm: 3px;
+    --htc-shadow: 0 8px 24px rgba(24, 24, 27, 0.08);
+    --htc-inset: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --htc-well-shadow: inset 0 1px 4px rgba(24, 24, 27, 0.1);
+    --htc-header-bg: rgba(244, 241, 234, 0.94);
+}
+
+.h3e-root,
+.h3rc-preview {
     box-sizing: border-box;
     color: var(--h3-text);
-    font: var(--h3-fs-lg)/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font: var(--h3-fs-lg)/1.4 var(--htc-sans);
 }
 
 .h3e-root *,
@@ -104,8 +222,7 @@
     overflow: hidden;
 }
 
-/* The containment context the rail's @container queries need. Without this the
- * queries below never match -- see the note above them. */
+/* The containment context the rail's @container queries need. */
 .h3e-section { container-type: inline-size; }
 
 .h3e-section {
@@ -290,7 +407,7 @@
     background: transparent;
     transition: background-color .1s ease;
 }
-.h3e-hopcell:hover { background: rgba(255, 255, 255, 0.06); }
+.h3e-hopcell:hover { background: color-mix(in srgb, var(--h3-text) 6%, transparent); }
 .h3e-hopcell:first-child { border-left: 0; }
 .h3e-hopcell-on { background: color-mix(in srgb, var(--h3-accent) 75%, var(--h3-sunken)); }
 
@@ -625,17 +742,17 @@
     line-height: 1.5;
     border: 1px solid;
     color: var(--h3-warn);
-    background: color-mix(in srgb, var(--h3-warn) 12%, transparent);
+    background: color-mix(in srgb, var(--h3-warn) 12%, var(--h3-panel));
     border-color: color-mix(in srgb, var(--h3-warn) 40%, transparent);
 }
 .h3e-note.h3e-note-error {
     color: var(--h3-error);
-    background: color-mix(in srgb, var(--h3-error) 13%, transparent);
+    background: color-mix(in srgb, var(--h3-error) 13%, var(--h3-panel));
     border-color: color-mix(in srgb, var(--h3-error) 45%, transparent);
 }
 .h3e-note.h3e-note-hint {
     color: var(--h3-muted);
-    background: color-mix(in srgb, var(--h3-accent) 8%, transparent);
+    background: color-mix(in srgb, var(--h3-accent) 8%, var(--h3-panel));
     border-color: var(--h3-border-soft);
 }
 
@@ -796,7 +913,8 @@ details.h3e-run-group[open] > .h3e-run-label::before { transform: rotate(90deg);
  * description got crushed and the row overflowed a narrow node. */
 .h3e-ref {
     display: grid;
-    grid-template-columns: auto minmax(88px, 1.1fr) minmax(74px, .8fr) minmax(74px, .8fr) minmax(96px, 1fr) minmax(52px, .45fr) minmax(52px, .45fr) minmax(120px, 1.6fr) auto;
+    /* number, tag, kind, picture, subject, keep, pixels, Qwen view, voice, description, x */
+    grid-template-columns: auto minmax(80px, 1fr) minmax(70px, .8fr) minmax(96px, 1.1fr) minmax(90px, 1fr) minmax(50px, .5fr) minmax(50px, .5fr) minmax(84px, 1fr) minmax(96px, 1.1fr) minmax(120px, 1.8fr) auto;
     align-items: center;
     gap: var(--h3-gap-sm);
     padding: 4px;
@@ -815,30 +933,22 @@ details.h3e-run-group[open] > .h3e-run-label::before { transform: rotate(90deg);
 .h3e-desc-cell { display: flex; gap: 3px; min-width: 0; }
 .h3e-desc-cell > .h3e-input { flex: 1 1 auto; min-width: 0; width: auto; }
 
-/* The rail's 7-track grid needs ~536px of content width and the node only ever
- * offers ~510px at NODE_WIDTH 560, so it is crushed by default. These queries
- * are the relief -- and until `container-type` was declared on .h3e-section
- * (below) they matched nothing at all, because a @container query without a
- * containment context is dead code. That is why the rail looked mangled at
- * every node width. */
-@container (max-width: 720px) {
-    /* Drop the description to its own line first: the 7-track row needs ~710px
-     * before tracks compress or overflow past the container edge. */
+/* Narrower: the description takes a line of its own, then the controls wrap. */
+@container (max-width: 1000px) {
     .h3e-ref {
-        grid-template-columns: auto minmax(88px, 1.2fr) minmax(74px, .9fr) minmax(74px, .9fr) minmax(96px, 1fr) minmax(52px, .45fr) minmax(52px, .45fr) auto;
+        grid-template-columns: auto minmax(80px, 1fr) minmax(70px, .8fr) minmax(96px, 1.1fr) minmax(90px, 1fr) minmax(50px, .5fr) minmax(50px, .5fr) minmax(84px, 1fr) minmax(96px, 1.1fr) auto;
     }
-    .h3e-ref .h3e-desc { grid-column: 2 / -1; }
+    .h3e-ref > .h3e-desc { grid-row: 2; grid-column: 2 / -1; }
 }
-@container (max-width: 480px) {
-    /* Then stack: tag on the top row with the ordinal and the kill, the three
-     * selects sharing the next, description below that. */
-    .h3e-ref { grid-template-columns: auto 1fr auto; }
-    .h3e-ref .h3e-slot,
-    .h3e-ref .h3e-subj { grid-column: 2 / 3; }
-    .h3e-ref .h3e-ret { grid-column: 1 / 3; }
-    .h3e-ref .h3e-mp { grid-column: 3 / -1; }
-    .h3e-ref .h3e-qmp { grid-column: 3 / -1; }
-    .h3e-ref .h3e-desc { grid-column: 1 / -1; }
+@container (max-width: 740px) {
+    .h3e-ref { display: flex; flex-wrap: wrap; }
+    .h3e-ref > * { flex: 1 1 74px; }
+    .h3e-ref > .h3e-slot { flex: 1 1 130px; }
+    .h3e-ref > :is(.h3e-ord, .h3e-x) { flex: 0 0 auto; }
+    .h3e-ref > .h3e-desc { order: 1; flex: 1 0 calc(100% - 40px); }
+    .h3e-ref > .h3e-x { order: 1; }
+    .h3e-ref > :is(.h3e-hopbar, .h3e-ref-trim, .h3e-note, .h3e-refmod-drawer) { order: 2; }
+    .h3e-ref > :is(.h3e-hopbar, .h3e-ref-trim, .h3e-note, .h3e-refmod-drawer) { flex: 1 0 100%; }
 }
 
 /* A row voice's trim bar: full width under the chips, indented to match them.
@@ -850,7 +960,7 @@ details.h3e-run-group[open] > .h3e-run-label::before { transform: rotate(90deg);
  * geometry -- so only the label rule survives here. The chip rules were removed
  * rather than left behind: check_ui's "no stylesheet rule targets a class the
  * JS never sets" audit caught them, which is exactly what it is for. */
-.h3e-chips-label { font-size: var(--h3-fs-xs); color: var(--h3-faint); align-self: center; margin-right: 2px; letter-spacing: .06em; }
+.h3e-chips-label { font-size: var(--h3-fs-xs); color: var(--h3-faint); align-self: center; margin-right: 2px; letter-spacing: .06em; white-space: nowrap; }
 
 .h3e-subject {
     display: flex;
@@ -936,7 +1046,7 @@ details.h3e-run-group[open] > .h3e-run-label::before { transform: rotate(90deg);
     position: absolute; bottom: 6px;
     font-size: var(--h3-fs-xs); letter-spacing: .08em; text-transform: uppercase;
     color: var(--h3-text);
-    background: color-mix(in srgb, #000 55%, transparent);
+    background: color-mix(in srgb, var(--h3-sunken) 70%, transparent);
     padding: 2px 6px; border-radius: var(--h3-radius-sm);
     display: none;
 }
@@ -1234,7 +1344,7 @@ position: relative;
     display: none;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, #000 78%, transparent);
+    background: color-mix(in srgb, var(--h3-sunken) 82%, transparent);
     border: 1px solid var(--h3-border);
     color: var(--h3-muted);
 }
@@ -1242,7 +1352,7 @@ position: relative;
 .h3e-root .h3e-thumb-x:hover {
     color: var(--h3-error);
     border-color: var(--h3-error);
-    background: color-mix(in srgb, var(--h3-error) 18%, #000);
+    background: color-mix(in srgb, var(--h3-error) 18%, var(--h3-sunken));
 }
 .h3e-root .h3e-pickfile {
     font-size: var(--h3-fs-xs);
@@ -1799,24 +1909,7 @@ video.h3e-trim-media {
  * scrolls inside a fixed page, so the header does not travel, and an opaque
  * background on it painted a second border band across the top of the frame. */
 
-/* -- D1h: the per-backend path fields --------------------------------------- */
-
-/* A label above the box rather than beside it: a Windows path is long, and a
- * 150px label column would leave the field too narrow to read what it says. */
-.h3e-writer-pathfield {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    flex: 1 1 100%;
-    min-width: 0;
-}
-
-.h3e-writer-pathlab {
-    font-size: var(--h3-fs-xs);
-    color: var(--h3-faint);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-}
+/* -- the per-backend path fields ------------------------------------------ */
 
 /* Monospace: these are paths, and the eye is checking a drive letter and a
  * file extension, which proportional type makes needlessly hard. */
@@ -1932,20 +2025,6 @@ video.h3e-trim-media {
  * middle of it. */
 .h3e-writer-composer { align-items: flex-end; }
 .h3e-writer-chat { flex: 1 1 auto; min-width: 0; }
-
-/* What the composer will do. Built on `.on`, which the rest of the panel
- * already uses for "this is the chosen one", so the chip reads the same as
- * every other selected control. */
-.h3e-stage-chips {
-    gap: 4px;
-    align-items: center;
-}
-.h3e-stage-chips button { font-size: var(--h3-fs-xs); padding: 2px 8px; }
-.h3e-stage-chips button.on {
-    border-color: var(--h3-accent);
-    background: color-mix(in srgb, var(--h3-accent) 22%, var(--h3-panel));
-    color: var(--h3-text);
-}
 
 /* -- MV: the bars field, and the layout it produces ---------------------- */
 /* The one suggestion the user CONFIRMS. Read-only it could only be stared at,
@@ -2133,6 +2212,8 @@ video.h3e-trim-media {
     grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
     gap: var(--h3-gap-sm);
 }
+
+.h3e-mod-grid > .h3e-note { grid-column: 1 / -1; }
 
 .h3e-mod-cell {
     display: flex;
@@ -2661,8 +2742,8 @@ video.h3e-trim-media {
     color: var(--h3-muted);
 }
 
-.h3ed-status[data-kind="ok"] { color: var(--h3-ok); border-color: rgba(95, 191, 122, 0.35); }
-.h3ed-status[data-kind="error"] { color: var(--h3-error); border-color: rgba(255, 59, 48, 0.45); }
+.h3ed-status[data-kind="ok"] { color: var(--h3-ok); border-color: color-mix(in srgb, var(--h3-ok) 35%, transparent); }
+.h3ed-status[data-kind="error"] { color: var(--h3-error); border-color: color-mix(in srgb, var(--h3-error) 45%, transparent); }
 
 .h3ed-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .h3ed-row-tight { display: flex; align-items: center; gap: 3px; }
@@ -2702,7 +2783,7 @@ video.h3e-trim-media {
 }
 
 .h3ed-seg-btn:last-child { border-right: none; }
-.h3ed-seg-btn:hover { background: #1d1d1d; color: var(--h3-text); }
+.h3ed-seg-btn:hover { background: var(--htc-elevated); color: var(--h3-text); }
 .h3ed-seg-btn.active {
     background: var(--h3-accent);
     color: var(--h3-on-accent);
@@ -2734,7 +2815,7 @@ video.h3e-trim-media {
     min-width: 0;
 }
 
-.h3ed-slot.dim { opacity: 0.48; }
+.h3ed-slot.dim { opacity: 0.75; }
 
 .h3ed-slot-prev {
     height: 76px;
@@ -2756,7 +2837,7 @@ video.h3e-trim-media {
 .h3ed-slot-fname {
     position: absolute;
     bottom: 0; left: 0; right: 0;
-    background: rgba(10, 10, 10, 0.78);
+    background: color-mix(in srgb, var(--h3-sunken) 82%, transparent);
     color: var(--h3-text);
     font-size: 10px;
     padding: 2px 4px;
@@ -2769,7 +2850,7 @@ video.h3e-trim-media {
 .h3ed-slot-badge {
     width: 28px; height: 28px;
     border-radius: 999px;
-    background: #1b1b1b;
+    background: var(--htc-elevated);
     border: 1px solid var(--h3-border);
     display: flex;
     align-items: center;
@@ -2904,7 +2985,7 @@ video.h3e-trim-media {
 }
 
 .h3ed-dots { display: flex; gap: 4px; }
-.h3ed-dot { width: 13px; height: 13px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.28); }
+.h3ed-dot { width: 13px; height: 13px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--h3-text) 28%, transparent); }
 .h3ed-pal-name { font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .h3ed-custom-bar {
@@ -3001,7 +3082,7 @@ video.h3e-trim-media {
     padding: 4px;
     text-align: center;
     user-select: none;
-    border: 1px solid rgba(255,255,255,0.12);
+    border: 1px solid color-mix(in srgb, var(--h3-text) 12%, transparent);
 }
 
 .h3ed-prev.ar-16-9 { aspect-ratio: 16 / 9; }
@@ -3103,7 +3184,7 @@ video.h3e-trim-media {
 .h3ed-slot-voice {
     position: absolute;
     top: 2px; left: 2px; right: 2px;
-    background: rgba(10, 10, 10, 0.82);
+    background: color-mix(in srgb, var(--h3-sunken) 85%, transparent);
     color: var(--h3-accent);
     font-size: 9px;
     font-family: monospace;
@@ -3222,5 +3303,50 @@ video.h3e-trim-media {
     display: block;
 }
 
+/* RUN: the line under "sound draft" */
+.h3e-grid:has(.h3e-sd-diag) { align-items: start; }
+.r2-pane .h3e-run-group .h3e-grid:has(.h3e-sd-diag) { align-items: start; }
+.h3e-sd-diag { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 4px; font-size: 11px; line-height: 1.35;
+    text-transform: none; letter-spacing: 0; color: var(--h3-muted); }
+.h3e-sd-diag [hidden] { display: none; }
+.h3e-sd-why[data-tone="warn"] { color: var(--h3-warn); }
+.h3e-sd-why[data-tone="ok"] { color: var(--h3-ok); }
 
-
+/* -- the control centre (Write tab) --------------------------------------- */
+.h3e-cc-top { justify-content: flex-end; }
+.h3e-cc-pill {
+    margin-right: auto;
+    min-width: 0;
+    padding-left: 14px;
+    position: relative;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.h3e-cc-pill::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: var(--h3-faint);
+}
+.h3e-cc-pill.h3e-cc-on::before { background: var(--h3-ok); }
+.h3e-cc-send { min-width: 64px; }
+.h3e-cc-cards { flex: 0 0 auto; }
+.h3e-cc-cards:empty { display: none; }
+.h3e-cc-cards .h3e-cardbox-k { min-width: 130px; }
+.h3e-cc-cards .h3e-cardbox { border-left: 3px solid var(--h3-accent); }
+.h3e-cc-cards .h3e-writer-row { margin: var(--h3-gap-sm) 0 0; }
+.h3e-cc-lab {
+    flex: 0 0 104px;
+    color: var(--h3-faint);
+    font-size: var(--h3-fs-sm);
+}
+.h3e-cc-set > input { flex: 1 1 180px; min-width: 140px; }
+.h3e-cc-bridge { margin-top: var(--h3-gap-sm); }
+.h3e-cc-bridge > summary { cursor: pointer; font-size: var(--h3-fs-sm); padding: 4px 0; }
+.h3e-cc-bridge textarea { width: 100%; box-sizing: border-box; }

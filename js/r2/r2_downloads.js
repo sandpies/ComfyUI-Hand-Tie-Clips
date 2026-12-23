@@ -14,37 +14,38 @@ import { neededNow, watchedWidgets, fmtSize, bulkIds } from "./r2_dl_rules.js";
 const STYLE_ID = "h3dl-style";
 const DRAWER_TABS = new Set(["run", "swap"]);   // never interrupts writing tabs
 const CSS = `
-.h3dl{display:flex;gap:0;height:100%;min-height:0;font-size:13px;color:#e7e9ee}
-.h3dl-side{width:240px;flex-shrink:0;border-right:1px solid #2a2f38;padding:14px 12px;display:flex;flex-direction:column;gap:4px;overflow:auto}
-.h3dl-side h4{margin:0 0 6px;font-size:11px;color:#9aa3b2;letter-spacing:.06em}
+.h3dl{display:flex;gap:0;height:100%;min-height:0;font-size:13px;color:var(--htc-text)}
+.h3dl-side{width:240px;flex-shrink:0;border-right:1px solid var(--htc-border-soft);padding:14px 12px;display:flex;flex-direction:column;gap:4px;overflow:auto}
+.h3dl-side h4{margin:0 0 6px;font-size:11px;color:var(--htc-muted);letter-spacing:.06em}
 .h3dl-g{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid transparent;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
-.h3dl-g.on{background:#222733;border-color:#3a4252}
+.h3e-root .h3dl-g{justify-content:flex-start;white-space:normal;padding:6px 10px;background:transparent;border-color:transparent}
+.h3e-root .h3dl-g.on{background:var(--htc-accent-soft);border-color:var(--htc-accent)}
 .h3dl-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
-.h3dl-g .n{flex:1}.h3dl-g .c{font:11px monospace;color:#9aa3b2}
+.h3dl-g .n{flex:1}.h3dl-g .c{font:11px monospace;color:var(--htc-muted)}
 .h3dl-main{flex:1;min-width:0;padding:16px 20px;display:flex;flex-direction:column;gap:12px;overflow:auto}
 .h3dl-head{display:flex;gap:14px;align-items:flex-start}
-.h3dl-head h3{margin:0;font-size:18px}.h3dl-head p{margin:4px 0 0;color:#9aa3b2;line-height:1.45}
-.h3dl-btn{min-height:36px;padding:0 14px;border-radius:7px;border:1px solid #3a4252;background:#1a1d23;color:#e7e9ee;cursor:pointer;font:inherit;white-space:nowrap}
-.h3dl-btn.pri{background:#6ea8ff;border-color:#6ea8ff;color:#0d1117;font-weight:600}
+.h3dl-head h3{margin:0;font-size:18px}.h3dl-head p{margin:4px 0 0;color:var(--htc-muted);line-height:1.45}
+.h3dl-btn{min-height:36px;padding:0 14px;border-radius:7px;border:1px solid var(--htc-border);background:var(--htc-panel);color:var(--htc-text);cursor:pointer;font:inherit;white-space:nowrap}
+.h3dl-btn.pri{background:var(--htc-accent);border-color:var(--htc-accent);color:var(--htc-on-accent);font-weight:600}
 .h3dl-btn:disabled{opacity:.45;cursor:default}
-.h3dl-tbl{border:1px solid #2a2f38;border-radius:9px;overflow:hidden}
-.h3dl-row{display:grid;grid-template-columns:minmax(0,1fr) 150px 80px 230px;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid #23272f}
-.h3dl-row.hd{border-top:none;background:#181b21;font-size:11px;color:#9aa3b2;letter-spacing:.05em;font-weight:600}
+.h3dl-tbl{border:1px solid var(--htc-border-soft);border-radius:9px;overflow:hidden}
+.h3dl-row{display:grid;grid-template-columns:minmax(0,1fr) 150px 80px 230px;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--htc-border-soft)}
+.h3dl-row.hd{border-top:none;background:var(--htc-panel);font-size:11px;color:var(--htc-muted);letter-spacing:.05em;font-weight:600}
 .h3dl-f{font:12px monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.h3dl-sub{font-size:12px;color:#9aa3b2;margin-top:2px}
-.h3dl-mono{font:12px monospace;color:#c5cbd6}
+.h3dl-sub{font-size:12px;color:var(--htc-muted);margin-top:2px}
+.h3dl-mono{font:12px monospace;color:var(--htc-muted)}
 .h3dl-acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
-.h3dl-ok{color:#7fdaa8;font-weight:600}.h3dl-miss{color:#f6c27a;font-weight:600}.h3dl-err{color:#ff8a80}
-.h3dl-bar{height:6px;border-radius:3px;background:#2a2f38;overflow:hidden;margin-top:6px}.h3dl-bar>i{display:block;height:100%;background:#6ea8ff}
-.h3dl-tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#2b2440;color:#c9b6ff;margin-left:6px}
-.h3dl-links a{color:#8cb8ff}
-.h3dl-key{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid #2a2f38;border-radius:9px;background:#181b21}
-.h3dl-key input{flex:1;min-width:220px;min-height:34px;padding:0 10px;border-radius:7px;border:1px solid #3a4252;background:#0f1115;color:#e7e9ee;font:12px monospace}
-.h3dl-foot{font-size:12px;color:#9aa3b2;margin-top:auto}
-.h3dl-drawer{position:absolute;left:12px;right:12px;bottom:12px;z-index:30;background:#181b21;border:1px solid #3a4252;border-radius:12px;padding:14px 16px;box-shadow:0 -10px 34px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:10px;max-width:760px;margin:0 auto}
+.h3dl-ok{color:var(--htc-ok);font-weight:600}.h3dl-miss{color:var(--htc-warn);font-weight:600}.h3dl-err{color:var(--htc-err)}
+.h3dl-bar{height:6px;border-radius:3px;background:var(--htc-border-soft);overflow:hidden;margin-top:6px}.h3dl-bar>i{display:block;height:100%;background:var(--htc-accent)}
+.h3dl-tag{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--htc-elevated);color:var(--htc-muted);margin-left:6px}
+.h3dl-links a{color:var(--htc-info)}
+.h3dl-key{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--htc-border-soft);border-radius:9px;background:var(--htc-panel)}
+.h3dl-key input{flex:1;min-width:220px;min-height:34px;padding:0 10px;border-radius:7px;border:1px solid var(--htc-border);background:var(--htc-sunken);color:var(--htc-text);font:12px monospace}
+.h3dl-foot{font-size:12px;color:var(--htc-muted);margin-top:auto}
+.h3dl-drawer{position:absolute;left:12px;right:12px;bottom:12px;z-index:30;background:var(--htc-panel);border:1px solid var(--htc-border);border-radius:12px;padding:14px 16px;box-shadow:0 -10px 34px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:10px;max-width:760px;margin:0 auto}
 .h3dl-drawer[hidden]{display:none}
 .h3dl-drawer .t{display:flex;gap:10px;align-items:flex-start}.h3dl-drawer .t b{font-size:15px}
-.h3dl-drawer .t p{margin:3px 0 0;color:#9aa3b2;font-size:12.5px}
+.h3dl-drawer .t p{margin:3px 0 0;color:var(--htc-muted);font-size:12.5px}
 .h3dl-drawer .x{margin-left:auto}
 `;
 
@@ -203,7 +204,7 @@ export function createDownloadsPane(node, { host } = {}) {
             const b = el("button", "h3dl-g" + (g.id === group ? " on" : ""));
             b.type = "button";
             const dot = el("span", "h3dl-dot");
-            dot.style.background = missReq ? "#f2a541" : "#4cc38a";
+            dot.style.background = missReq ? "var(--htc-warn)" : "var(--htc-ok)";
             b.append(dot, el("span", "n", g.title), el("span", "c", `${have}/${es.length}`));
             b.addEventListener("click", () => { group = g.id; draw(); });
             side.appendChild(b);
@@ -264,8 +265,7 @@ export function createDownloadsPane(node, { host } = {}) {
         const free = Object.values(data.folders).find((x) => x.free != null);
         main.appendChild(el("div", "h3dl-foot",
             (free ? `${fmtSize(free.free)} free on the models drive · ` : "") +
-            "Downloads resume after a restart and are checked (sha256) before they are moved into place. " +
-            "Terminal: python htc_fetch.py --help"));
+            "Downloads carry on after a restart, and every file is checked before it is used."));
     }
 
     function civitaiKeyBox() {

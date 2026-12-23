@@ -59,14 +59,16 @@ export function pushStyle(stNode, styleMap, steps) {
 /** Compact controls: one select per style dial + a Steps select. */
 export function buildStyleControls(el, getMap, setMap, getSteps, setSteps, selectClass = "h3e-select") {
     const box = el("div", "htc-style-dials");
-    box.style.cssText = "display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:4px;";
-    box.appendChild(el("span", null, "Style dials:"));
+    box.style.cssText = "display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:4px;color:var(--htc-text, var(--h3-text, inherit));";
+    const title = el("span", null, "Style dials:");
+    title.style.cssText = "font-size:var(--htc-fs-xs, 11px);color:var(--htc-muted, var(--h3-muted, inherit));font-weight:600;";
+    box.appendChild(title);
     for (const d of STYLE_DIALS) {
         const wrap = el("label", null);
-        wrap.style.cssText = "display:inline-flex;gap:3px;align-items:center;font-size:10.5px;";
+        wrap.style.cssText = "display:inline-flex;gap:3px;align-items:center;font-size:var(--htc-fs-xs, 10.5px);color:var(--htc-muted, var(--h3-muted, inherit));";
         wrap.title = d.tip;
         const sel = el("select", selectClass);
-        sel.style.fontSize = "10.5px";
+        sel.style.fontSize = "var(--htc-fs-xs, 10.5px)";
         sel.style.padding = "1px 4px";
         for (const [v, l] of STYLE_LEVELS) {
             const o = document.createElement("option");
@@ -83,10 +85,10 @@ export function buildStyleControls(el, getMap, setMap, getSteps, setSteps, selec
         box.appendChild(wrap);
     }
     const sw = el("label", null);
-    sw.style.cssText = "display:inline-flex;gap:3px;align-items:center;font-size:10.5px;";
+    sw.style.cssText = "display:inline-flex;gap:3px;align-items:center;font-size:var(--htc-fs-xs, 10.5px);color:var(--htc-muted, var(--h3-muted, inherit));";
     sw.title = "When the dials act: early 50% keeps the pace a dial buys while the plain prompt finishes detail, particles and sound.";
     const stepsSel = el("select", selectClass);
-    stepsSel.style.fontSize = "10.5px";
+    stepsSel.style.fontSize = "var(--htc-fs-xs, 10.5px)";
     stepsSel.style.padding = "1px 4px";
     for (const [v, l] of STEP_OPTIONS) {
         const o = document.createElement("option");

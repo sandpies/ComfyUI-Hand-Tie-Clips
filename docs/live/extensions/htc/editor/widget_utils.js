@@ -21,6 +21,122 @@ import { app } from "../../../scripts/app.js";
 
 const VOCAB_URL = "/h3_ref_chain/vocab";
 
+/* -- theme registry ------------------------------------------------------ */
+
+export const HTC_THEMES = [
+    { id: "halide",    label: "Halide Studio",    hint: "Black, with an acid yellow accent" },
+    { id: "broadcast", label: "Broadcast NLE",    hint: "Cool slate, with a blue accent" },
+    { id: "console",   label: "Hardware Console", hint: "Warm brown, with an orange accent" },
+    { id: "daylight",  label: "Daylight Desk",    hint: "Light paper, dark text" },
+];
+/** Namespaced: ComfyUI and other packs use the plain `data-theme`. */
+export const THEME_ATTR = "data-htc-theme";
+const HTC_THEME_IDS = new Set(HTC_THEMES.map((t) => t.id));
+const HTC_THEME_STORAGE_KEY = "htc_ui_theme";
+const HTC_THEME_SETTING_ID = "HTC.UI.Theme";
+const HTC_ROOTS = ".h3e-root, .r2-root, .h3rc-preview, .htcsd-root, .h3st-modal-backdrop, .r2-portal-backdrop";
+
+// Every root that was ever themed. A query alone misses roots that are off the page right now
+// (a closed dock, a node in another workflow tab).
+const _themedRoots = new Set();
+
+function normalizeHtcTheme(theme) {
+    const t = String(theme || "").trim().toLowerCase();
+    return HTC_THEME_IDS.has(t) ? t : "halide";
+}
+
+/** Active UI theme id ("halide" | "broadcast" | "console" | "daylight"). */
+export function getHtcTheme() {
+    let raw = "";
+    try {
+        raw = globalThis.localStorage?.getItem?.(HTC_THEME_STORAGE_KEY) || "";
+    } catch (_) {}
+    if (!raw) {
+        try {
+            raw = app?.ui?.settings?.getSettingValue?.(HTC_THEME_SETTING_ID) || "";
+        } catch (_) {}
+    }
+    return normalizeHtcTheme(raw);
+}
+
+/** The colour tokens live in h3_ref_chain.css; a node that is alone on the canvas needs them too. */
+function ensureThemeTokens() {
+    if (typeof document === "undefined" || !document.head || document.getElementById("h3rc-style")) return;
+    const link = document.createElement("link");
+    link.id = "h3rc-style";
+    link.rel = "stylesheet";
+    link.href = new URL("../h3_ref_chain.css", import.meta.url).href;
+    document.head.appendChild(link);
+}
+
+/** Put the theme on HTC's own root element(s), and keep them in step with later changes. */
+export function applyHtcTheme(rootEl, theme = getHtcTheme()) {
+    const id = normalizeHtcTheme(theme);
+    ensureThemeTokens();
+    for (const elNode of [].concat(rootEl || [])) {
+        if (!elNode?.setAttribute) continue;
+        elNode.setAttribute(THEME_ATTR, id);
+        if (typeof WeakRef !== "function") continue;
+        if (![..._themedRoots].some((r) => r.deref() === elNode)) _themedRoots.add(new WeakRef(elNode));
+    }
+    return id;
+}
+
+/** Remember the theme in this browser and repaint every HTC surface. */
+export function setHtcTheme(theme, rootEl = null) {
+    const id = normalizeHtcTheme(theme);
+    try {
+        globalThis.localStorage?.setItem?.(HTC_THEME_STORAGE_KEY, id);
+    } catch (_) {}
+    try {
+        const settings = app?.ui?.settings;
+        if (settings?.setSettingValue) {
+            Promise.resolve(settings.setSettingValue(HTC_THEME_SETTING_ID, id)).catch(() => {});
+        }
+    } catch (_) {}
+    applyHtcTheme(rootEl, id);
+    for (const ref of _themedRoots) {
+        const elNode = ref.deref();
+        if (elNode) elNode.setAttribute(THEME_ATTR, id);
+        else _themedRoots.delete(ref);
+    }
+    try {
+        for (const elNode of document?.querySelectorAll?.(HTC_ROOTS) || []) elNode.setAttribute(THEME_ATTR, id);
+        document?.dispatchEvent?.(new CustomEvent("htc-theme", { detail: id }));
+    } catch (_) {}
+    app?.graph?.setDirtyCanvas?.(true, true);
+    return id;
+}
+
+let _probe = null;
+let _colors = {};
+/** A theme colour for canvas drawing (`name` as in the stylesheet, "--htc-text").
+ *  "" until the stylesheet has loaded. */
+export function htcThemeColor(name) {
+    const id = getHtcTheme();
+    const key = `${id} ${name}`;
+    if (_colors[key]) return _colors[key];
+    if (typeof document === "undefined" || !document.body || typeof getComputedStyle !== "function") return "";
+    if (!_probe) {
+        _probe = document.createElement("div");
+        _probe.hidden = true;
+        document.body.appendChild(_probe);
+    }
+    applyHtcTheme(_probe, id);
+    const value = getComputedStyle(_probe).getPropertyValue(name).trim();
+    if (value) _colors[key] = value;
+    return value;
+}
+
+/** Theme the DOM panels of a node whose own code does not ask for it. */
+export function themeNodeWidgets(node) {
+    for (const w of node?.widgets || []) {
+        const root = w?.element;
+        if (root?.matches?.(HTC_ROOTS)) applyHtcTheme(root);
+        for (const inner of root?.querySelectorAll?.(HTC_ROOTS) || []) applyHtcTheme(inner);
+    }
+}
+
 /* -- vocabulary ---------------------------------------------------------- */
 
 let _vocabPromise = null;

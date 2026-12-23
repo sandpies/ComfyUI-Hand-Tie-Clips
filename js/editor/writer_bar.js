@@ -16,12 +16,15 @@
  * the feature legible rather than magic, and it is also the thing that teaches
  * the format to someone reading it.
  */
+import { api } from "../../../scripts/api.js";
+import { app } from "../../../scripts/app.js";
 import { el, button, widgetByName } from "./widget_utils.js";
 import { parseRefPlan, refmodVoice } from "./ref_rail.js";
-// Writer backends this pack starts and stops itself (llm.SERVER_EXES).
-const HTC_STARTABLE = new Set(["ninfer", "basalt"]);
-
+import { labelFor } from "./run_panel.js";
 const LLM_URL = "/h3_ref_chain/llm";
+const LLM_SCAN_URL = "/h3_ref_chain/llm/scan";
+const AGENT = "/h3_ref_chain/agent";
+const MODE_KEY = "htc_apply_mode";      // per browser: "ask" (cards) or "auto" (apply, with Undo)
 
 /* Which backends have a server program this pack starts, filled from the
  * server's own list on every load. Empty until the first response, which is why
@@ -31,7 +34,9 @@ let BACKEND_PROGRAMS = [];
 const PLAN_URL = "/h3_ref_chain/plan";
 const UNLOAD_URL = "/h3_ref_chain/llm/unload";
 
-export function createWriterBar(node, { onWritten, hopCount } = {}) {
+export function createWriterBar(node, {
+    onWritten, hopCount, onChanged, openTab, openFix, openStandard, getContext,
+} = {}) {
     const root = el("details", "h3e-section h3e-writer");
     const sum = el("summary", null);
     sum.appendChild(el("span", "h3e-title", "WRITE"));
@@ -42,12 +47,23 @@ export function createWriterBar(node, { onWritten, hopCount } = {}) {
     const body = el("div", "h3e-writer-body");
     root.appendChild(body);
 
+    const topRow = el("div", "h3e-writer-row h3e-cc-top");
+    const connPill = el("span", "h3e-count h3e-cc-pill", "Writer: checking…");
+    const undoBtn = button("Undo", "Take back the last change you applied from here.", () => undoLast());
+    undoBtn.disabled = true;
+    // Always in reach: this is what you press when a render just ran out of memory.
+    const freeBtn = button("Free GPU", "Stops the writer and gives its memory back to the graphics card, "
+        + "also in the middle of an answer. It wakes by itself when you need it.", () => freeVram());
+    topRow.append(connPill, el("span", "h3e-spacer"), undoBtn, freeBtn);
+    body.appendChild(topRow);
+
     /* -- the conversation (Phase B) ------------------------------------- */
     //
-    // The WRITE tab is a CHAT THREAD, and the cards are its output. Propose,
-    // Write beats and Write plan are shortcuts that post a canned message --
-    // free text works at every point, and the model sees the thread, the
-    // accepted proposal and the current plan every time (planner.build_thread).
+    // The WRITE tab is a CHAT THREAD, and the cards are its output. What you
+    // type goes to the control centre (agent.py), which knows the node, its
+    // settings and the film, and hands film writing to the planner. Propose,
+    // Write beats, Write plan and Edit go straight to the planner, which sees
+    // the thread, the accepted proposal and the plan every time.
     //
     // Nothing here writes the plan. Every turn produces a DRAFT CARD, and the
     // plan changes only when Accept is pressed on that card. A plan silently
@@ -67,27 +83,6 @@ export function createWriterBar(node, { onWritten, hopCount } = {}) {
     thread.appendChild(threadList);
     body.appendChild(thread);
 
-    const stageRow = el("div", "h3e-writer-row");
-    stageRow.appendChild(button("Propose", "Ask for the film in words first — "
-        + "the look, who is in frame, how many hops and why. Writes nothing.",
-        () => sendCanned("propose", scenePrompt("propose the film"))));
-    stageRow.appendChild(button("Write beats", "Write the beats for the "
-        + "proposal you accepted.", () => sendCanned("develop",
-            scenePrompt("write the beats for the accepted proposal"))));
-    stageRow.appendChild(button("Write plan", "Propose and write the beats in "
-        + "one go.", () => sendCanned("develop", scenePrompt("propose the film, then write "
-        + "the beats for it"))));
-    stageRow.appendChild(button("Edit", "Change only the shots you name (e.g. "
-        + "'hop 2: make her laugh instead') and leave every other shot untouched.",
-        () => sendCanned("edit", scenePrompt(""))));
-    // MV mode's entry point, and only meaningful with a song attached. Kept on
-    // the same row because it IS the same conversation -- the song card it
-    // produces is a reply, not a separate mode.
-    stageRow.appendChild(button("Song", "Measure the attached song — tempo, "
-        + "bar grid, suggested sections, lyrics. Writes nothing.",
-        () => sendCanned("song", "measure this song")));
-    body.appendChild(stageRow);
-
     // The composer is a TEXTAREA, not an input. A single-line box cannot hold a
     // paragraph of brief, a piece of dialogue, or anything pasted -- and a
     // paste into a one-liner is either truncated or scrolls off with no way
@@ -99,10 +94,9 @@ export function createWriterBar(node, { onWritten, hopCount } = {}) {
     const chat = el("textarea", "h3e-writer-chat");
     chat.rows = 3;
     chat.spellcheck = true;
-    chat.placeholder = "talk to the writer — an idea, a change, a line of "
-        + "dialogue… (Enter sends, Shift+Enter a new line)";
-    chat.title = "Free text. The model sees this conversation, the proposal "
-        + "you accepted and the plan as it stands.";
+    chat.placeholder = "Tell me what you want: write the film, change a shot, fix a moment, "
+        + "a setting, or a question… (Enter sends, Shift+Enter a new line)";
+    chat.title = "The assistant knows HTC and sees your film. It answers, or puts changes on a card for you to apply.";
     chat.addEventListener("keydown", (e) => {
         // Enter sends, Shift+Enter breaks the line. Without the modifier test
         // this box is a one-line input with extra steps, and every newline
@@ -113,52 +107,44 @@ export function createWriterBar(node, { onWritten, hopCount } = {}) {
         if (e.isComposing || e.keyCode === 229) return;
         e.preventDefault();
         e.stopPropagation();
-        sendCanned(composerStage(), chat.value);
+        ask(chat.value);
     });
     chatRow.appendChild(chat);
-    chatRow.appendChild(button("Send", "Send this to the writer",
-        () => sendCanned(composerStage(), chat.value)));
-
-    /* -- what Enter in the composer DOES ---------------------------------- */
-    //
-    // Free text went to `develop`, which is the route's else-branch and writes
-    // a plan. So typing "test" produced a ten-beat film: correct, and not what
-    // anyone typing one word into a chat box meant. There was no way to ASK a
-    // question at all -- every turn was a commission.
-    //
-    // Two chips rather than a guess. A heuristic would be wrong in the
-    // expensive direction: a misrouted turn costs a full generate on a 27B
-    // that decodes at ~15 tok/s, and this pack's standing lesson is that you
-    // cannot subtract a mistake with cfg 1.0. The chips also make the cost
-    // legible before it is paid, which a heuristic never does.
-    //
-    // `develop` stays the default. Someone who types a sentence into this box
-    // has almost always typed a brief, and silently changing what free text
-    // MEANS would be the same surprise in the other direction.
-    let composerStageId = "develop";
-    const chipRow = el("div", "h3e-writer-row h3e-stage-chips");
-    const chips = {};
-    function composerStage() { return composerStageId; }
-    for (const [id, label, tip] of [
-        ["ask", "Ask", "Talk to the writer. It answers in prose and writes "
-            + "nothing — the plan only changes when you accept a draft."],
-        ["develop", "Write beats", "Treat this as a brief and write the beats. "
-            + "A draft card appears; nothing reaches the plan until Accept."],
-        ["edit", "Edit shots", "Change only the shots you name (e.g. 'hop 2: "
-            + "make her laugh instead') and leave every other shot untouched."],
-    ]) {
-        const b = button(label, tip, () => {
-            composerStageId = id;
-            for (const [k, c] of Object.entries(chips)) c.classList.toggle("on", k === id);
-            chat.focus();
-        });
-        chips[id] = b;
-        chipRow.appendChild(b);
-    }
-    chips.develop.classList.add("on");
-    body.appendChild(chipRow);
-
+    const sendBtn = button("Send", "Send this", () => (busy ? stopAnswer() : ask(chat.value)));
+    sendBtn.classList.add("h3e-cc-send");
+    chatRow.appendChild(sendBtn);
     body.appendChild(chatRow);
+
+    const stageRow = el("div", "h3e-writer-row");
+    stageRow.appendChild(button("Propose", "Ask for the film in words first — "
+        + "the look, who is in frame, how many hops and why. Writes nothing.",
+        () => sendCanned("propose", scenePrompt("propose the film"))));
+    stageRow.appendChild(button("Write beats", "Write the beats for the "
+        + "proposal you accepted.", () => sendCanned("develop",
+            scenePrompt("write the beats for the accepted proposal"))));
+    stageRow.appendChild(button("Write plan", "Propose and write the beats in "
+        + "one go.", () => run()));
+    stageRow.appendChild(button("Edit", "Change only the shots you name (e.g. "
+        + "'hop 2: make her laugh instead') and leave every other shot untouched.",
+        () => sendCanned("edit", scenePrompt(""))));
+    // MV mode's entry point, and only meaningful with a song attached. Kept on
+    // the same row because it IS the same conversation -- the song card it
+    // produces is a reply, not a separate mode.
+    stageRow.appendChild(button("Song", "Measure the attached song — tempo, "
+        + "bar grid, suggested sections, lyrics. Writes nothing.",
+        () => sendCanned("song", "measure this song")));
+
+    const hopsWrap = el("label", "h3e-writer-check", "shots ");
+    const hops = el("input", "h3e-writer-hops");
+    hops.type = "number";
+    hops.min = "1";
+    hops.max = "24";
+    hops.value = String(hopCount?.() || 3);
+    hops.title = "How many shots these buttons write.";
+    hopsWrap.appendChild(hops);
+    stageRow.append(el("span", "h3e-spacer"), hopsWrap);
+    const brief = chat;     // Studio and the saved draft call the same box the brief
+    body.appendChild(stageRow);
 
     // ---- the thread, in node.properties so it survives a pane switch -----
     function readThread() {
@@ -193,12 +179,12 @@ function writeThread(t) {
         const t = readThread();
         if (!t.length) {
             threadList.appendChild(el("div", "h3e-chat-empty",
-                "Ask for the film, or just describe the scene."));
+                "Say hello, ask how something works, or describe your film."));
         }
         for (const m of t) {
             const row = el("div", "h3e-chat-msg " + (m.role === "user" ? "me" : "him"));
             row.appendChild(el("span", "h3e-chat-who",
-                m.role === "user" ? "you" : "writer"));
+                m.role === "user" ? "you" : "HTC"));
             row.appendChild(el("span", "h3e-chat-text", m.content));
             threadList.appendChild(row);
         }
@@ -218,42 +204,8 @@ function writeThread(t) {
         if (p) p.scrollTop = p.scrollHeight;
     }
 
-    /* -- the brief ----------------------------------------------------- */
-    const row = el("div", "h3e-writer-row");
-    const brief = el("input", "h3e-writer-brief");
-    brief.type = "text";
-    brief.placeholder = "a cook plates a dish, then walks out into the hallway";
-    brief.title = "Describe the scene in plain language. Pictures already in "
-        + "the REFERENCES rail are the ones that get used; the model looks at "
-        + "them. With the rail empty, files in h3_refs are listed by name.";
-    brief.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter" || e.shiftKey || e.isComposing || e.keyCode === 229) return;
-        e.preventDefault();
-        e.stopPropagation();
-        run();
-    });
-    row.appendChild(brief);
-
-    const hops = el("input", "h3e-writer-hops");
-    hops.type = "number";
-    hops.min = "1";
-    hops.max = "24";
-    hops.value = String(hopCount?.() || 3);
-    hops.title = "How many hops to write.";
-    row.appendChild(hops);
-
-    const go = button("Write plan", "Draft a plan and repair it until the "
-        + "node accepts it. Your cards do not change until you press Accept.",
-        () => run());
-    row.appendChild(go);
-
-    // In the main row on purpose. This is the button you reach for when a
-    // render just OOMed, and a killswitch behind a disclosure is not one.
-    const freeBtn = button("Free VRAM", "Unload whatever the writer is holding "
-        + "in memory, right now -- not just the model configured here. Press "
-        + "it before queueing if the card is full.", () => freeVram());
-    row.appendChild(freeBtn);
-    body.appendChild(row);
+    const cardList = el("div", "h3e-cc-cards");
+    body.insertBefore(cardList, chatRow);
 
     const status = el("div", "h3e-note h3e-writer-status");
     status.style.display = "none";
@@ -275,131 +227,112 @@ function writeThread(t) {
     draft.appendChild(draftBtns);
     body.appendChild(draft);
 
-    /* -- settings ------------------------------------------------------ */
+    /* -- setup ---------------------------------------------------------- */
     const cog = el("details", "h3e-writer-conn");
-    const cogSum = el("summary", null, "Settings");
+    const cogSum = el("summary", null, "Setup");
     cog.appendChild(cogSum);
+    const line = (label, ...kids) => {
+        const r = el("div", "h3e-writer-row h3e-cc-set");
+        r.appendChild(el("span", "h3e-cc-lab", label));
+        r.append(...kids);
+        cog.appendChild(r);
+        return r;
+    };
+    const textBox = (placeholder, title) => {
+        const i = el("input", "h3e-writer-path");
+        i.type = "text";
+        i.spellcheck = false;
+        i.placeholder = placeholder;
+        i.title = title;
+        return i;
+    };
+    const select = (options, title) => {
+        const x = el("select", "h3e-select");
+        x.title = title;
+        for (const [val, txt] of options) {
+            const o = el("option", null, txt);
+            o.value = String(val);
+            x.appendChild(o);
+        }
+        return x;
+    };
 
-    // Which server. First, because it decides what the address below MEANS: a
-    // user who types :8080 while the panel thinks it is LM Studio gets a green
-    // Test and a confusing "model unloaded" later. Changing this refetches, so
-    // the address and the model list below always belong to the backend shown.
-    const backRow = el("div", "h3e-writer-row");
-    const backend = el("select", "h3e-select h3e-writer-backend");
-    backend.title = "The local server that writes your plans. Both speak the "
-        + "same OpenAI API; each keeps its own address and model.";
+    const backend = select([], "Which AI writes for you: a program on this computer, or an online service.");
+    backend.classList.add("h3e-writer-backend");
     backend.addEventListener("change", async () => {
         // Save the switch on its own so the server keeps its pair even if the
         // address field is left mid-edit. Everything else here posts the pair
         // with the address, and switching with a half-typed address would
         // bank that half-typed address under the new name.
+        connPill.textContent = "Writer: checking…";
+        connPill.classList.remove("h3e-cc-on");
+        paintPathRows();
         await postConn({ backend: backend.value });
         await loadConn(true);
     });
-    backRow.appendChild(backend);
-    cog.appendChild(backRow);
+    const scanBtn = button("Find on this computer", "Looks for a writer program that is already running here.",
+        () => scanLocalPorts());
+    line("Writer", backend, scanBtn);
+    const scanResults = el("div", "h3e-cardbox-body");
+    scanResults.style.display = "none";
+    cog.appendChild(scanResults);
 
-    const urlRow = el("div", "h3e-writer-row");
-    const url = el("input", "h3e-writer-url");
-    url.type = "text";
-    url.placeholder = "http://127.0.0.1:1234";
-    url.title = "Any OpenAI-compatible server: LM Studio, llama-server, Ollama, KoboldCpp, vLLM, "
-        + "nInfer. The /v1 suffix is added for you.";
-    urlRow.appendChild(url);
-    const testBtn = button("Test", "Check the server and reload the model list",
-        () => loadConn(true));
-    urlRow.appendChild(testBtn);
-    cog.appendChild(urlRow);
+    const keyInput = textBox("paste your API key", "Kept in htc_secrets.json on this computer. It is never "
+        + "shown again, and never saved in a workflow or a video.");
+    keyInput.type = "password";
+    keyInput.autocomplete = "off";
+    const keyBtn = button("Save key", "Store the key on this computer. Save an empty box to remove it.", () => saveKey());
+    const keyRow = line("API key", keyInput, keyBtn);
 
-    const modelRow = el("div", "h3e-writer-row");
-    const model = el("select", "h3e-select h3e-writer-model");
-    model.title = "Which loaded model writes the plan.";
-    // Persist on pick, because Write plan sends only the brief and the hop
-    // count -- the server uses the SAVED model. Without this the dropdown
-    // looks like it selects the writer and does not: choosing a model and
-    // pressing Write plan would quietly run the previous one, and the only
-    // evidence would be a plan in the wrong house style.
+    // Whose process it is decides whether a render may end it.
+    const spawnModeBtn = button("HTC runs it", "HTC starts the program when you need it and closes it before a render.",
+        () => setConnMode("spawn", true));
+    const attachModeBtn = button("I run it myself", "HTC only connects. It never starts or closes your program, "
+        + "so its memory stays taken during renders.", () => setConnMode("attach", true));
+    const modeRow = line("Started by", spawnModeBtn, attachModeBtn);
+
+    const url = textBox("http://127.0.0.1:1234", "The address of the writer.");
+    url.classList.add("h3e-writer-url");
+    url.addEventListener("change", () => { saveConn(); });
+    const testBtn = button("Test", "Check the connection and reload the model list", () => loadConn(true));
+    const urlRow = line("Address", url, testBtn);
+
+    const model = select([], "Which model answers.");
+    model.classList.add("h3e-writer-model");
     model.addEventListener("change", () => { if (model.value) saveConn(); });
-    modelRow.appendChild(model);
-    cog.appendChild(modelRow);
+    line("Model", model);
 
-    /* -- D1h: the server PROGRAM and the MODEL FILE, for backends that need
-     * one. --------------------------------------------------------------
-     *
-     * Until this, picking nInfer on a machine that did not have it in
-     * `C:\ninfer` was a dead end: `start_process` said "No nInfer binary
-     * found. Put it in C:\ninfer, or set the path in Settings" -- and Settings
-     * had no path field. The only escape hatch was hand-editing
-     * `htc_llm.json`, which is exactly what a user will not find.
-     *
-     * Both fields are PER BACKEND and both are ordinary machine properties in
-     * the same settings file, which is the design that was already there: the
-     * server reads `servers[<name>].exe` and `servers[<name>].model_file`.
-     * Nothing new to store, and nothing that could turn a saved path into "run
-     * this instead" -- the override is only consulted for a name the module
-     * already knows.
-     *
-     * Only shown for backends that HAVE a program. LM Studio loads its model
-     * from a GUI and has no binary to point at, so showing a path field there
-     * would be a field that cannot do anything. */
-    const exeRow = el("div", "h3e-writer-row h3e-writer-pathrow");
-    const exeField = el("label", "h3e-writer-pathfield");
-    exeField.appendChild(el("span", "h3e-writer-pathlab", "server program"));
-    const exeInput = el("input", "h3e-writer-path");
-    exeInput.type = "text";
-    exeInput.spellcheck = false;
-    exeInput.placeholder = "ninfer-serve.exe";
-    exeInput.title = "The server binary this pack starts. Leave blank to search "
-        + "C:\\, D:\\, C:\\ninfer and D:\\ninfer. A full path wins over all of "
-        + "them, which is the case on any machine where nInfer lives somewhere "
-        + "else -- including every machine but this one.";
-    exeField.appendChild(exeInput);
-    exeRow.appendChild(exeField);
-
-    const modelFileRow = el("div", "h3e-writer-row h3e-writer-pathrow");
-    const modelFileField = el("label", "h3e-writer-pathfield");
-    modelFileField.appendChild(el("span", "h3e-writer-pathlab", "model file"));
-    const modelFileInput = el("input", "h3e-writer-path");
-    modelFileInput.type = "text";
-    modelFileInput.spellcheck = false;
-    modelFileInput.placeholder = "qwen3_8_27b_nvfp4.ninfer";
-    modelFileInput.title = "The weights to serve. Leave blank to look for a "
-        + ".ninfer model beside the binary, in a `models` folder.";
-    modelFileField.appendChild(modelFileInput);
-    modelFileRow.appendChild(modelFileField);
-    const ctxRow = el("div", "h3e-writer-row h3e-writer-pathrow");
-    const ctxField = el("label", "h3e-writer-pathfield");
-    ctxField.appendChild(el("span", "h3e-writer-pathlab", "context size"));
-    const ctxSel = el("select", "h3e-writer-model");
-    ctxSel.title = "nInfer startup max context & KV reservation (--max-context / --kv-capacity). Lower to 16k-32k on tighter VRAM GPUs so workflow renders have room.";
-    for (const [val, txt] of [
-        [16384, "16k (16384 — tightest VRAM)"],
-        [24576, "24k (24576)"],
-        [32768, "32k (32768 — low VRAM)"],
-        [49152, "48k (49152)"],
-        [65536, "64k (65536 — default)"],
-        [98304, "96k (98304)"],
-        [131072, "128k (131072)"],
-    ]) {
-        const o = el("option", null, txt);
-        o.value = String(val);
-        ctxSel.appendChild(o);
-    }
+    const exeInput = textBox("ninfer-serve.exe", "The program HTC starts. Leave empty to let HTC find it.");
+    const exeRow = line("Program", exeInput);
+    const modelFileInput = textBox("the model file to load", "The model file the program loads.");
+    const modelFileRow = line("Model file", modelFileInput);
+    const ctxSel = select([
+        [16384, "16k: least memory"], [24576, "24k"], [32768, "32k"], [49152, "48k"],
+        [65536, "64k: normal"], [98304, "96k"], [131072, "128k: most memory"],
+    ], "How much text the writer can keep in mind. More takes more video memory.");
     ctxSel.value = "65536";
     ctxSel.addEventListener("change", () => { saveConn(); });
-    ctxField.appendChild(ctxSel);
-    ctxRow.appendChild(ctxField);
-
+    const ctxRow = line("Memory length", ctxSel);
     // Both persist on blur, not on input: a half-typed path should not become
     // the saved one, and the same reasoning as the settings SAVE button.
     for (const inp of [exeInput, modelFileInput]) {
         inp.addEventListener("change", () => { saveConn(); });
-        inp.addEventListener("blur", () => { saveConn(); });
     }
-    cog.appendChild(exeRow);
-    cog.appendChild(modelFileRow);
-    cog.appendChild(ctxRow);
 
+    // Only for a writer that shares the card with the render.
+    const wakeSel = select([
+        ["need", "sleep during renders, wake when you need it"],
+        ["always", "sleep during renders, wake as soon as they are done"],
+        ["both", "stay awake (only if both fit, or on a second card)"],
+    ], "A writer on this computer and a render usually do not fit on one graphics card together.");
+    wakeSel.addEventListener("change", () => { saveConn(); });
+    const wakeRow = line("When rendering", wakeSel);
+    const attachNote = el("div", "h3e-note h3e-note-hint",
+        "HTC cannot make this program let go of its memory. If a render runs out of memory, close it first.");
+    cog.appendChild(attachNote);
+
+    let currentConnMode = "spawn";
+    let conn = null;
     /** Is this backend started BY this pack, rather than by its own app? */
     function backendNeedsProgram(name) {
         // The server decides; the panel asks, so adding a backend in llm.py does
@@ -407,54 +340,40 @@ function writeThread(t) {
         return (BACKEND_PROGRAMS || []).includes(name);
     }
     function paintPathRows() {
-        const need = backendNeedsProgram(backend.value);
-        exeRow.style.display = need ? "" : "none";
-        modelFileRow.style.display = need ? "" : "none";
-        ctxRow.style.display = need ? "" : "none";
+        const meta = (conn?.backends || []).find((b) => b.id === backend.value) || {};
+        const online = meta.local_vram === false;
+        const program = backendNeedsProgram(backend.value);
+        const spawn = program && currentConnMode === "spawn";
+        const show = (r, on) => { r.style.display = on ? "" : "none"; };
+        show(keyRow, online || (!program && !conn?.same_gpu) || conn?.key_set);
+        show(modeRow, program);
+        show(urlRow, !online);
+        show(exeRow, spawn);
+        show(modelFileRow, spawn);
+        show(ctxRow, spawn);
+        show(serverRow, spawn);
+        show(wakeRow, Boolean(conn?.same_gpu));
+        show(attachNote, Boolean(conn?.same_gpu) && !spawn && meta.evictable === false);
+        attachModeBtn.classList.toggle("h3e-on", !spawn);
+        spawnModeBtn.classList.toggle("h3e-on", spawn);
+        keyInput.placeholder = conn?.key_set ? "a key is saved" : "paste your API key";
+    }
+    function setConnMode(mode, persist = false) {
+        currentConnMode = mode === "attach" ? "attach" : "spawn";
+        paintPathRows();
+        if (persist) saveConn();
     }
 
-    const optRow = el("div", "h3e-writer-row");
-    const unloadWrap = el("label", "h3e-writer-check");
-    const unload = el("input");
-    unload.type = "checkbox";
-    unloadWrap.appendChild(unload);
-    unloadWrap.appendChild(el("span", null, "Keep the writer loaded"));
-    unloadWrap.title = "Stay resident between plans, so writing a second one "
-        + "does not pay a full model load. The VRAM is handed back "
-        + "automatically when you queue a render — a 27B and an H3 render do "
-        + "not fit on one card. Turn this off to unload the moment each plan is "
-        + "written, on a machine too tight to hold the writer at all.";
-    optRow.appendChild(unloadWrap);
-    optRow.appendChild(el("span", "h3e-spacer"));
-    const saveBtn = button("Save", "Remember these settings on this machine",
-        () => saveConn());
-    optRow.appendChild(saveBtn);
-    cog.appendChild(optRow);
-
-    // Start / Stop the writer. A backend that holds the card by PROCESS
-    // (nInfer) cannot be freed by an unload call, so the loop with a render is
-    // inevitably write -> render -> stopped -> write again. Making the second
-    // write a console command makes the loop unusable, so it is a button here.
-    //
-    // Explicit, never automatic: nothing a settings save does starts a process,
-    // and nothing a queued render can. Only this button, and only the explicit
-    // `action: "start"` verb behind it.
+    // Explicit, and for looking at it once: a request wakes the writer anyway.
     const serverRow = el("div", "h3e-writer-row");
-    const startBtn = button("Start writer", "Start the writer server and load "
-        + "the model. A 27B takes about 30 s. The card is unavailable until "
-        + "you stop it or queue a render.",
+    const startBtn = button("Start now", "Load the writer now instead of with your first message.",
         async () => {
-            // D1h: bank the path fields FIRST. Someone who typed a path and
-            // pressed Start in the same breath must not have to press Save in
-            // between, or the first press fails with "no binary found" on a
-            // machine where they can see the path they just typed.
-            if (await saveConn()) return serverAction("start");
-            say("could not save the settings, so the paths were not used",
-                "error");
+            // Bank the path fields first: someone who typed a path and pressed
+            // Start in the same breath must not have to press Save in between.
+            await saveConn();
             return serverAction("start");
         });
-    const stopBtn = button("Stop writer", "Stop the writer server and give "
-        + "the card back, straight away.", () => serverAction("stop"));
+    const stopBtn = button("Stop", "Close the writer and give the card back.", () => serverAction("stop"));
     serverRow.appendChild(startBtn);
     serverRow.appendChild(stopBtn);
     cog.appendChild(serverRow);
@@ -466,16 +385,85 @@ function writeThread(t) {
     }
     paintServer();
 
-    const connNote = el("div", "h3e-note h3e-note-hint");
-    connNote.textContent = "Settings are saved on this machine only — they are "
-        + "not part of the workflow, so a shared .json never points at your "
-        + "server.";
-    cog.appendChild(connNote);
+    const scribeSel = select([["", "the same writer"]],
+        "The Scribe (Standard tab) sends short questions, so a small fast writer suits it. "
+        + "Two writers on one graphics card take turns by themselves.");
+    scribeSel.addEventListener("change", async () => {
+        if (await postConn({ scribe_backend: scribeSel.value })) loadConn(false);
+    });
+    line("Scribe uses", scribeSel);
+
+    const applySel = select([
+        ["ask", "ask me first"], ["auto", "apply right away (Undo takes it back)"],
+    ], "What happens with changes the assistant proposes. Starting a render always asks.");
+    applySel.value = applyMode();
+    applySel.addEventListener("change", () => {
+        try { localStorage.setItem(MODE_KEY, applySel.value); } catch (_) { /* private window */ }
+    });
+    line("Changes", applySel);
+
+    const bridge = el("details", "h3e-cc-bridge");
+    bridge.appendChild(el("summary", null, "Connect another AI agent"));
+    bridge.appendChild(el("div", "h3e-note h3e-note-hint",
+        "Let an AI program on this computer see your film and work on it with you. It gets the same HTC knowledge, "
+        + "and what it proposes appears here as cards. It cannot change anything or start a render by itself."));
+    const bridgeBtn = button("Turn on", "Makes a private key for this computer.", () => bridgeSet(!bridgeKey));
+    const bridgeFor = select([
+        ["claude", "Claude Code"], ["codex", "Codex"], ["gemini", "Gemini CLI"], ["opencode", "OpenCode"],
+        ["other", "another MCP program"],
+    ], "Which program you want to connect.");
+    const copyBridgeBtn = button("Copy", "Copy this to the clipboard", async () => {
+        try {
+            await navigator.clipboard.writeText(bridgePre.value);
+            say("Copied. It contains your private key: do not post it.", "hint");
+        } catch (_) { bridgePre.select(); }
+    });
+    const bridgeRow = el("div", "h3e-writer-row");
+    bridgeRow.append(bridgeBtn, bridgeFor, copyBridgeBtn);
+    const bridgeHow = el("div", "h3e-note h3e-note-hint");
+    const bridgePre = el("textarea", "h3e-json");
+    bridgePre.readOnly = true;
+    bridgePre.rows = 5;
+    bridge.append(bridgeRow, bridgeHow, bridgePre);
+    cog.appendChild(bridge);
+    let bridgeKey = "";
+    function paintBridge() {
+        const on = Boolean(bridgeKey);
+        bridgeBtn.textContent = on ? "Turn off" : "Turn on";
+        for (const x of [bridgeFor, copyBridgeBtn, bridgeHow, bridgePre]) x.style.display = on ? "" : "none";
+        if (!on) { bridgePre.value = ""; return; }
+        const at = `${window.location.origin.replace("localhost", "127.0.0.1")}${AGENT}/mcp`;
+        const auth = { Authorization: `Bearer ${bridgeKey}` };
+        const json = (o) => JSON.stringify(o, null, 2);
+        const [how, text] = {
+            claude: ["Run this in a terminal:",
+                `claude mcp add --transport http htc ${at} --header "Authorization: Bearer ${bridgeKey}"`],
+            codex: ["Add this to config.toml in the .codex folder of your user folder:",
+                `[mcp_servers.htc]\nurl = "${at}"\nhttp_headers = { "Authorization" = "Bearer ${bridgeKey}" }`],
+            gemini: ["Add this to settings.json in the .gemini folder of your user folder:",
+                json({ mcpServers: { htc: { httpUrl: at, headers: auth } } })],
+            opencode: ["Add this to opencode.json:",
+                json({ mcp: { htc: { type: "remote", url: at, enabled: true, headers: auth } } })],
+            other: ["MCP over HTTP:", json({ url: at, headers: auth })],
+        }[bridgeFor.value];
+        bridgeHow.textContent = how;
+        bridgePre.value = text;
+    }
+    bridgeFor.addEventListener("change", paintBridge);
+    async function bridgeSet(on) {
+        try {
+            const j = await post(`${AGENT}/connect`, on == null ? {} : { on });
+            if (!j.ok) throw new Error(j.error);
+            bridgeKey = j.token || "";
+        } catch (e) { bridgeKey = ""; if (on != null) say(String(e.message || e), "error"); }
+        paintBridge();
+    }
+    bridge.addEventListener("toggle", () => { if (bridge.open) bridgeSet(null); });
+    paintBridge();
     body.appendChild(cog);
 
     /* -- state --------------------------------------------------------- */
     let busy = false;
-    let conn = null;
     // Bumped by every loadConn. A response that is no longer the current one
     // must not paint. Without it the winner is whichever request happens to
     // resolve LAST, and the backend dropdown fires two of these back to back
@@ -587,6 +575,7 @@ function writeThread(t) {
     }
 
     function showDraft(shotJson, refJson, resp) {
+        draftBtns.style.display = "";
         // `extra` carries what Accept may write beyond the two plan strings
         // (MV offset/song) plus advisory continuity/warnings for display/Edit.
         const cont = resp?.continuity || node.properties?.[CONTINUITY_PROP] || null;
@@ -734,7 +723,7 @@ function writeThread(t) {
         draftList.textContent = "";
     }
 
-    function acceptDraft() {
+    function acceptDraft({ stay = false } = {}) {
         if (!pending) return;
         const shot = pending.shot;
         const ref = pending.ref;
@@ -754,8 +743,10 @@ function writeThread(t) {
             }
         }
         discardDraft({ keepContinuity: true });
-        onWritten?.(shot, ref, ex);
-        say("Accepted. On the cards now.", "hint");
+        keepForUndo(["shot_plan", "ref_plan", "chains", "master_audio_file", "master_audio_start_s"]);
+        if (stay) onWritten?.(shot, ref, { ...ex, stay });
+        else onWritten?.(shot, ref, ex);
+        say("Accepted. On the cards now. Undo takes it back.", "hint");
     }
 
     function say(text, kind) {
@@ -767,36 +758,38 @@ function writeThread(t) {
 
     function setBusy(on) {
         busy = on;
-        go.disabled = on;
-        // Unloading mid-generation would evict the model answering the prompt.
-        freeBtn.disabled = on;
         acceptBtn.disabled = on;
         discardBtn.disabled = on;
-        go.textContent = on ? "Writing…" : "Write plan";
+        for (const b of stageRow.querySelectorAll("button")) b.disabled = on;
+        sendBtn.textContent = on ? "Stop" : "Send";
+    }
+
+    async function post(path, data) {
+        const r = await api.fetchApi(path, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data || {}),
+        });
+        return r.json();
     }
 
     async function freeVram() {
-        if (busy) return;
         freeBtn.disabled = true;
         freeBtn.textContent = "Freeing…";
+        parked = null;
         try {
-            const r = await fetch(UNLOAD_URL, { method: "POST" });
-            const j = await r.json();
+            if (busy) await stopAnswer();
+            const j = await post(UNLOAD_URL);
             // "Nothing was loaded" is a success with nothing to do, and saying
             // so beats a bare "done" that leaves the user wondering whether
             // the card is actually free.
-            say(!j.ok
-                ? (j.error || "could not reach the writer")
-                : j.unloaded
-                    ? `Freed ${j.unloaded} model(s): ${j.note}`
-                    : `Nothing to free — ${j.note}`,
-                j.ok ? "hint" : "error");
-            if (j.ok && j.unloaded) await loadConn(false);
+            say(!j.ok ? (j.error || "could not reach the writer")
+                : j.unloaded ? "The writer's memory is free. It wakes when you need it."
+                    : `Nothing to free: ${j.note}.`, j.ok ? "hint" : "error");
+            await loadConn(false);
         } catch (e) {
             say(String(e), "error");
         } finally {
             freeBtn.disabled = false;
-            freeBtn.textContent = "Free VRAM";
+            freeBtn.textContent = "Free GPU";
         }
     }
 
@@ -822,7 +815,8 @@ function writeThread(t) {
             return;
         }
         url.value = conn.server_url || "";
-        unload.checked = conn.keep_warm !== false;
+        currentConnMode = conn.conn_mode === "attach" ? "attach" : "spawn";
+        wakeSel.value = conn.unload_on_run === false ? "both" : (conn.wake_after_run ? "always" : "need");
         serverUp = Boolean(conn.running);
         paintServer();
 
@@ -838,32 +832,28 @@ function writeThread(t) {
             backend.appendChild(o);
         }
         backend.value = conn.backend || "lmstudio";
-          // D1h: which backends have a program this pack starts, and the paths
-          // saved for the one shown. Both come from the server, so adding a
-          // backend in llm.py does not mean remembering to hide a field here.
-          BACKEND_PROGRAMS = (conn.backends || [])
-              .filter((b) => b.program).map((b) => b.id);
-          const paths = (conn.server_paths || {})[backend.value] || {};
-          exeInput.value = paths.exe || "";
-          modelFileInput.value = paths.model_file || "";
-          const ctxVal = String(paths.ctx_size || conn.ctx_size || 65536);
-          if (!Array.from(ctxSel.options || ctxSel.children || []).some((o) => o.value === ctxVal)) {
-              const co = el("option", null, `${ctxVal} (custom)`);
-              co.value = ctxVal;
-              ctxSel.appendChild(co);
-          }
-          ctxSel.value = ctxVal;
-          // The search found a binary even though none was typed. Say so,
-          // because "the field is blank" reads as "nothing is configured" and
-          // the next question is always "where do I put it".
-          const found = paths.found_exe || "";
-          exeInput.title = exeInput.title
-              + (found ? `\n\nCurrently starting: ${found}` : "");
-          paintPathRows();
-        // The address placeholder follows the backend, because :1234 typed into
-        // a nInfer panel is the single most likely wrong thing here.
-        url.placeholder = HTC_STARTABLE.has(conn.backend)
-            ? "http://127.0.0.1:8080" : "http://127.0.0.1:1234";
+        scribeSel.textContent = "";
+        for (const b of [{ id: "", label: "the same writer" }, ...(conn.backends || [])]) {
+            if (b.id === conn.backend) continue;
+            const o = el("option", null, b.label);
+            o.value = b.id;
+            scribeSel.appendChild(o);
+        }
+        scribeSel.value = conn.scribe_backend === conn.backend ? "" : (conn.scribe_backend || "");
+        BACKEND_PROGRAMS = (conn.backends || [])
+            .filter((b) => b.program).map((b) => b.id);
+        const paths = (conn.server_paths || {})[backend.value] || {};
+        exeInput.value = paths.exe || "";
+        modelFileInput.value = paths.model_file || "";
+        const ctxVal = String(paths.ctx_size || conn.ctx_size || 65536);
+        if (!Array.from(ctxSel.options || ctxSel.children || []).some((o) => o.value === ctxVal)) {
+            const co = el("option", null, `${Math.round(Number(ctxVal) / 1024)}k`);
+            co.value = ctxVal;
+            ctxSel.appendChild(co);
+        }
+        ctxSel.value = ctxVal;
+        exeInput.placeholder = paths.found_exe || "the program to start";
+        paintPathRows();
 
         // Preselect the SAVED model rather than letting the list decide. If the
         // dropdown lands on option[0], the next Save quietly rewrites the
@@ -940,10 +930,15 @@ if (!list.length) {
         if (token !== connToken) return;
         badge.textContent = conn.online
             ? (conn.model || "no model") : "offline";
-        // Green when the server answers and nothing says its model is
-        // unloaded -- the promise Start makes ("Test turns green"), which
-        // nothing kept before. `any_loaded` is null on a server with no state
-        // route (nInfer): answering is all it can tell us, so that is green.
+        const who = conn.backend_label || "writer";
+        const online = (conn.backends || []).find((b) => b.id === conn.backend)?.local_vram === false;
+        const resting = conn.rendering && conn.same_gpu && conn.unload_on_run !== false;
+        connPill.textContent = resting ? "Writer: asleep during the render"
+            : conn.online ? `Writer: ${conn.model || who} is ready`
+            : online ? `Writer: ${who} ${conn.key_set ? "does not answer" : "needs an API key"}`
+                : conn.asleep || currentConnMode === "spawn" ? `Writer: ${who} is asleep, wakes when you write`
+                        : `Writer: ${who} is not running`;
+        connPill.classList.toggle("h3e-cc-on", Boolean(conn.online) && !resting);
         testBtn.classList.toggle("h3e-test-ok",
             Boolean(conn.online) && conn.any_loaded !== false);
         if (announce) {
@@ -954,12 +949,13 @@ if (!list.length) {
             // the Start button right here, and a person following the sentence
             // would go looking for a Developer tab that does not exist.
             const what = conn.backend_label
-                || (({ ninfer: "nInfer", basalt: "basalt" }[conn.backend] || "Local server"));
-            const how = HTC_STARTABLE.has(conn.backend)
-                ? `Press Start writer below.`
-                : `Start your local server and load a model.`;
+                || "The writer";
+            const how = online ? (conn.key_set ? "Check the key and your internet connection." : "Paste your API key and save it.")
+                : currentConnMode === "spawn" && backendNeedsProgram(conn.backend)
+                    ? "HTC starts it when you write, or press Start now."
+                    : "Start the program and load a model.";
             say(!conn.online
-                ? `No server at ${conn.server_url}. ${how}`
+                ? `${what} ${!online ? "is not running" : conn.key_set ? "does not answer" : "needs an API key"}. ${how}`
                 : conn.any_loaded === false
                     ? `Server is up, but none of its ${list.length} model(s) `
                       + `are loaded. Wait for ${what} to finish loading the `
@@ -1047,24 +1043,320 @@ if (!list.length) {
     }
 
     async function saveConn() {
-const patch = { server_url: url.value, keep_warm: unload.checked };
-          // Never post a blank model: the server skips blanks, but sending one
-          // at all invites the same overwrite bug from the other direction.
-          if (model.value) patch.model = model.value;
-          // D1h: the per-backend paths, but ONLY for a backend that has them.
-          // Posting empty strings for a backend with no program would write two
-          // blank keys into its settings entry on every Save, which is noise in
-          // a file people read when something goes wrong.
-          const here = backend.value;
-          if (here && BACKEND_PROGRAMS.includes(here)) {
-              const ctxNum = Number(ctxSel?.value) || 65536;
-              patch.ctx_size = ctxNum;
-              patch.servers = {
-                  [here]: { exe: exeInput.value.trim(), model_file: modelFileInput.value.trim(), ctx_size: ctxNum },
-              };
-          }
-          if (await postConn(patch)) await loadConn(false);
-      }
+        const here = backend.value;
+        const program = backendNeedsProgram(here);
+        const patch = {
+            server_url: url.value,
+            keep_warm: true,
+            unload_on_run: wakeSel.value !== "both",
+            wake_after_run: wakeSel.value === "always",
+        };
+        if (model.value) patch.model = model.value;
+        if (program) {
+            const ctx = Number(ctxSel.value) || 65536;
+            patch.conn_mode = currentConnMode;
+            patch.ctx_size = ctx;
+            patch.servers = {
+                [here]: { exe: exeInput.value.trim(), model_file: modelFileInput.value.trim(), ctx_size: ctx },
+            };
+        }
+        const ok = await postConn(patch);
+        if (ok) await loadConn(false);
+        return ok;
+    }
+
+    async function saveKey() {
+        try {
+            const j = await post(LLM_URL, { action: "key", backend: backend.value, key: keyInput.value });
+            if (!j.ok) throw new Error(j.error);
+            keyInput.value = "";
+            say(j.key_set ? "Key saved on this computer." : "Key removed.", "hint");
+            await loadConn(j.key_set);
+        } catch (e) { say(String(e.message || e), "error"); }
+    }
+
+    async function scanLocalPorts() {
+        scanBtn.disabled = true;
+        scanResults.style.display = "";
+        scanResults.textContent = "Looking…";
+        try {
+            const j = await (await api.fetchApi(LLM_SCAN_URL)).json();
+            const up = (j?.servers || []).filter((x) => x.up);
+            scanResults.textContent = up.length ? "" : "No writer program is running on this computer.";
+            for (const sv of up) {
+                const r = el("div", "h3e-writer-row");
+                r.appendChild(el("span", "h3e-cardbox-v", `${sv.name}${sv.model ? `: ${sv.model}` : ""}`));
+                r.appendChild(button("Use this", `Connect to ${sv.base_url}`, async () => {
+                    // It is already running, so it is the user's: HTC does not close it.
+                    if (await postConn({
+                        backend: sv.id, conn_mode: "attach", server_url: sv.base_url, ...(sv.model ? { model: sv.model } : {}),
+                    })) { scanResults.style.display = "none"; await loadConn(true); }
+                }));
+                scanResults.appendChild(r);
+            }
+        } catch (e) {
+            scanResults.textContent = `Could not look: ${e}`;
+        } finally {
+            scanBtn.disabled = false;
+        }
+    }
+
+    /* -- the assistant: what it is told, what its cards do ----------------- */
+
+    function applyMode() {
+        try { return localStorage.getItem(MODE_KEY) === "auto" ? "auto" : "ask"; } catch (_) { return "ask"; }
+    }
+
+    /** The nodes that feed this one's model, nearest first. */
+    function upstream() {
+        const out = [];
+        const seen = new Set([node]);
+        const walk = (n, depth) => {
+            for (const [i, inp] of (n?.inputs || []).entries()) {
+                if (inp?.type !== "MODEL" && !(n === node && ["CLIP", "VAE"].includes(inp?.type))) continue;
+                let from = null;
+                try { from = n.getInputNode?.(i); } catch (_) { /* a broken link */ }
+                if (!from || seen.has(from) || depth > 12) continue;
+                seen.add(from);
+                out.push(from);
+                walk(from, depth + 1);
+            }
+        };
+        walk(node, 0);
+        return out;
+    }
+    const isDials = (n) => (n.comfyClass || n.type) === "HTCSteeringDials";
+    const values = (n) => Object.fromEntries((n.widgets || [])
+        .filter((w) => w?.name && ["string", "number", "boolean"].includes(typeof w.value))
+        .map((w) => [w.name, w.value]));
+
+    function filmState() {
+        const up = upstream();
+        const dials = up.find(isDials);
+        const ctx = getContext?.() || {};
+        return {
+            node_id: String(node.id ?? ""), tab: ctx.tab || "", mode: ctx.mode || "", cached: Number(ctx.cached) || 0,
+            widgets: values(node), dials: dials ? values(dials) : null,
+            models: up.map((n) => {
+                const v = Object.entries(values(n)).filter(([k, x]) => (typeof x === "string"
+                    ? /\.(safetensors|gguf|sft|pt|bin)$/i.test(x) : /strength/i.test(k)));
+                return `${n.title || n.type}${v.length ? `: ${v.map(([k, x]) => (typeof x === "string" ? x : `${k} ${x}`)).join(", ")}` : ""}`;
+            }),
+        };
+    }
+
+    /* Undo restores exactly the widgets a change touched, so a setting the user
+     * turned by hand afterwards survives it. */
+    const undoStack = [];
+    function keepForUndo(names, target = node) {
+        undoStack.push({ target, was: names.map((n) => [n, widgetByName(target, n)?.value]).filter(([, v]) => v !== undefined) });
+        if (undoStack.length > 20) undoStack.shift();
+        undoBtn.disabled = false;
+    }
+    function setWidget(target, name, value) {
+        const w = widgetByName(target, name);
+        if (!w) return false;
+        w.value = value;
+        try { w.callback?.(w.value, target.graph?.canvas, target); } catch (_) { /* a callback of another pack */ }
+        target.setDirtyCanvas?.(true, true);
+        return true;
+    }
+    function undoLast() {
+        const last = undoStack.pop();
+        undoBtn.disabled = !undoStack.length;
+        if (!last) return;
+        for (const [n, v] of last.was) setWidget(last.target, n, v);
+        onChanged?.();
+        say("Taken back.", "hint");
+    }
+
+    /** Do what a card says. Returns "" or why it did not work. */
+    async function applyCard(card) {
+        if (card.kind === "settings") {
+            const missing = [];
+            const dials = upstream().find(isDials);
+            for (const [target, vals] of [[node, card.values || {}], [dials, card.dials || {}]]) {
+                const names = Object.keys(vals);
+                if (!names.length) continue;
+                const here = target ? names.filter((n) => widgetByName(target, n)) : [];
+                missing.push(...names.filter((n) => !here.includes(n)));
+                if (!here.length) continue;
+                keepForUndo(here, target);
+                for (const n of here) setWidget(target, n, vals[n]);
+            }
+            onChanged?.();
+            return missing.length ? `Not found on the node: ${missing.join(", ")}.` : "";
+        }
+        if (card.kind === "stage") {
+            if (card.shots) { hops.value = String(card.shots); remember(HOPS_PROP, hops.value); }
+            await sendCanned(card.stage, card.text, { quiet: true });
+            return "";
+        }
+        if (card.kind === "script") { showDraft(card.shot_plan, card.ref_plan, {}); return ""; }
+        if (card.kind === "scribe") { openStandard?.(card.text); return ""; }
+        if (card.kind === "fix") return (await openFix?.(card)) || "";
+        if (card.kind === "tab") { openTab?.(card.tab); return ""; }
+        if (card.kind === "free_gpu") { await freeVram(); return ""; }
+        if (card.kind === "queue") {
+            try { await app.queuePrompt(0, 1); } catch (e) { return `The render did not start: ${e?.message || e}`; }
+            return "";
+        }
+        return "This version of the panel cannot do that.";
+    }
+
+    const shown = (v) => (v === true ? "on" : v === false ? "off" : v == null || v === "" ? "empty" : String(v));
+    const CARD = {
+        settings: ["Settings", "Apply"], stage: ["Film writer", "Write it"], script: ["A script for you", "Show the draft"],
+        scribe: ["One finished prompt", "Open the Scribe"], fix: ["Fix a part", "Open it in the Timeline"],
+        tab: ["", ""], queue: ["Start the render", "Render now"], free_gpu: ["Free the graphics card", "Free it"],
+    };
+    // These change nothing the user would have to take back, so a single one is simply done.
+    const HARMLESS = new Set(["stage", "scribe", "fix", "tab", "free_gpu"]);
+
+    async function showCards(cards, { outside = false } = {}) {
+        if (!outside) cardList.textContent = "";
+        const auto = !outside && cards.length === 1 && HARMLESS.has(cards[0].kind);
+        for (const card of cards) {
+            const now = auto || (applyMode() === "auto" && ["settings", "tab"].includes(card.kind));
+            const why = now ? await applyCard(card) : null;
+            if (now && !why) {
+                if (card.kind === "settings") {
+                    say(`Done: ${card.lines.map((l) => `${labelFor(l)} ${shown(l.after)}`).join(", ")}. Undo takes it back.`
+                        + (card.warnings || []).map((w) => `\n• ${w}`).join(""), "hint");
+                }
+                continue;
+            }
+            const [title, label] = CARD[card.kind] || ["Change", "Apply"];
+            const box = el("div", "h3e-cardbox h3e-cardbox-edit");
+            const head = el("div", "h3e-cardbox-head");
+            head.appendChild(el("span", "h3e-title", card.kind === "tab" ? `Open ${card.label}` : title));
+            const b = el("div", "h3e-cardbox-body");
+            for (const l of card.lines || []) {
+                const r = el("div", "h3e-cardbox-row");
+                r.append(el("span", "h3e-cardbox-k", labelFor(l)),
+                    el("span", "h3e-cardbox-v", `${shown(l.before)} → ${shown(l.after)}`));
+                b.appendChild(r);
+            }
+            if (card.kind === "fix") b.appendChild(el("div", "h3e-cardbox-row", `shot ${card.shot}, ${card.from_s} to ${card.to_s} s`));
+            if (card.text) b.appendChild(el("div", "h3e-draft-beat", card.text));
+            for (const w of card.warnings || []) b.appendChild(el("div", "h3e-draft-warn", `⚠ ${w}`));
+            const err = el("div", "h3e-draft-warn", why || "");
+            const acts = el("div", "h3e-writer-row");
+            acts.append(button(card.kind === "tab" ? "Open" : label, title || "Open this tab", async () => {
+                const bad = await applyCard(card);
+                if (bad) { err.textContent = bad; return; }
+                box.remove();
+                if (card.kind === "settings") say("Applied. Undo takes it back.", "hint");
+                if (card.kind === "queue") say("The render is in the queue.", "hint");
+            }), button("Dismiss", "Leave everything as it is", () => box.remove()));
+            box.append(head, b, err, acts);
+            cardList.appendChild(box);
+        }
+        scrollerToEnd();
+    }
+
+    /* -- one answer at a time, and none that fights a render --------------- */
+
+    let turn = null;        // {id, stop} while something is answering
+    let parked = null;      // what to send again when the render is done
+    async function answer(path, data) {
+        const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+        turn = { id };
+        try { return await post(path, { ...data, turn: id }); } finally { turn = null; }
+    }
+    async function stopAnswer() {
+        const id = turn?.id;
+        if (!id) return;
+        try { await post(`${AGENT}/stop`, { turn: id }); } catch (_) { /* it ended by itself */ }
+    }
+    /** The render has the card: keep the message and send it afterwards. */
+    function park(again) {
+        parked = again;
+        loadConn(false);
+        say("A render is running, so the writer sleeps. Your message is sent when the render is done. "
+            + "Settings like “8 steps” work right now.", "hint");
+        status.appendChild(button("Don't wait", "Drop this message", () => { parked = null; say(""); }));
+    }
+
+    async function ask(text, { again = false } = {}) {
+        const msg = String(text || "").trim();
+        if (!msg || busy) return;
+        const before = readThread();
+        if (!again) {
+            chat.value = "";
+            remember(BRIEF_PROP, "");
+            addTurn("user", msg);
+        } else if (before.length && before[before.length - 1].role === "user") before.pop();
+        cardList.textContent = "";
+        setBusy(true);
+        say(conn && !conn.online && conn.same_gpu ? "Waking the writer…" : "Thinking…", "hint");
+        let out = null;
+        try {
+            out = await answer(`${AGENT}/chat`, { text: msg, state: filmState(), thread: before });
+        } catch (e) { out = { ok: false, error: String(e) }; }
+        setBusy(false);
+        if (out.waiting) { park(() => ask(msg, { again: true })); return; }
+        if (!out.ok) {
+            say(out.error || "The writer did not answer.", out.error === "Stopped." ? "hint" : "error");
+            loadConn(false);
+            return;
+        }
+        say("");
+        if (out.reply) addTurn("assistant", out.reply);
+        if (!conn?.online) loadConn(false);
+        await showCards(out.cards || []);
+    }
+
+    const LOOKING = { guide: "Reading the manual", setting: "Looking up settings", shot: "Reading the shot",
+        refs: "Looking at your references", last_run: "Checking the last render" };
+    const offs = [];
+    const listen = (name, fn) => {
+        api.addEventListener(name, fn);
+        offs.push(() => api.removeEventListener(name, fn));
+    };
+    // The panel can be built twice for one node (undo, paste, a reloaded graph).
+    node.htcWriterOff?.();
+    node.htcWriterOff = () => { for (const off of offs.splice(0)) off(); };
+    const removed = node.onRemoved;
+    node.onRemoved = function onRemoved(...a) { node.htcWriterOff?.(); return removed?.apply(this, a); };
+
+    listen("htc_agent_step", ({ detail: d }) => {
+        if (d?.turn && d.turn === turn?.id) say(`${LOOKING[d.kind] || "Looking"}${d.query ? `: ${d.query}` : ""}…`, "hint");
+    });
+    const mine = (id) => !id || String(id) === String(node.id);
+    listen("htc_agent_ask", ({ detail: d }) => {
+        if (!mine(d?.node_id)) return;
+        // Several HTC nodes and no name given: the one on screen answers first.
+        setTimeout(() => post(`${AGENT}/state`, { ask: d.ask, state: filmState() }).catch(() => {}),
+            d.node_id || root.offsetParent ? 0 : 500);
+    });
+    listen("htc_agent_cards", ({ detail: d }) => {
+        if (!d?.node_id || !mine(d.node_id)) return;
+        if (d.note) addTurn("assistant", d.note);
+        showCards(d.cards || [], { outside: true });
+    });
+    let rendering = false;
+    listen("status", ({ detail: d }) => {
+        const left = Number((d?.exec_info || d?.status?.exec_info)?.queue_remaining);
+        if (!Number.isFinite(left)) return;
+        const done = rendering && left === 0;
+        const began = !rendering && left > 0;
+        rendering = left > 0;
+        if (began && root.offsetParent) setTimeout(() => loadConn(false), 1500);
+        if (!done) return;
+        // Between two queued films the count can touch zero.
+        setTimeout(async () => {
+            if (rendering) return;
+            if (parked) { const go = parked; parked = null; go(); return; }
+            const watching = root.offsetParent && !document.hidden;
+            if (!watching && !conn?.wake_after_run) return;
+            await loadConn(false);
+            if (!conn?.asleep || rendering) return;
+            connPill.textContent = "Writer: waking up…";
+            try { await post(LLM_URL, { action: "wake" }); } catch (_) { /* the next message tries again */ }
+            loadConn(false);
+        }, 4000);
+    });
 
     function railRefs() {
         const plan = parseRefPlan(widgetByName(node, "ref_plan")?.value);
@@ -1102,8 +1394,7 @@ const patch = { server_url: url.value, keep_warm: unload.checked };
 
     function scenePrompt(canned) {
         const fromChat = String(chat.value || "").trim();
-        const fromBrief = String(brief.value || "").trim();
-        const userText = fromChat || fromBrief;
+        const userText = fromChat;
         if (!userText) return canned;
         if (!canned || userText.toLowerCase() === canned.toLowerCase()) return userText;
         return `${userText}\n\n(${canned})`;
@@ -1114,27 +1405,21 @@ const patch = { server_url: url.value, keep_warm: unload.checked };
         await sendCanned("develop", scenePrompt("propose the film, then write the beats for it"));
     }
 
-    // The one call every stage button and every free-text line goes through.
-    // Free text goes to `develop`, which is the route's own else-branch and the
-    // stage that writes beats. It used to send "chat", on the theory that the
-    // model would work out what was asked for -- but there has never been a
-    // `chat` stage, so every plain sentence died on
-    // `unknown stage 'chat': propose, develop, edit, song` before reaching the
-    // model at all. Typing "a dynamic fight scene" is the most ordinary thing
-    // this box is for, and it was the one input that could not be sent.
+    // The one call every stage button goes through.
+    // `quiet`: the assistant hands over a film idea the thread already shows.
     async function sendCanned(stage, text, extra) {
         if (busy) return;
-        const msg = String(text || "").trim() || String(brief.value || "").trim();
-        if (!msg) return;
+        const msg = String(text || "").trim();
+        if (!msg) { say("Write in the box what you want first.", "hint"); return; }
         setBusy(true);
-        chat.value = "";
-        addTurn("user", msg);
-        say("Thinking… this can take a minute on a large model.", "hint");
+        if (!extra?.quiet) {
+            chat.value = "";
+            remember(BRIEF_PROP, "");
+            addTurn("user", msg);
+        }
+        say(stage === "song" ? "Measuring the song…" : "Writing… a large model can take a minute.", "hint");
         try {
-            const r = await fetch(PLAN_URL, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+            const j = await answer(PLAN_URL, {
                     stage: stage || "develop",
                     brief: msg,
                     // The song comes off the node, not from a field the user
@@ -1159,9 +1444,12 @@ const patch = { server_url: url.value, keep_warm: unload.checked };
                     // The solved layout, when there is one. Code owns the
                     // structure; this only tells the writer what it is filling.
                     ...(extra && extra.skeleton ? { skeleton: extra.skeleton } : {}),
-                }),
             });
-            const j = await r.json();
+            if (j.waiting) {
+                park(() => sendCanned(stage, msg, { ...extra, quiet: true }));
+                return;
+            }
+            say("");
             const note = (j.note || j.warnings || []).join?.("\n")
                 || (j.warnings || []).join("\n");
             if (j.song) {
@@ -1226,6 +1514,7 @@ const patch = { server_url: url.value, keep_warm: unload.checked };
         box.appendChild(bodyEl);
         const acts = el("div", "h3e-writer-row");
         box.appendChild(acts);
+        draftBtns.style.display = "none";      // this card brings its own buttons
         draft.style.display = "";
         draftList.textContent = "";
         draftList.appendChild(box);
@@ -1497,15 +1786,10 @@ const patch = { server_url: url.value, keep_warm: unload.checked };
 c.acts.appendChild(button("Accept edit",
               "Put these shots on the cards. Every other shot is untouched.",
               () => {
-                  // showDraft RENDERS INTO draftList, so the two lines that
-                  // used to follow this call wiped the edit on its way in --
-                  // the button accepted a draft nobody could see. Showing it
-                  // is the last thing that happens, and the draft panel's own
-                  // Accept is what writes the cards.
-                  draft.style.display = "block";
+                  // The card already shows before and after, so this is the last
+                  // press: a second Accept under it read as a second question.
                   showDraft(j.shot_plan || "", j.ref_plan || "", j);
-                  say("Edit ready. Review it, then Accept in the panel.",
-                      "hint");
+                  acceptDraft({ stay: true });
               }));
         c.acts.appendChild(button("Discard", "Keep the cards as they are",
             () => { draft.style.display = "none"; draftList.textContent = ""; }));

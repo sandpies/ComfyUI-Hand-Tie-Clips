@@ -222,7 +222,7 @@ export function createStandardWriter(node, { onWritten, onOpenSwap } = {}) {
         status.textContent = text || "";
     }
 
-    import("./sandtie_ui.js").then((mod) => {
+    const mounted = import("./sandtie_ui.js").then((mod) => {
         if (typeof mod?.mountSandTieInStandard === "function") {
             personal = mod.mountSandTieInStandard(node, {
                 body,
@@ -318,6 +318,24 @@ export function createStandardWriter(node, { onWritten, onOpenSwap } = {}) {
             busy = false;
             syncButtons();
         }
+    }
+
+    /** Plan a clip from text handed over by another panel. Resolves false when it was refused. */
+    async function start(text) {
+        const wanted = String(text ?? "").trim();
+        if (!wanted) {
+            say("Describe the clip first, then press Plan.", "hint");
+            return false;
+        }
+        await mounted;
+        if (busy) {
+            say("The writer is still busy with the last request. Try again when it is done.", "hint");
+            return false;
+        }
+        brief.value = wanted;
+        saveDraft();
+        await run("plan");
+        return true;
     }
 
     function clearStaleSwap() {
@@ -425,5 +443,5 @@ export function createStandardWriter(node, { onWritten, onOpenSwap } = {}) {
     });
 
     render();
-    return { root, render };
+    return { root, render, start };
 }

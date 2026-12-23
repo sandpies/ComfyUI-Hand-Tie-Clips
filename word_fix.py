@@ -26,10 +26,13 @@ _SAYS = re.compile(r"(?:\b(?:and|then)\s+)?(?:\b\w+ly\s+)?\b(?:says?|said|asks?|
                    r"whispers?|shouts?|speaks?|tells?\s+\w+)\b(?:\s+\w+ly)?\s*[,:]?\s*$", re.I)
 
 
+_SHORT = re.compile(r'"[^"\n]?"|\u201c[^\u201d\n]?\u201d')     # "I", or nothing between the marks
+
+
 def quoted(change):
     """(the words in quotes or None, what is said around them)."""
     text = " ".join(str(change or "").split())
-    spans = _take.line_spans(text)
+    spans = _take.line_spans(text) or [m.span() for m in _SHORT.finditer(text)]
     if not spans:
         return None, text
     said = " ".join(_inner(text[a:b])[1] for a, b in spans)
