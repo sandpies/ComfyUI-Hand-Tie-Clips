@@ -39,6 +39,7 @@ const DOCK_PROP = "h3_r2_dock"; // "node" | "dock" | "overlay"
 const DOCK_H_PROP = "h3_r2_dock_h";
 const SHOT_PROP = "h3_r2_shot";
 const SETUP_CLOSED_PROP = "h3_setup_closed";
+const STARTER_PROP = "h3_starter";   // set in the shipped Starter file only
 const SETUP_SPEED_PROP = "h3_setup_speed";   // a speed card was pressed
 const STYLE_ID = "h3r2-style";
 
@@ -331,8 +332,8 @@ export function mountR2(node) {
     };
     const fastCard = setupCard("Fast: 8 steps",
         "For a turbo model or a Turbo LoRA. Sets steps to 8, nothing else.", () => setSpeed(8));
-    const slowCard = setupCard("Careful: 14 steps",
-        "For a model without turbo. Slower, and speech comes out better. Sets steps to 14, nothing else.", () => setSpeed(14));
+    const slowCard = setupCard("Careful: 20 steps",
+        "For a model without turbo. Slower, and speech comes out better. Sets steps to 20, nothing else.", () => setSpeed(20));
     const isDry = () => !["off", "false", ""].includes(String(widgetByName(node, "dry_run")?.value ?? "").toLowerCase());
     const dryCard = setupCard("Read the prompts first",
         "Run writes the prompt of every shot and makes no video. Sets dry run on; press again to turn it off.",
@@ -372,8 +373,8 @@ export function mountR2(node) {
         const steps = Number(widgetByName(node, "steps")?.value);
         const list = shots();
         const refs = (syncRefPlanIfChanged()?.refs || []).length;
-        // 14 is what a new node ships: it counts once the user said so, or already works with it
-        const speed = steps !== Number(defaultOf(node, "steps") ?? 14) || Boolean(node.properties[SETUP_SPEED_PROP])
+        // 20 is what a new node ships: it counts once the user said so, or already works with it
+        const speed = steps !== Number(defaultOf(node, "steps") ?? 20) || Boolean(node.properties[SETUP_SPEED_PROP])
             || Boolean(timelineRec(node));
         const story = list.length > 0 || Boolean(typedPrompt());
         const media = mediaCount(node);
@@ -390,8 +391,8 @@ export function mountR2(node) {
             return c;
         }));
 
-        const picked = speed && (steps === 8 ? fastCard : steps === 14 ? slowCard : null);
-        for (const [c, label] of [[fastCard, "Use 8 steps"], [slowCard, "Use 14 steps"]]) {
+        const picked = speed && (steps === 8 ? fastCard : steps === 20 ? slowCard : null);
+        for (const [c, label] of [[fastCard, "Use 8 steps"], [slowCard, "Use 20 steps"]]) {
             c.card.classList.toggle("on", c === picked);
             c.btn.textContent = c === picked ? "\u2713 chosen" : label;
         }
@@ -401,14 +402,17 @@ export function mountR2(node) {
 
         const ready = speed && story;
         for (const b of setupPills) {
-            b.textContent = ready ? "\u2713 Ready" : `Setup ${Number(speed) + Number(story)} of 2`;
+            b.textContent = ready ? "Setup \u2713" : `Setup ${Number(speed) + Number(story)} of 2`;
             b.classList.toggle("is-ready", ready);
         }
     }
 
+    /** The shipped Starter has example shots in it, and is where a newcomer begins. */
+    const isStarter = () => Boolean(node.properties[STARTER_PROP]) && !timelineRec(node);
+
     /** Open or close by itself: only while the user has not touched it. */
     function autoSetup() {
-        if (!setupPinned) setupPane.hidden = !isFresh() || Boolean(node.properties[SETUP_CLOSED_PROP]);
+        if (!setupPinned) setupPane.hidden = !(isFresh() || isStarter()) || Boolean(node.properties[SETUP_CLOSED_PROP]);
         syncSetup();
     }
 

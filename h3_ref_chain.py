@@ -13703,10 +13703,10 @@ class HandTieClips(io.ComfyNode, _HandTieClipsImpl):
                 ),
                 io.Int.Input(
                     'steps',
-                    default=14,
+                    default=20,
                     min=1,
                     max=50,
-                    tooltip="Sampling steps per hop. A shot can set its own. 8 for a turbo LoRA; more "
+                    tooltip="Sampling steps per hop. A shot can set its own. 8 with turbo, 20 without; more "
                      "steps mostly improve generated speech.",
                 ),
                 io.Combo.Input(

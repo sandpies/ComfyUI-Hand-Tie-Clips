@@ -23,7 +23,8 @@ Saved workflows load as before. Restart ComfyUI and hard-refresh the browser aft
 - **Connect another AI agent** on the same computer (MCP). Off until you turn it on.
 
 ### New look
-- Five workspaces instead of a long row of tabs, four themes, and a short setup guide on a new node.
+- Five workspaces instead of a long row of tabs, four themes, and a short setup guide on a new node and in the Starter (the Setup button at the top opens it any time).
+- A new node starts at 20 steps (was 14), the right number for a model without turbo. Turbo stays at 8. Saved workflows keep their own number.
 
 ### Sand Tie
 - **People can talk through a join.** Lines are spread over the hops so speech runs across the seams;

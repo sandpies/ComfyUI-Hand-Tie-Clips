@@ -41,7 +41,7 @@ An assistant that knows the node · shot cards · reference rail · lossless per
 | **Fix one second, keep the rest** | **Fix a part** redraws a small stretch of a finished shot, and can change a spoken word: put the new words in quotes. Now on Sand Tie films too. |
 | **People talk through the joins** | On `sand_tie`, a conversation runs across hops without a pause at every seam. |
 | **One graphics card is enough** | A writer on your computer sleeps while a film renders and wakes when you need it. |
-| **A new look** | Five workspaces, four themes, and a short setup guide on a new node. |
+| **A new look** | Five workspaces, four themes, and a short setup guide on a new node and in the Starter. |
 
 <div align="center">
   <p><strong>Fix a part: one word changed, <em>watch</em> to <em>locket</em>. The picture is untouched</strong></p>

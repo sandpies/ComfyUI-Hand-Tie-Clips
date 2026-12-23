@@ -762,7 +762,7 @@ full run.
 lever rather than a speed one — measured at ~42 s/hop against ~45 s/hop at 7
 steps, so if you already render at 448p and 6–8 steps it saves almost nothing
 and `dry_run` is the fast button. Draft earns its place when your final is
-genuinely heavier, 768p at 14 steps.
+genuinely heavier, 768p at 20 steps.
 
 `contact_sheet=on` adds an image on the fourth output: one row per hop, that
 hop's first and last **delivered** frame side by side, its beat, its directives,
