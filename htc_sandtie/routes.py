@@ -63,6 +63,26 @@ def _build_ref_thumb(src_path: str, width: int = 128) -> str | None:
 _WAKE_LOCKS: dict = {}
 
 
+async def _start_own(_llm) -> tuple[bool, str]:
+    """The user's own basalt, started the way they start it. It stays up afterwards."""
+    loop = asyncio.get_running_loop()
+    lock = _WAKE_LOCKS.setdefault(loop, asyncio.Lock())
+    async with lock:                    # the tab opening and a message can ask together
+        if await _llm.server_running_async("basalt_own"):
+            return True, "running"
+        proc, why = await loop.run_in_executor(None, _llm.start_own)
+        if proc is None:
+            return False, why
+        for _ in range(60):
+            await asyncio.sleep(0.5)
+            if await _llm.server_running_async("basalt_own"):
+                return True, "started your basalt server"
+            if proc.poll() is not None:
+                said = _llm.own_last_words()
+                return False, "Your basalt server closed right after starting" + (f": {said}" if said else ".")
+        return False, "Your basalt server did not answer within 30 s after starting."
+
+
 async def ensure_writer_ready(_llm, auto_wake: bool = True) -> tuple[bool, str]:
     conn = _llm.load_conn()
     backend = _llm.backend_name(conn.get("backend"))
@@ -74,6 +94,8 @@ async def ensure_writer_ready(_llm, auto_wake: bool = True) -> tuple[bool, str]:
         return False, f"{_llm.active_label()} did not answer. Check the key and your connection."
     if _llm.render_blocks(backend):
         return False, _llm.RENDER_BUSY
+    if backend == "basalt_own" and auto_wake:
+        return await _start_own(_llm)
     if _llm._effective_conn_mode(None, backend) == "attach" or not auto_wake:
         return False, f"{_llm.active_label()} is not running. Start it, then try again."
     lbl = (_llm.backend_spec(backend)["label"] if hasattr(_llm, "backend_spec")

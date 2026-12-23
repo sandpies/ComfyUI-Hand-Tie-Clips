@@ -955,8 +955,14 @@ def _register_llm_routes(instance, web):
             conn_mode = _llm._effective_conn_mode(None, backend)
             clamp_max = (conn_mode == "spawn")
             found = await _llm.models(conn["server_url"])
+            starts_own = False
+            if backend == "basalt_own":
+                import asyncio
+                starts_own = await asyncio.get_running_loop().run_in_executor(
+                    None, _llm.remember_own if found else (lambda: bool(_llm.own_command())))
             return web.json_response({
                 "ok": True,
+                "starts_own": bool(starts_own),
                 "server_url": conn["server_url"],
                 # The saved model goes back with the list so the panel can
                 # PRESELECT it. Without this the dropdown lands on option[0]

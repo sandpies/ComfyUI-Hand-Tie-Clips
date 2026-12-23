@@ -793,6 +793,22 @@ function writeThread(t) {
         }
     }
 
+    // The user's own basalt is started when this tab is looked at: it stays off the
+    // graphics card until a message needs it, so being ready costs nothing.
+    let ownTried = 0;
+    function startOwn(announce) {
+        if (conn?.backend !== "basalt_own" || conn.online || !conn.starts_own || conn.rendering
+            || !root.offsetParent || Date.now() - ownTried < 45000) return false;
+        ownTried = Date.now();
+        connPill.textContent = "Writer: starting your basalt server…";
+        if (announce) say("Starting your basalt server…", "hint");
+        post(LLM_URL, { action: "wake" })
+            .then((j) => { if (!j?.ok) say(j?.error || "Your basalt server did not start.", "error"); return j?.ok; })
+            .catch(() => false)
+            .then((ok) => { if (ok) loadConn(announce); });
+        return true;
+    }
+
     async function loadConn(announce) {
         const token = ++connToken;
         let payload = null;
@@ -936,9 +952,10 @@ if (!list.length) {
         connPill.textContent = resting ? "Writer: asleep during the render"
             : conn.online ? `Writer: ${conn.model || who} is ready`
             : online ? `Writer: ${who} ${conn.key_set ? "does not answer" : "needs an API key"}`
-                : conn.asleep || currentConnMode === "spawn" ? `Writer: ${who} is asleep, wakes when you write`
+                : conn.asleep || conn.starts_own || currentConnMode === "spawn" ? `Writer: ${who} is asleep, wakes when you write`
                         : `Writer: ${who} is not running`;
         connPill.classList.toggle("h3e-cc-on", Boolean(conn.online) && !resting);
+        if (startOwn(announce)) return;
         testBtn.classList.toggle("h3e-test-ok",
             Boolean(conn.online) && conn.any_loaded !== false);
         if (announce) {
@@ -953,6 +970,8 @@ if (!list.length) {
             const how = online ? (conn.key_set ? "Check the key and your internet connection." : "Paste your API key and save it.")
                 : currentConnMode === "spawn" && backendNeedsProgram(conn.backend)
                     ? "HTC starts it when you write, or press Start now."
+                    : conn.backend === "basalt_own"
+                    ? "Start it once yourself and press Test; HTC remembers how and starts it from then on."
                     : "Start the program and load a model.";
             say(!conn.online
                 ? `${what} ${!online ? "is not running" : conn.key_set ? "does not answer" : "needs an API key"}. ${how}`

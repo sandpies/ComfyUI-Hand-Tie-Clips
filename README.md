@@ -106,7 +106,7 @@ The **Write** tab talks to an AI writer of your choice, picked under **Setup**:
 
 **One graphics card is enough.** A writer on your computer sleeps while a film renders and wakes when you need it. A message sent during a render is answered when the render is done. Quick commands ("8 steps", "render", "open timeline") work at any moment, without a writer. **Free GPU** puts it to sleep at once.
 
-**Two writers:** the Scribe can use its own small, fast writer while the control centre uses a big one. They take turns on the card. A server you started yourself is never closed.
+**Two writers:** the Scribe can use its own small, fast writer while the control centre uses a big one. They take turns on the card. Your own basalt server is never closed; HTC remembers how you start it, and starts it the same way when you open Write.
 
 **Your own AI agent** (Claude Code, Codex, Gemini CLI, OpenCode or any MCP program on the same computer) can join: **Setup > Connect another AI agent**. It sees your film and gets the same HTC knowledge. What it proposes appears as cards; it cannot change anything or start a render by itself.
 

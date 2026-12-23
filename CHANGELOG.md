@@ -17,8 +17,9 @@ Saved workflows load as before. Restart ComfyUI and hard-refresh the browser aft
   **Free GPU** and **Stop** work at any moment.
 - **Online writers.** OpenAI-compatible services and Claude, with an API key kept only on your computer.
 - **Separate writer for the Scribe**, taking turns on the card with the main one.
-- **Your own basalt server** is a choice of its own. HTC asks it to unload before a render and never
-  closes it, even when it runs from the same folder as the one HTC starts.
+- **Your own basalt server** is a choice of its own. Run it once and HTC remembers how you start it;
+  after that, opening Write starts it (no graphics memory until you send something). HTC asks it to
+  unload before a render and never closes it, even when it runs from the same folder as the one HTC starts.
 - **Connect another AI agent** on the same computer (MCP). Off until you turn it on.
 
 ### New look

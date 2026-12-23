@@ -120,8 +120,8 @@ BACKENDS = {
         "default_api_key_ref": "",
     },
     # Attach-first local inference servers (user-owned launch flags & ctx).
-    # The user's own basalt, beside the one this pack starts. It is never
-    # started or ended from here, only asked to unload its model.
+    # The user's own basalt, beside the one this pack starts. Started the way the
+    # user starts it (see start_own), asked to unload its model, never ended.
     "basalt_own": {
         "label": "basalt (my own server)",
         "default_base": "http://127.0.0.1:8081",
@@ -437,6 +437,119 @@ def _basalt_procs(root):
         if not above & others:
             out.append((int(p.info["pid"]), role))
     return out
+
+
+OWN_FILE = "htc_own_server.json"
+
+
+def _own_path():
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), OWN_FILE)
+
+
+def _own_port():
+    from urllib.parse import urlsplit
+    base = normalise_base((CONN.get("servers") or {}).get("basalt_own", {}).get("server_url")
+                          or backend_spec("basalt_own")["default_base"]) or ""
+    if not base or not shares_this_gpu(base):
+        return ""
+    try:
+        return str(urlsplit(base).port or "")
+    except ValueError:
+        return ""
+
+
+def _own_command_ok(argv, port):
+    """Only a basalt server that is really on this disk, on the address in use."""
+    if not (isinstance(argv, list) and len(argv) > 3 and all(isinstance(a, str) for a in argv)):
+        return False
+    after = dict(zip(argv, argv[1:]))
+    return (argv[1:3] == ["-m", "serve.server"] and after.get("--port", "8080") == port
+            and os.path.basename(argv[0]).lower().startswith("python") and os.path.isfile(argv[0])
+            and os.path.basename(after.get("--engine-bin", "")).lower() in ("basalt.exe", "basalt")
+            and os.path.isfile(after.get("--engine-bin", "")))
+
+
+def remember_own():
+    """The user's own basalt is up: keep how it was started, so it can be started
+    the same way next time. Read from the running process, never from a request:
+    a saved command that a web page could write would be a way in."""
+    port = _own_port()
+    if not port:
+        return False
+    try:
+        import psutil
+    except Exception:
+        return False
+    found = {}
+    for p in psutil.process_iter(["pid", "name"]):
+        try:
+            if "python" in (p.info.get("name") or "").lower():
+                argv = p.cmdline()
+                if _own_command_ok(argv, port):
+                    found[p.pid] = (p.ppid(), argv)
+        except Exception:
+            continue
+    # a venv's python starts the real one with the same line: the outer one is the launcher
+    top = next((a for up, a in found.values() if up not in found), None)
+    if not top:
+        return False
+    try:
+        with open(_own_path(), encoding="utf-8") as fh:
+            if json.load(fh).get("argv") == top:
+                return True
+    except (OSError, ValueError, AttributeError):
+        pass
+    try:
+        with open(_own_path(), "w", encoding="utf-8") as fh:
+            json.dump({"argv": top}, fh, indent=1)
+    except OSError:
+        return False
+    print(f"[{TAG}] remembered how your basalt server is started; HTC can start it from now on", flush=True)
+    return True
+
+
+def own_command():
+    """The remembered start line, or None."""
+    try:
+        with open(_own_path(), encoding="utf-8") as fh:
+            argv = json.load(fh).get("argv")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return argv if _own_command_ok(argv, _own_port()) else None
+
+
+def start_own():
+    """Start the user's own basalt as they do. -> (process, "") or (None, why)."""
+    import subprocess
+    argv = own_command()
+    if not argv:
+        return None, ("basalt (my own server) is not running. Start it once yourself; "
+                      "HTC remembers how and starts it from then on.")
+    if "--lazy" not in argv:
+        argv = argv + ["--lazy"]          # up, but off the graphics card until a message needs it
+    engine = argv[argv.index("--engine-bin") + 1]
+    log = os.path.join(os.path.dirname(engine), f"server-{_own_port()}")
+    try:
+        with open(log + ".out", "ab") as out, open(log + ".err", "wb") as err:
+            p = subprocess.Popen(argv, cwd=os.path.dirname(os.path.dirname(engine)),  # noqa: S603
+                                 stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError as exc:
+        return None, f"basalt could not be started: {exc}"
+    print(f"[{TAG}] started your basalt server on port {_own_port()} (it takes no graphics memory yet)", flush=True)
+    return p, ""
+
+
+def own_last_words():
+    argv = own_command() or []
+    try:
+        engine = argv[argv.index("--engine-bin") + 1]
+        with open(os.path.join(os.path.dirname(engine), f"server-{_own_port()}.err"), encoding="utf-8",
+                  errors="replace") as fh:
+            lines = [x.strip() for x in fh.read()[-4000:].splitlines() if x.strip()]
+        return lines[-1][:240] if lines else ""
+    except (ValueError, OSError):
+        return ""
 
 
 def _stop_basalt():
