@@ -82,6 +82,7 @@ from . import ht_v2 as _htv2
 from . import hop_fix as _hop_fix
 from . import store as _store
 from . import cond_store as _cond_store
+from . import sound_draft as _sound_draft
 from . import media as _media
 from . import tone as _tone
 from . import sheet as _sheet
@@ -3056,6 +3057,70 @@ def _splice_locked_audio(latent, z_audio, carry=None, carry_frames=0, hop_frames
                 f"{TAG}: the sound lock could not AND with the existing noise "
                 f"mask ({e}).") from e
     out["noise_mask"] = nt.NestedTensor((vmask, amask))
+    return out
+
+
+def _with_audio(latent, z_audio):
+    """`latent` with exactly this audio latent; everything else as it is."""
+    parts = _latents.from_dict(latent)
+    z = z_audio.to(device=parts[1].device, dtype=parts[1].dtype)
+    if tuple(z.shape) != tuple(parts[1].shape):
+        raise RuntimeError(f"{TAG}: the drafted sound {tuple(z.shape)} does not fit this hop's "
+                           f"{tuple(parts[1].shape)}")
+    out = dict(latent)
+    out["samples"] = _latents.rebuild(latent["samples"], [parts[0], z.clone()] + list(parts[2:]))
+    return out
+
+
+def _hold_drafted_sound(latent, z_audio):
+    """The hop's latent with the drafted sound in it, held through sampling; frames already
+    held from the hop before stay held. -> (latent, the mask with only the sound held)."""
+    import comfy.nested_tensor as nt  # noqa: PLC0415
+    held = latent.get("noise_mask")
+    out = _splice_locked_audio(_with_audio(latent, z_audio), z_audio)
+    sound_only = out["noise_mask"]
+    if held is not None:
+        v, a = list(sound_only.unbind())[:2]
+        hv = list(held.unbind())[0].to(device=v.device, dtype=v.dtype)
+        out["noise_mask"] = nt.NestedTensor((v * hv, a))
+    return out, sound_only
+
+
+def _sound_draft_hop(plain, cond, *, frames, seed, sampler, sigmas, overlap_n, audio_ctx,
+                     before=None, before_audio=None):
+    """One hop drawn small by the plain model -> its joint latent on the CPU.
+    `before`: the small latent of the hop it continues, or None. `before_audio`: that hop's
+    audio latent, held over the overlap so both hops have the same sound there; None = the
+    hop does not carry the sound on."""
+    from comfy_extras.nodes_minimax_h3 import _empty_av_latent  # noqa: PLC0415
+    lat = _empty_av_latent(_sound_draft.SIZE[0], _sound_draft.SIZE[1], int(frames))[0]
+    if not isinstance(lat, dict):
+        lat = {"samples": lat}
+    cond = _cond_unpinned(cond)          # those frames are full size
+    if (before is not None and _motion_context_cls() is not None
+            and str(overlap_n) in MC_CONTEXT_LENGTHS):
+        cond, _m = _pin_continue(
+            cond, lat, None, None, overlap_n, before, None, None, audio_ctx=audio_ctx,
+            mode="motion_context", picture_only=before_audio is None)
+        lat = _pin_inpaint_head(lat, before, overlap_n)[0]
+    k = 0
+    if before_audio is not None:
+        lat, k = _lock_audio_head(lat, before_audio, overlap_n, int(frames))
+    guider = _result(_core_call(BasicGuider, "the sound draft guider",
+                                model=plain, conditioning=cond))[0]
+    noise = _result(_core_call(RandomNoise, "the sound draft noise",
+                               noise_seed=_sound_draft.seed_for(seed)))[0]
+    out = _result(_core_call(
+        SamplerCustomAdvanced, "the sound draft sampler",
+        noise=noise, guider=guider, sampler=sampler, sigmas=sigmas, latent_image=lat))[0]
+    out = {"samples": out["samples"].cpu()}
+    if k:                                # held, but rounded on its way through the sampler
+        a = _latents.from_dict(out)[1].clone()
+        a[..., :k] = _latents.from_dict(lat)[1][..., :k].to(device=a.device, dtype=a.dtype)
+        out = _with_audio(out, a)
+    if not all(bool(torch.isfinite(t).all()) for t in out["samples"].unbind()):
+        raise RuntimeError(f"{TAG}: the sound draft came out broken (not a number). Pick "
+                           "another sound_draft model, or off.")
     return out
 
 
@@ -7680,7 +7745,7 @@ class _HandTieClipsImpl:
             audio_model=None,
             upsample_settings=None, cache_location="temp", tone_lock=WT_TONE_DEFAULT,
             upsample_steps=UPSAMPLE_STEPS[0], upsample_sharpness=_tu.SHARPNESS, extend_video_file="",
-            face_pass="auto", derope="off",
+            face_pass="auto", derope="off", sound_draft="off",
             unique_id=None):
         # Every argument, as called: the hand_tie previs-first pass re-runs this
         # same call with dry_run=previs before any hop renders.
@@ -9260,6 +9325,22 @@ class _HandTieClipsImpl:
             model = _htv2.attach_tail_release(model, float(HT_V2_TAIL_PROG))
             print(f"[{TAG}] hand_tie v2: end guide released at progress {float(HT_V2_TAIL_PROG):g}, "
                   "one tone authority (seam_ramp)", flush=True)
+        # The sound first, from the plain H3 model (sound_draft.py).
+        _sd_on, _sd_done = _sound_draft.is_on(sound_draft), {}
+        if _sd_on:
+            _sd_why = _sound_draft.why_not(
+                dry=bool(dry or previs_only), swap=bool(swap), hand_tie=ht, sand_tie=windowed,
+                song=locked is not None, lock=dlg is not None)
+            if _sd_why:
+                if not dry:
+                    print(f"[{TAG}] sound draft: not used, {_sd_why}", flush=True)
+                _sd_on = False
+            else:
+                chain_salt["sound_draft"] = _sound_draft.ident(sound_draft)
+                if n > 1 and str(pin_to_qwen) != "off":
+                    print(f"[{TAG}] sound draft: one hop at a time, because pin_to_qwen shows each "
+                          "hop the picture before it; with pin_to_qwen off the plain model is "
+                          "loaded once for the whole film", flush=True)
         # CP-11 motion_context Tier B levers: here, where ht / windowed are known.
         if not dry and not windowed and not ht:
             if float(MC_KEYSTONE_PROG) > 0.0:
@@ -11203,6 +11284,12 @@ class _HandTieClipsImpl:
                 # there and they encode at their turn, as before.
                 if hop_store is None or ht:
                     return False
+                if (_sd_on and _sp_j.get("hop_restart") and not _sh_j.get("locked")
+                        and not (_keep_after_from is not None and _j > _keep_after_from)):
+                    # A new scene's key needs no hop before it, so look: not in the cache =
+                    # encode it now, and one load of the plain model covers every scene.
+                    return bool(hop_store.has(_store.hop_key(
+                        None, _build_hop_payload(_j, _sp_j, None)[0])))
                 return bool(_sp_j.get("hop_restart") or _sh_j.get("locked")
                             or (_keep_after_from is not None and _j > _keep_after_from))
 
@@ -11258,6 +11345,64 @@ class _HandTieClipsImpl:
                 if _encoded_n:
                     print(f"[{TAG}] batched {_encoded_n} upcoming hop(s) in this Qwen pass "
                           "(eliminates per-hop TE/DiT reloads)", flush=True)
+
+            def _sd_run(i0, cond0, block0, len0, start0, mech0, prev0, prev_key0):
+                """Draft the sound of hop i0 and of the hops after it whose prompts are ready,
+                so the plain model is loaded once for all of them. -> _sd_done[hop]."""
+                todo = [(i0, cond0, block0, int(len0), bool(start0), mech0)]
+                for _j in range(i0 + 1, n):
+                    _sp_j = _compiled_specs.get(_j)
+                    if _j not in _ht_pre_ref2va or _sp_j is None:
+                        break
+                    _m_j = ("none" if _sp_j["hop_restart"] else
+                            _pin_mech_for(_j, overlap_n, True, mode=str(pin_mech), extend_on=extend_on))
+                    todo.append((_j, _ht_pre_ref2va[_j][0], _sp_j["block"],
+                                 int(_sp_j["render_length"]), bool(_sp_j["hop_restart"]), _m_j))
+                _pp = _latents.from_dict(prev0) if (prev0 is not None and not start0) else None
+                small = (None if start0 else _sd_done[i0 - 1][1] if (i0 - 1) in _sd_done
+                         else _sound_draft.load(prev_key0))
+                sound = _pp[1] if _pp is not None and len(_pp) > 1 else None
+
+                def _shift(m):
+                    return _result(_core_call(
+                        MiniMaxH3SigmaShift, "the sigma shift (sound draft)", model=m,
+                        shift_video=_sound_draft.SHIFTS[0], shift_audio=_sound_draft.SHIFTS[1]))[0]
+                from time import perf_counter as _clk  # noqa: PLC0415
+                _t0, _drawn = _clk(), 0
+                with _sound_draft.Plain(sound_draft, _shift, _ram_room) as plain:
+                    _smp = _sig = None
+                    for _j, _c, _b, _len, _start, _mech in todo:
+                        _sh = shots[_j] or {}
+                        _sd_seed = (int(_sh["seed"]) if _sh.get("seed") is not None
+                                    else (int(seed) + _j) if seed_per_shot else int(seed))
+                        if _start:
+                            small = sound = None
+                        _carry = None if _dlg_no_carry_for(_j, _mech) else sound
+                        _kw = dict(frames=_len, overlap_n=int(overlap_n), audio_ctx=int(audio_ctx))
+                        _k = _sound_draft.key(
+                            _sound_draft.ident(sound_draft), _sound_draft.seed_for(_sd_seed), _kw,
+                            _cond_unpinned(_c), (small or {}).get("samples"), _carry)
+                        _got = _sound_draft.load(_k)
+                        if _got is None:
+                            _push_preview(unique_id, f"hop {_j + 1}/{n} sound…", hop=_j + 1, total=n)
+                            _m = plain.get()
+                            if _sig is None:
+                                _smp = _result(_core_call(
+                                    KSamplerSelect, "the sound draft sampler choice",
+                                    sampler_name=_sound_draft.SAMPLER))[0]
+                                _sig = _result(_core_call(
+                                    BasicScheduler, "the sound draft sigma schedule", model=_m,
+                                    scheduler=_sound_draft.SCHEDULER, steps=_sound_draft.STEPS,
+                                    denoise=1.0))[0]
+                            _got = _sound_draft.keep(_k, _sound_draft_hop(
+                                _m, _c, seed=_sd_seed, sampler=_smp, sigmas=_sig,
+                                before=small, before_audio=_carry, **_kw))
+                            del _m
+                            _drawn += 1
+                        _sd_done[_j] = (_k, _got)
+                        small, sound = _got, _latents.from_dict(_got)[1]
+                print(f"[{TAG}] sound draft: hop(s) {i0 + 1}-{todo[-1][0] + 1} ready, {_drawn} drawn, "
+                      f"{len(todo) - _drawn} kept from before ({_clk() - _t0:.1f} s)", flush=True)
 
             def _collect_batch_specs(start_j, init_subjects, *, include_hop=None, include_previs=None):
                 _specs = []
@@ -11623,6 +11768,10 @@ class _HandTieClipsImpl:
                 # every branch below rebinds `cond`.
                 base_cond = cond
                 _mc_inpaint_hold, _mc_prior_mask = 0, None
+                if _sd_on and i not in _sd_done:
+                    _sd_run(i, cond, block, render_length, hop_start, pin_mech_pred, prev_sampled,
+                            (hop_store.meta(prev_key) or {}).get("sound_draft")
+                            if (hop_store is not None and prev_key and not hop_start) else None)
 
                 if ht:
                     # Window k at frame 0, window k+1 at the last 22 frames,
@@ -12015,6 +12164,14 @@ class _HandTieClipsImpl:
 
                 _offload_text_encoder(clip, model)
 
+                if _sd_on:
+                    # AFTER the pin, BEFORE the sampler, as the song is. The frames held from
+                    # the hop before stay held; after the sampler only the sound's hold is left.
+                    _sd_z = _latents.from_dict(_sd_done[i][1])[1]
+                    latent, _mc_prior_mask = _hold_drafted_sound(latent, _sd_z)
+                    print(f"[{TAG}] hop {i + 1}: the picture is drawn to the drafted sound "
+                          f"({int(_sd_z.shape[-1])} audio steps held)", flush=True)
+
                 if dlg is not None:
                     # AFTER the pin (it may rewrite the latent), BEFORE the sampler.
                     _dparts = _latents.from_dict(latent)
@@ -12388,6 +12545,11 @@ class _HandTieClipsImpl:
                             sampled, _mean_ref[0], _ht.SEAMFIX_ANCHOR_STRENGTH_V2,
                             skip=(_ht.SEAMFIX_ANCHOR_SKIP if _seam_prev else 0),
                             ramp=(_ht.SEAMFIX_ANCHOR_RAMP if _seam_prev else 0))
+                if _sd_on:
+                    # A refine or finish pass may have touched the sound: the draft is the sound.
+                    sampled = _with_audio(sampled, _sd_z)
+                    if refined_for_pin is not None:
+                        refined_for_pin = _with_audio(refined_for_pin, _sd_z)
                 _dv = None
                 if defer_last_decode and i == n - 1 and not _lead:
                     _fallback_lat = dict(sampled)   # _vae_prefix kept for a real decode
@@ -12545,7 +12707,8 @@ class _HandTieClipsImpl:
                                  "prev_key": None if (hop_restart or ht) else prev_key,
                                  **({"ht_windows": [hop_payload["head"], hop_payload["tail"]],
                                      "ht_previs_key": ht_previs_keys.get(ht_pos[i][0])}
-                                    if ht else {})}
+                                    if ht else {}),
+                                 **({"sound_draft": _sd_done[i][0]} if _sd_on else {})}
                     if _hop_deferred:
                         # No frames to store (not decoded): latent + sound only.
                         _put_ok = hop_store.put_latent(
@@ -14645,6 +14808,18 @@ class HandTieClips(io.ComfyNode, _HandTieClipsImpl):
                                 "and seed, never across a join. Sound untouched. ~25-100 s per 10 s "
                                 "of film, only where it finds rope. Skipped under sand_tie and when "
                                 "the upsample / 2nd pass is on (it re-draws from the latents).",
+                ),
+                # APPENDED 2026-12-23, LAST widget (after derope).
+                io.Combo.Input(
+                    'sound_draft',
+                    options=_sound_draft.choices(),
+                    optional=True,
+                    default="off",
+                    tooltip="Better sound: pick the plain H3 Ref2VA model (not a Turbo one). It "
+                                "draws each hop's sound first, tiny and in 30 steps, then your "
+                                "MODEL draws the picture to that sound. The node loads it only for "
+                                "that and lets it go. Not used with master audio, dialogue_lock, "
+                                "SWAP, hand_tie or sand_tie. off = the sound comes with the picture.",
                 ),
             ],
             outputs=[

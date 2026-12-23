@@ -94,7 +94,9 @@ const GROUPS = [
     // even though the only thing it currently moves is refine_head: it
     // describes the base, and the moment it also sets steps/sampler that is
     // where a reader would look for it.
-    ["sampling", ["speed_mode", "steps", "sampler_name", "scheduler", "seed",
+    ["sampling", ["speed_mode", "steps", "sampler_name", "scheduler",
+                  // here because it is a second model pass, and this group is always open
+                  "sound_draft", "seed",
                   "control_after_generate", "seed_per_shot",
                   "shift_video", "shift_audio"]],
     ["join & pin", ["hop_script", "pin_to_qwen", "ref_image_size",
@@ -197,6 +199,7 @@ const GROUPS = [
  */
 const WIDE = new Set([
     "seed",
+    "sound_draft",
     "boost_lora_1",
     "boost_lora_2",
     "boost_lora_3",
