@@ -56,7 +56,7 @@ The steps above are the supported route and are not going anywhere. They work
 with any chat model, hosted or local, and need nothing running.
 
 The **Assistant** tab automates them against a
-local OpenAI-compatible server. Open it, open **Settings**, point it at LM
+local OpenAI-compatible server. Open it, open **Setup**, point it at LM
 Studio (`http://127.0.0.1:1234`), pick a **loaded** model — the dropdown marks
 loaded ones with `●`, because LM Studio lists everything installed — and Save.
 Then type the scene in one line, set the hop count, and press **Write plan**.

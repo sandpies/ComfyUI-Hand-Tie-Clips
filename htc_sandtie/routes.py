@@ -256,7 +256,7 @@ def register_sandtie_routes(instance, web) -> None:
                     if (_llm._effective_conn_mode(None, conn.get("backend")) == "spawn"
                             and _llm.shares_this_gpu(conn.get("server_url"))):
                         n_stopped = _llm.stop_process(conn.get("backend"))
-                        n_waited = _wait_for_ninfer_exit(1500) if spec["label"] == "nInfer" else 0 if spec["label"] == "nInfer" else 0
+                        n_waited = _wait_for_ninfer_exit(1500) if spec["label"] == "nInfer" else 0
                         if n_stopped or n_waited:
                             _llm.fell_asleep(conn.get("backend"))
                             print(f"[{TAG}] auto-stopped {spec['label']} before render", flush=True)

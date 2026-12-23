@@ -201,7 +201,7 @@ The Starter note lists what a plain chain loads; everything else is optional. Ev
 | Feature | Needs |
 |---|---|
 | **Upsample** | Latent upscaler + Regen2K LoRA; `ic` adds the IC + HyperFlow LoRAs on the plain ref2va DiT |
-| **Write, Standard, Studio lyrics** | A local LLM (LM Studio, llama.cpp, Ollama, KoboldCpp, vLLM, nInfer, basalt…) with **16k+ context**, or an API key for an online one; a **vision** model for Eye Scan and start-image reading |
+| **Assistant, Standard, Studio lyrics** | A local LLM (LM Studio, llama.cpp, Ollama, KoboldCpp, vLLM, nInfer, basalt…) with **16k+ context**, or an API key for an online one; a **vision** model for Eye Scan and start-image reading |
 | **Swap** | Viggle Remake `swap` + `edit` LoRAs; Track People / Paint Shot Pins add SAM 3.1 `sam3.1_multiplex_fp16` (`checkpoints`) |
 | **RefMod Sheet → Single Shot, Studio images** | One Image Forge engine: Qwen-Image 2.1 (+ Viggle Turbo LoRA), MOSS-Image, MiniMax-H3-Image or P-H3-Image (the tab shows which it finds) |
 | **RefMod cut-outs** | SAM in `models/sams` (+ `segment_anything`), or `pip install rembg` |

@@ -1489,13 +1489,14 @@ def _register_plan_routes(instance, web):
                   f"{out.get('attempts', 1)} attempt(s)", flush=True)
         return web.json_response(out)
 
-def _register_swap_routes(instance, web):
-    def _swap_conn():
-        from . import llm as _llm
-        from . import planner as _planner
-        conn = _llm.load_conn()
-        return _llm, _planner, conn
+def _swap_conn():
+    from . import llm as _llm
+    from . import planner as _planner
+    conn = _llm.load_conn()
+    return _llm, _planner, conn
 
+
+def _register_swap_routes(instance, web):
     _SWAP_LOOK_CACHE = {}
 
     def _resolve_swap_sandtie_rules(body):
@@ -1588,7 +1589,7 @@ def _register_swap_routes(instance, web):
         if not conn.get("model"):
             return web.json_response(
                 {"ok": False, "error": "no model is selected -- open Assistant, "
-                                       "Settings, and pick one."})
+                                       "Setup, and pick one."})
 
         import asyncio
 
@@ -1711,7 +1712,7 @@ def _register_swap_routes(instance, web):
         if not conn.get("model"):
             return web.json_response(
                 {"ok": False, "error": "no model is selected -- open Assistant, "
-                                       "Settings, and pick one."})
+                                       "Setup, and pick one."})
         mode = _planner.normalise_swap_mode(mode_raw)
         # Checked here rather than with the other body fields because it needs
         # the planner, and the planner arrives with the connection.
@@ -2128,7 +2129,7 @@ def _register_standard_routes(instance, web):
         if not conn.get("model"):
             return web.json_response(
                 {"ok": False, "error": "no model is selected -- open Assistant, "
-                                       "Settings, and pick one."})
+                                       "Setup, and pick one."})
         frames = _mvs.DURATION_FRAMES.get(dur_label)
         try:
             duration_s = (frames / 24.0) if frames else float(dur_label.split()[0])
