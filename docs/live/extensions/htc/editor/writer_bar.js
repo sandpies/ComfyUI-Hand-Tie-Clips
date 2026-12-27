@@ -764,9 +764,10 @@ function writeThread(t) {
         sendBtn.textContent = on ? "Stop" : "Send";
     }
 
-    async function post(path, data) {
+    async function post(path, data, opts = {}) {
         const r = await api.fetchApi(path, {
             method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data || {}),
+            ...opts,
         });
         return r.json();
     }
@@ -802,7 +803,7 @@ function writeThread(t) {
         ownTried = Date.now();
         connPill.textContent = "Writer: starting your basalt server…";
         if (announce) say("Starting your basalt server…", "hint");
-        post(LLM_URL, { action: "wake" })
+        post(LLM_URL, { action: "wake" }, { timeoutMs: null })
             .then((j) => { if (!j?.ok) say(j?.error || "Your basalt server did not start.", "error"); return j?.ok; })
             .catch(() => false)
             .then((ok) => { if (ok) loadConn(announce); });
@@ -1283,7 +1284,14 @@ if (!list.length) {
     async function answer(path, data) {
         const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
         turn = { id };
-        try { return await post(path, { ...data, turn: id }); } finally { turn = null; }
+        // ComfyUI's api.fetchApi enforces a 60 s response-headers timeout by
+        // default; local/thinking models routinely take longer, and the server
+        // already bounds generation with GEN_TIMEOUT and the Stop button.
+        try { return await post(path, { ...data, turn: id }, { timeoutMs: null }); }
+        catch (e) {
+            post(`${AGENT}/stop`, { turn: id }).catch(() => {});
+            throw e;
+        } finally { turn = null; }
     }
     async function stopAnswer() {
         const id = turn?.id;
@@ -1377,7 +1385,7 @@ if (!list.length) {
             await loadConn(false);
             if (!conn?.asleep || rendering) return;
             connPill.textContent = "Writer: waking up…";
-            try { await post(LLM_URL, { action: "wake" }); } catch (_) { /* the next message tries again */ }
+            try { await post(LLM_URL, { action: "wake" }, { timeoutMs: null }); } catch (_) { /* the next message tries again */ }
             loadConn(false);
         }, 4000);
     });
