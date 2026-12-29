@@ -1190,6 +1190,11 @@
 .r2-fixtalk { position: absolute; top: 0; bottom: 0; pointer-events: none; border: solid var(--htc-warn); border-width: 3px 0;
               background: color-mix(in srgb, var(--htc-warn) 22%, transparent); }
 .r2-fixstatus.r2-warn { color: var(--htc-warn); }
+.r2-fixlayer { position: absolute; z-index: 3; pointer-events: none; }
+.r2-fixlayer[hidden], .r2-fixlayer [hidden] { display: none; }
+.r2-fixlayer.drawing { pointer-events: auto; cursor: crosshair; touch-action: none; }
+.r2-fixbox { position: absolute; box-sizing: border-box; border: 2px dashed var(--htc-accent); }
+.r2-fixlayer.drawing .r2-fixbox { background: color-mix(in srgb, var(--htc-accent) 18%, transparent); }
 
 /* The Swap tab sets these two boxes inline, in colours for a dark page only. */
 .r2-pane-swap [style*="rgba(255, 255, 255, 0.1)"],

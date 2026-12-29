@@ -145,7 +145,7 @@ export function createStage(node, { getShots, getActive, onSelect } = {}) {
     side.appendChild(transport);
     const st = { t: 0, hop: 0, playing: false, timer: 0, key: null, seek: null };
     const fix = buildFixPanel({
-        node, video, shots: () => currentShots(),
+        node, video, frame, shots: () => currentShots(),
         active: () => st.hop,      // the hop on screen: the editor's selection follows a moment later
         reload: () => {
             const key = hopKey(node, st.hop);

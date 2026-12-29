@@ -13,6 +13,8 @@ const FPS = 24;
 const ROUTE = "/h3_ref_chain/hop_fix";
 /* whole 4-frame tokens + the blend outside them (hop_fix_node.REACH) */
 const REACH = 8;
+/* the finest area H3 can hold, in pixels (htc_patch.PATCH) */
+const PATCH = 32;
 const MIN_S = 0.3;
 const MAX_S = 12;
 const TAKE_EDGE = 2;
@@ -40,6 +42,32 @@ export function speaksIn(talk, a, b) {
 /** Words in quotes are words to be spoken. */
 export function speaksWords(line) {
     return /\x22[^\x22]+\x22|\u201c[^\u201d]+\u201d|<d>|(?:^|[\s,:])\x27[^\x27]{2,}[.!?,]?\x27(?:\s|$|[.,])/.test(String(line || ""));
+}
+
+/** From-to of a stored fix in seconds: its frames, or its sound when no frame changed. */
+export function fixSecs(f) {
+    return f.b > f.a ? [f.a / FPS, f.b / FPS] : [f.s / f.sr, f.e / f.sr];
+}
+
+/** Where a `vw` x `vh` picture sits in a `w` x `h` player that shows all of it. */
+export function pictureRect(vw, vh, w, h) {
+    if (!(vw > 0 && vh > 0 && w > 0 && h > 0)) return { left: 0, top: 0, width: w || 0, height: h || 0 };
+    const k = Math.min(w / vw, h / vh);
+    return { left: (w - vw * k) / 2, top: (h - vh * k) / 2, width: vw * k, height: vh * k };
+}
+
+/** The box as it is really redrawn: whole 32 px blocks (htc_patch.area_cells). `size` = [w, h] of the hop. */
+export function snapBox(box, size) {
+    const axis = (from, len, px) => {
+        if (!(px > 0)) return [from, len];
+        const n = Math.ceil(px / PATCH);
+        const lo = Math.floor((Math.max(0, from) / 100) * n);
+        const hi = Math.ceil((Math.min(100, from + len) / 100) * n);
+        return [(lo / n) * 100, ((hi - lo) / n) * 100];
+    };
+    const [x, w] = axis(box.x, box.w, size?.[0]);
+    const [y, h] = axis(box.y, box.h, size?.[1]);
+    return { x, y, w, h };
 }
 
 /** What the panel says about the voice of a finished attempt; "" = nothing to say. */
@@ -136,11 +164,11 @@ function waitFor(promptId, onProgress) {
 }
 
 /**
- * `stage`: { node, video, shots(), active(), reload() } from r2_stage.
+ * `stage`: { node, video, frame, shots(), active(), reload() } from r2_stage.
  * Returns { root, clip(key), refresh(), toggle(), open({ a, b, text }) }.
  */
 export function buildFixPanel(stage) {
-    const { node, video } = stage;
+    const { node, video, frame } = stage;
     const root = el("div", "r2-fix");
     root.hidden = true;
     const metaRow = el("div", "r2-fixmeta");
@@ -163,7 +191,6 @@ export function buildFixPanel(stage) {
 
     const text = el("textarea", "r2-fixtext");
     text.rows = 2;
-    text.placeholder = "What should happen there? e.g. she winks her right eye";
     const btn = (label, cls, title, fn) => {
         const b = el("button", `r2-mini${cls ? ` ${cls}` : ""}`, label);
         b.type = "button";
@@ -173,12 +200,32 @@ export function buildFixPanel(stage) {
     };
     const times = el("span", "r2-timecode");
     const status = el("div", "r2-fixstatus r2-muted");
-    const voice = el("label", "r2-muted");
-    const voiceC = el("input");
-    voiceC.type = "checkbox";
-    voice.append(voiceC, document.createTextNode(" voice too"));
-    voice.title = "Redraw the voice between the marks as well. Words in quotes are spoken; without quotes, nobody speaks there.";
-    voiceC.addEventListener("change", () => { st.voice = voiceC.checked; st.said = ""; paint(); });
+    const modeS = el("select", "r2-mini");
+    modeS.title = "What to redraw. With the sound, words in quotes are spoken; without quotes, nobody speaks there.";
+    const modeO = {};
+    for (const [value, name] of [["picture", "Picture only"], ["picture + sound", "Picture + sound"], ["sound", "Sound only"]]) {
+        modeO[value] = el("option", null, name);
+        modeO[value].value = value;
+        modeS.append(modeO[value]);
+    }
+    modeS.addEventListener("change", () => {
+        st.mode = modeS.value;
+        st.drawing = false;
+        st.said = "";
+        paint();
+    });
+    const boxB = btn("Draw a box", "", "Redraw only one area: drag a box over it in the player.", () => {
+        st.drawing = !st.drawing;
+        st.said = "";
+        if (st.drawing) video.pause?.();
+        paint();
+    });
+    const wholeB = btn("Whole frame", "", "Take the box away.", () => {
+        st.box = null;
+        st.drawing = false;
+        st.said = "";
+        paint();
+    });
     const wordsB = btn("Change the words", "", "Listens to the marked part and puts its words in the box. "
         + "Correct them, then Fix it: voice and lips are redrawn together.", () => words());
     const spellB = btn("Spell it out", "", "For a bigger move: your writer LLM splits the line into "
@@ -192,16 +239,29 @@ export function buildFixPanel(stage) {
         stage.reload();
     });
     const row = el("div", "r2-transport");
-    row.append(times, el("span", "spacer"), voice, abB, wordsB, spellB, goB, keepB, undoB);
+    row.append(times, el("span", "spacer"), modeS, boxB, wholeB, abB, wordsB, spellB, goB, keepB, undoB);
     const list = el("div", "r2-fixlist");
     root.append(metaRow, bar, text, row, list, status);
     const talkEls = [];
+    // lies exactly over the picture in the player, which can have bars beside it
+    const layer = el("div", "r2-fixlayer");
+    const boxE = el("div", "r2-fixbox");
+    layer.append(boxE);
+    layer.hidden = true;
+    frame.append(layer);
 
-    const st = { key: null, info: null, a: 1, b: 2.5, busy: false, original: false, said: "", lines: new Map(), view: null, voice: false };
+    const st = { key: null, info: null, a: 1, b: 2.5, busy: false, original: false, said: "", lines: new Map(), view: null,
+        mode: "picture", box: null, drawing: false };
 
     /** The film's sound is the user's own file: it is never redrawn. */
     const song = () => Boolean(st.info?.song || String(widgetByName(node, "master_audio_file")?.value || "").trim());
-    const voiced = () => !song() && (st.voice || speaksWords(text.value));
+    /** "picture", "picture + sound" or "sound". */
+    const mode = () => {
+        if (song()) return "picture";
+        return st.mode === "picture" && speaksWords(text.value) ? "picture + sound" : st.mode;
+    };
+    const voiced = () => mode() !== "picture";
+    const boxed = () => (st.box && mode() !== "sound" ? st.box : null);
 
     /** What the bar shows, in seconds of the clip. */
     const view = () => st.view || { from: 0, to: (st.info?.frames || 1) / FPS };
@@ -226,13 +286,18 @@ export function buildFixPanel(stage) {
             return "This hop cannot be fixed yet. Queue the film once more: finished hops are read from the "
                 + "cache, not rendered again.";
         }
+        if (st.drawing) return "Drag a box over the part of the picture to redraw.";
         const t = st.info.try;
         if (t) {
             const gone = (st.info.kept || []).filter((k) => (k.a < t.b && t.a < k.b) || (k.s < t.e && t.s < k.e));
             const said = voiceNote(t);
             return said + (gone.length
-                ? `This is the new version. It touches your kept fix at ${gone.map((k) => (k.a / FPS).toFixed(1)).join(", ")} s: keeping it replaces that one.`
+                ? `This is the new version. It touches your kept fix at ${gone.map((k) => fixSecs(k)[0].toFixed(1)).join(", ")} s: keeping it replaces that one.`
                 : "This is a draft. Keep & save writes the full video; or try again, or undo.");
+        }
+        if (mode() === "sound") {
+            return `Only the sound is redrawn; the picture and the lips stay. ${speaksWords(text.value)
+                ? "The words in quotes are spoken between the marks." : "Nobody will speak between the marks."}`;
         }
         if (voiced()) {
             return speaksWords(text.value)
@@ -242,6 +307,7 @@ export function buildFixPanel(stage) {
         if (speaksIn(st.info.talk, st.a, st.b)) {
             return "Somebody may be speaking here. Only the picture is redrawn and the voice stays, so check the lips.";
         }
+        if (boxed()) return "Only the box is redrawn, between the marks. The rest of the picture stays.";
         return "Small changes work from one line. Big moves are hit and miss: use Spell it out, and Try again.";
     }
 
@@ -258,6 +324,22 @@ export function buildFixPanel(stage) {
         songBadge.hidden = !song();
         joinBadge.hidden = !st.view || stage.shots().length < 2;
         metaRow.hidden = talkBadge.hidden && songBadge.hidden && joinBadge.hidden;
+    }
+
+    function paintBox() {
+        const box = boxed();
+        layer.hidden = root.hidden || root.offsetParent === null || !st.key || !(st.drawing || box);
+        if (layer.hidden) return;
+        const r = pictureRect(video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight);
+        for (const [k, v] of Object.entries(r)) layer.style[k] = `${v}px`;
+        layer.classList.toggle("drawing", st.drawing);
+        boxE.hidden = !box;
+        if (!box) return;
+        const s = snapBox(box, st.info?.size);
+        boxE.style.left = `${s.x}%`;
+        boxE.style.top = `${s.y}%`;
+        boxE.style.width = `${s.w}%`;
+        boxE.style.height = `${s.h}%`;
     }
 
     function paint() {
@@ -295,12 +377,13 @@ export function buildFixPanel(stage) {
         paintBadges();
         kept.replaceChildren(...(st.info?.kept || []).map((k) => {
             const m = el("div", "r2-fixmark");
-            m.style.left = pct(k.a / FPS);
-            m.style.width = wide(k.a / FPS, k.b / FPS);
+            const [from, to] = fixSecs(k);
+            m.style.left = pct(from);
+            m.style.width = wide(from, to);
             return m;
         }));
         list.replaceChildren(...(st.info?.kept || []).map((k) => {
-            const c = el("span", "r2-fixchip", `\u2713 ${(k.a / FPS).toFixed(1)} s  ${String(k.change || "").split("\n")[0].slice(0, 46)}`);
+            const c = el("span", "r2-fixchip", `\u2713 ${fixSecs(k)[0].toFixed(1)} s  ${String(k.change || "").split("\n")[0].slice(0, 46)}`);
             c.title = k.change || "";
             c.append(btn("\u2715", "", "Take this fix out of the film.", () => post("drop", k.name)));
             return c;
@@ -311,10 +394,20 @@ export function buildFixPanel(stage) {
         goB.classList.toggle("r2-primary", !hasTry);
         goB.disabled = st.busy || !usable || !typed;
         spellB.disabled = st.busy || !usable || !typed || voiced();
-        voice.hidden = wordsB.hidden = song();
+        modeS.hidden = wordsB.hidden = song();
         wordsB.disabled = st.busy || !usable;
-        voiceC.checked = voiced();
-        voiceC.disabled = st.busy || speaksWords(text.value);
+        modeS.value = mode();
+        modeS.disabled = st.busy;
+        modeO.picture.disabled = speaksWords(text.value);
+        text.placeholder = mode() === "sound" ? "What should be heard there? e.g. a door slams in the next room"
+            : "What should happen there? e.g. she winks her right eye";
+        boxB.hidden = mode() === "sound";
+        wholeB.hidden = !boxed();
+        boxB.disabled = st.busy || !usable;
+        wholeB.disabled = st.busy;
+        boxB.textContent = st.drawing ? "Drag in the player" : boxed() ? "Draw another box" : "Draw a box";
+        boxB.classList.toggle("on", st.drawing);
+        paintBox();
         text.disabled = st.busy;
         keepB.hidden = undoB.hidden = !hasTry;
         keepB.disabled = undoB.disabled = st.busy;
@@ -341,13 +434,13 @@ export function buildFixPanel(stage) {
         const seen = st.view && `${st.view.from}`;
         st.view = key && span ? takeView(span, span.end) : null;
         if (key !== st.key) {
-            if (st.key) st.lines.set(st.key, { text: text.value, a: st.a, b: st.b, voice: st.voice });
+            if (st.key) st.lines.set(st.key, { text: text.value, a: st.a, b: st.b, mode: st.mode, box: st.box });
             const back = st.lines.get(key);
             text.value = back?.text || "";
             st.a = back?.a ?? 1;
             st.b = back?.b ?? 2.5;
-            st.voice = Boolean(back?.voice);
-            Object.assign(st, { key, info: null, original: false, said: "" });
+            Object.assign(st, { key, info: null, original: false, said: "", mode: back?.mode || "picture", box: back?.box || null,
+                drawing: false });
             if (!st.view) bar.style.backgroundImage = key ? `url("${spriteURL(key, 12)}")` : "none";
         }
         if (st.view && (seen !== `${st.view.from}` || !bar.style.backgroundImage.includes(key))) {
@@ -356,6 +449,7 @@ export function buildFixPanel(stage) {
             if (!st.busy && (st.b <= st.view.from || st.a >= st.view.to || !text.value.trim())) {
                 st.a = span.from + Math.min(1, (span.to - span.from) / 4);
                 st.b = st.a + 1.5;
+                st.box = null;
             }
         }
         if (!key) { say(""); paint(); return; }
@@ -388,6 +482,7 @@ export function buildFixPanel(stage) {
     async function guarded(fn) {
         if (st.busy) return;
         st.busy = true;
+        st.drawing = false;
         paint();
         try { await fn(); } catch (e) { say(String(e.message || e), true); }
         st.busy = false;
@@ -453,10 +548,13 @@ export function buildFixPanel(stage) {
     const run = () => guarded(async () => {
         const key = st.key;
         const L = lim();
+        const box = boxed() || { x: 0, y: 0, w: 100, h: 100 };
+        const what = mode();
         say("Queueing\u2026");
         const graph = await app.graphToPrompt();
         const prompt = fixPrompt(graph.output, node.id, {
-            key, start_s: st.a, end_s: st.b, change: text.value.trim(), tail: L.tail, mode: voiced() ? "picture + sound" : "picture",
+            key, start_s: st.a, end_s: st.b, change: text.value.trim(), tail: L.tail, mode: what,
+            box_x: box.x, box_y: box.y, box_w: box.w, box_h: box.h,
             seed: Math.floor(Math.random() * 2 ** 48),
         });
         const r = await api.fetchApi("/prompt", {
@@ -517,6 +615,42 @@ export function buildFixPanel(stage) {
         st.b = st.a + len;
         return st.a;
     });
+    layer.addEventListener("click", (e) => e.stopPropagation());
+    layer.addEventListener("pointerdown", (e) => {
+        if (!st.drawing || st.busy) return;
+        e.preventDefault();
+        e.stopPropagation();
+        layer.setPointerCapture?.(e.pointerId);
+        const r = layer.getBoundingClientRect();
+        const pct = (v, len) => Math.max(0, Math.min(100, (v / Math.max(1, len)) * 100));
+        const at = (ev) => [pct(ev.clientX - r.left, r.width), pct(ev.clientY - r.top, r.height)];
+        const [x0, y0] = at(e);
+        const before = st.box;
+        const on = (ev) => {
+            ev.stopPropagation();
+            const [x1, y1] = at(ev);
+            const box = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+            st.box = box.w >= 1 && box.h >= 1 ? box : before;      // a click is not a box
+            paintBox();
+        };
+        const off = () => {
+            layer.removeEventListener("pointermove", on);
+            layer.removeEventListener("pointerup", off);
+            layer.removeEventListener("pointercancel", off);
+            if (st.box !== before) st.drawing = false;
+            st.said = "";
+            paint();
+        };
+        layer.addEventListener("pointermove", on);
+        layer.addEventListener("pointerup", off);
+        layer.addEventListener("pointercancel", off);
+    });
+    video.addEventListener("loadedmetadata", paintBox);
+    if (typeof ResizeObserver === "function") {
+        const seen = new ResizeObserver(paintBox);       // also fires when a tab hides the panel
+        seen.observe(frame);
+        seen.observe(root);
+    }
     bar.addEventListener("click", (e) => {
         if (range.contains(e.target) || !st.info) return;
         const box = bar.getBoundingClientRect();
@@ -548,7 +682,8 @@ export function buildFixPanel(stage) {
             st.b = to;
         }
         if (line != null) text.value = String(line);
-        st.said = "";
+        // a box or a mode left from an earlier fix is not part of this one
+        Object.assign(st, { said: "", box: null, mode: "picture", drawing: false });
         clamp();
         paint();
         try { video.currentTime = st.a; } catch (_) { /* not loaded yet */ }
@@ -559,6 +694,8 @@ export function buildFixPanel(stage) {
         root, clip, refresh, open,
         toggle() {
             root.hidden = !root.hidden;
+            st.drawing = false;
+            paintBox();
             if (!root.hidden) refresh();
             return !root.hidden;
         },

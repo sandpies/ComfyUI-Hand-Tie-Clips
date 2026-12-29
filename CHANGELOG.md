@@ -3,10 +3,11 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## Unreleased
+## 5.0.0 hotfixes — 2026-12-29
 
-Restart ComfyUI and hard-refresh the browser after updating.
+No version change. Saved workflows load as before. Restart ComfyUI and hard-refresh the browser after updating.
 
+### Hotfix 1 — 2026-12-29
 - **Fix a part: draw a box.** Drag a box in the player and only that area is redrawn between the marks. The
   outline shows the exact blocks that change; everything else in the picture stays as it was.
 - **Fix a part: Sound only.** Picture only, Picture + sound or Sound only, in one list (it replaces the
@@ -19,6 +20,7 @@ Restart ComfyUI and hard-refresh the browser after updating.
   the one before, HTC Patch, Fix a part and films on your own song hold some of the picture or sound still
   while the rest is drawn. With H3 Cache on, the model was told those held parts were as noisy as the rest.
 - **H3 Cache: queueing a finished film again no longer renders it a second time.**
+- **Assistant:** a long answer is no longer cut off by ComfyUI's 60-second limit.
 - Hops cached with H3 Cache on render once more after this update. Films without H3 Cache are not affected.
 
 ## 5.0.0
