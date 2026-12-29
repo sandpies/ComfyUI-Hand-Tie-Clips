@@ -266,12 +266,36 @@ _CLOSER = re.compile(r"\n\n(?:Faces and hair follow the identity|Clothing follow
                      r"Wardrobe, room, and |After a brief hold on )")
 
 
+# the closing line of a plain shot (directives' tail): true of the hop, not of a window
+_CLIP_END = re.compile(r"\n[ \t]*\n(?:The action is still underway as the clip ends|The movement eases to a "
+                       r"rest and stays there|The final position holds steady through the last moments)\.\s*$")
+
+
+def _plain_parts(text):
+    """A prompt without a detailed_description: header as (sections before the action, the action,
+    the sound sections after it). The action starts at the first blank line of the last section."""
+    fields = split_fields(text)
+    k = next((i for i in range(len(fields) - 1, -1, -1)
+              if fields[i][0] not in ("overall_soundscape", "non_diegetic_music")), 0)
+    name, chunk = fields[k]
+    m = re.search(r"\n[ \t]*\n", chunk) if name else None
+    cut = m.start() if m else (len(chunk) if name else 0)
+    return ("".join(t for _f, t in fields[:k]) + chunk[:cut], chunk[cut:],
+            "".join(t for _f, t in fields[k + 1:]))
+
+
 def hop_text(block):
-    """A hop's prompt with the sections `build` needs. The first hop has them; a later hop is one
-    paragraph around "What happens next:", which becomes the detailed_description."""
+    """A hop's prompt with the sections `build` needs. A full H3 prompt has them; a later hop is one
+    paragraph around "What happens next:", which becomes the detailed_description, and so does the
+    action of a first hop or a restart written as a plain shot."""
     text = str(block or "").replace("\r\n", "\n")
-    if any(f in _BODY for f, _ in split_fields(text)) or _NEXT not in text:
+    if any(f in _BODY for f, _ in split_fields(text)):
         return text
+    if _NEXT not in text:
+        head, body, rest = _plain_parts(text)
+        body = _CLIP_END.sub("", body.strip()).strip()
+        return "\n\n".join(x for x in (head.strip(), "detailed_description:\n" + body, rest.strip())
+                           if x) if body else text
     head, beat = text.split(_NEXT, 1)
     end = _CLOSER.search(beat)
     beat = (beat[:end.start()] if end else beat).strip()
@@ -291,8 +315,7 @@ def hop_text(block):
 # -- a stretch of a sand_tie take ---------------------------------------------------------
 
 def _take_part(prompt, clip_s):
-    """One hop's prompt as (before the action, its look, beats or None, after it). A sand_tie hop
-    has no detailed_description: header: its action is the last paragraph before the closing line."""
+    """One hop's prompt as (before the action, its look, beats or None, after it)."""
     text = hop_text(prompt)
     fields = split_fields(text)
     at = next((i for i, (f, _t) in enumerate(fields) if f in _BODY), None)
@@ -301,14 +324,7 @@ def _take_part(prompt, clip_s):
         body = fields[at][1].split(":", 1)[1]
         rest = "".join(t for _f, t in fields[at + 1:])
     else:
-        k = next((i for i in range(len(fields) - 1, -1, -1)
-                  if fields[i][0] not in ("overall_soundscape", "non_diegetic_music")), 0)
-        name, chunk = fields[k]
-        m = re.search(r"\n[ \t]*\n", chunk) if name else None
-        cut = m.start() if m else (len(chunk) if name else 0)
-        head = "".join(t for _f, t in fields[:k]) + chunk[:cut]
-        body = chunk[cut:]
-        rest = "".join(t for _f, t in fields[k + 1:])
+        head, body, rest = _plain_parts(text)
     look, setups, beats, timed = parse_timeline(body.strip(), float(clip_s))
     if timed:
         # what follows a blank line closes the hop ("... as the clip ends"): not true of a window

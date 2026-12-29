@@ -95,6 +95,7 @@ def spoken_plan(hs, key, info, start_s, end_s, change, tail=0):
         heard = [(w, a - off, b - off) for w, a, b in heard]
     limit = (-off, (last_second(n, tail) if tail else n / FPS) - off)
     p = _wf.plan(prompt, clip_s, heard, start_s - off, end_s - off, change, limit)
+    p["edges"] = (p["a"], p["b"])       # the words' own edges: the marks the panel gets
     if heard is not None:
         a, b = _wf.dip(wav, sr, p["a"] + off) - off, _wf.dip(wav, sr, p["b"] + off) - off
         if b - a > 0.2:
@@ -110,7 +111,7 @@ def words_between(hs, key, info, start_s, end_s, tail=0):
         raise ValueError("I hear no words between the marks. Move them over the words, or type: "
                          "she says, \"...\"")
     return {"change": '"' + " ".join(p["was"]) + '"', "heard": p["heard"],
-            "start_s": round(p["a"] + off, 3), "end_s": round(p["b"] + off, 3)}
+            "start_s": round(p["edges"][0] + off, 3), "end_s": round(p["edges"][1] + off, 3)}
 
 
 def _said(p, off, aud, sr, at_s):
