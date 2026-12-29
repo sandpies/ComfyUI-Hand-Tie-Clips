@@ -67,7 +67,7 @@ HOW HTC WORKS
 - How hops join (setting pin_mech): auto or motion_context = each hop continues the last one, good for about 5-6 hops, with a cut (anchor: restart) between scenes. sand_tie = one long unbroken take without joins; people can talk across the joins; needs overlap 0.9 s.
 - Speed: a turbo LoRA or turbo model wants about 8 steps and speed_mode turbo. A model without turbo wants about 20 steps and speed_mode regular. HTC cannot detect turbo by itself.
 - cache_hops on keeps finished hops: retakes, locks and Fix a part need it.
-- Fix a part (Timeline) redraws only a few seconds of a finished hop from one line of text, up to 13 s. It is the cheap way to change a small thing. Words in quotes are spoken.
+- Fix a part (Timeline) redraws only a few seconds of a finished hop from one line of text, up to 13 s. It is the cheap way to change a small thing. Words in quotes are spoken. In its panel the user can draw a box (only that area is redrawn) or pick Sound only (the picture stays).
 - sound_draft gives better generated sound, for a film of ONE hop only. dialogue_lock makes characters say only the written lines. master_audio_file = lip sync to a finished recording or song.
 - Second pass (realism_boost) adds real texture. upsample enlarges the finished film. Both cost render time.
 - Render cheap first: quality draft, or dry_run on to only build the prompts.

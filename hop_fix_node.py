@@ -120,7 +120,8 @@ def _said(p, off, aud, sr, at_s):
         return {}
     from . import hand_tie as _ht  # noqa: PLC0415
     wav = _patch._stereo(aud["waveform"])
-    a, b = p["a"] + off - at_s, p["b"] + off - at_s
+    # the words' own edges: the cut can lie a little inside a neighbour, which is not ours to judge
+    a, b = (t + off - at_s for t in p["edges"])
     got = _wf.listen(wav, sr, a, b, _ht.hop_language("".join(t for _f, t in p["script"][0])),
                      [w for r in p["script"][4] for w in r["words"] or []])
     want = " ".join(p["want"])

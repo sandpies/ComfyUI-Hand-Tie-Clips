@@ -38,7 +38,7 @@ An assistant that knows the node · shot cards · reference rail · lossless per
 | | |
 |---|---|
 | **Say it, get it** | The **Assistant** (the old Write tab) knows HTC and sees your film. *"Make her sound more embarrassed in the first shot"*, *"8 steps"*, *"which tab do I use?"* Every change comes as a card you apply, with **Undo**. [How it works](#the-assistant) |
-| **Fix one second, keep the rest** | **Fix a part** redraws a small stretch of a finished shot, and can change a spoken word: put the new words in quotes. Now on Sand Tie films too. |
+| **Fix one second, keep the rest** | **Fix a part** redraws a small stretch of a finished shot, and can change a spoken word: put the new words in quotes. Draw a box to redraw only one face or object, or pick **Sound only** and leave the picture alone. Works on Sand Tie films too. |
 | **People talk through the joins** | On `sand_tie`, a conversation runs across hops without a pause at every seam. |
 | **One graphics card is enough** | A writer on your computer sleeps while a film renders and wakes when you need it. |
 | **A new look** | Five workspaces, four themes, and a short setup guide on a new node and in the Starter. |
@@ -117,7 +117,7 @@ Missing a file? The **⤓ Downloads** tab (or `python htc_fetch.py`) shows what 
 |---|---|
 | **🎬 Script** | **`Simple`** (`chains = 1`): paste a standard 6-field H3 `ref2va` / `t2va` prompt (passed through untouched) or plain prose. **`Shots`**: one card per hop (5–15 s) with camera, framing, pace and join. |
 | **🖼️ Refs** | Up to 9 stills on the node, no `Load Image` chains: `@tags`, subject numbers, per-photo megapixel caps (plus an optional `qwen` size for the text encoder), per-hop schedules, per-character voices. |
-| **🎞️ Timeline** | Scrub every hop, inspect the join frames, **lock** keepers, or `⏵` re-roll one shot while the rest load from the lossless cache. **Fix a part** redraws just one stretch of a finished hop from a line of text (needs `cache_hops` on). |
+| **🎞️ Timeline** | Scrub every hop, inspect the join frames, **lock** keepers, or `⏵` re-roll one shot while the rest load from the lossless cache. **Fix a part** redraws just one stretch of a finished hop from a line of text: the whole frame, a box you draw in the player, or only the sound (needs `cache_hops` on). |
 | **🎵 Media** | Start frame, up to 3 reference videos and 3 voice clips, a ducked music bed, or a **Master Audio File** that locks lip sync across the film. |
 | **✦ Assistant** | Say what you want in plain words: write a film, change a shot, fix a moment, "8 steps", or just ask how something works. It knows HTC and sees your film; every change comes as a card you apply, with **Undo**. [More below](#the-assistant). |
 | **🎭 Swap** | One-hop character or head swap driven by a reference video's motion and audio (`replace_person`, `head_swap`, `face_only`, `keep_person`), wardrobe override, Swap LoRAs loaded for you. |

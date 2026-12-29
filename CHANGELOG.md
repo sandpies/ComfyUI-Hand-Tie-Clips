@@ -5,6 +5,16 @@ pack — the published package excludes them.
 
 ## Unreleased
 
+Restart ComfyUI and hard-refresh the browser after updating.
+
+- **Fix a part: draw a box.** Drag a box in the player and only that area is redrawn between the marks. The
+  outline shows the exact blocks that change; everything else in the picture stays as it was.
+- **Fix a part: Sound only.** Picture only, Picture + sound or Sound only, in one list (it replaces the
+  "voice too" checkbox). Words in quotes are spoken; without quotes nobody speaks and you get the sound you describe.
+- **Fix a part works on the first shot of a film written as a plain shot card.** It said the prompt had no
+  detailed_description section.
+- **Change the words** no longer sets its marks into the next word, and the check of the new words no longer
+  counts the start of the next one.
 - **H3 Cache: parts that are held now get the right noise level.** Later shots of a film that continue from
   the one before, HTC Patch, Fix a part and films on your own song hold some of the picture or sound still
   while the rest is drawn. With H3 Cache on, the model was told those held parts were as noisy as the rest.
