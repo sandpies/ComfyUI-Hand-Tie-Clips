@@ -2396,7 +2396,9 @@ def _register_hop_monitor_routes(instance, web):
                                   "seed": str(info.get("seed", "")),
                                   "talk": _pp.take_talk(info["take"]) if info.get("take") else [],
                                   "song": bool(info.get("song")),
-                                  "frames": int(meta.get("frames") or 0), **_fix.describe(hs, key)})
+                                  "frames": int(meta.get("frames") or 0),
+                                  "size": [int(meta.get("width") or 0), int(meta.get("height") or 0)],
+                                  **_fix.describe(hs, key)})
 
     @instance.routes.post(HOP_FIX_ROUTE)
     async def _hop_fix_post(request):

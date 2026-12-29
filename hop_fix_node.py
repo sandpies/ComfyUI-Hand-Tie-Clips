@@ -17,6 +17,7 @@ TAG = "HTCHopFix"
 FPS = _patch.FPS
 # whole 4-frame tokens + the blend outside them: how far a fix can reach past its end
 REACH = 4 + _patch.FADE_FRAMES
+FULL = (0.0, 0.0, 100.0, 100.0)         # the box: left, top, width, height in % of the frame
 
 
 def find_store(key):
@@ -129,8 +130,14 @@ def _said(p, off, aud, sr, at_s):
     return {"want": want, "said": said, "right": _wf.same(want, said)}
 
 
+def _boxed(mode, box):
+    """What the panel is told about the area: nothing when it was the whole frame."""
+    whole = box[0] <= 0 and box[1] <= 0 and box[0] + box[2] >= 100 and box[1] + box[3] >= 100
+    return {} if mode == "sound" or whole else {"box": [float(v) for v in box]}
+
+
 def _try_in_take(hs, key, info, pics, model, clip, vae, audio_vae, *, start_s, end_s, change, seed,
-                 mode, sample):
+                 mode, box, sample):
     """make_try on a sand_tie film: one finished entry, so any stretch can be redrawn, joins
     included. Only the window H3 is shown is loaded."""
     from . import latents as _latents  # noqa: PLC0415
@@ -171,7 +178,7 @@ def _try_in_take(hs, key, info, pics, model, clip, vae, audio_vae, *, start_s, e
     audio = {"waveform": snd[None], "sample_rate": int(sr)}
     img, aud, new, rep = _patch.patch_clip(
         images, audio, vae, audio_vae, fn, start_s=(a - f0) / FPS, end_s=(b - f0) / FPS, mode=mode,
-        latents=latents)
+        box=box, latents=latents)
     piece = None
     if latents is not None and "cached hop latent" in rep:
         v1, s1, lv, la = changed_latent(list(new["samples"].unbind())[:2], latents, 0, 0)
@@ -179,7 +186,7 @@ def _try_in_take(hs, key, info, pics, model, clip, vae, audio_vae, *, start_s, e
     _fix.save_try(hs, key, (images, snd), (img, aud["waveform"]), sr, latent=piece, at=(f0, s0, n),
                   info={"change": str(change).strip(), "start_s": float(start_s),
                         "end_s": float(end_s), "seed": int(seed), "mode": mode,
-                        **_said(voice, v_off, aud, sr, s0 / sr)})
+                        **_boxed(mode, box), **_said(voice, v_off, aud, sr, s0 / sr)})
     return "\n".join([f"{TAG}: {a / FPS:.2f}-{b / FPS:.2f} s of the film; the times below count from "
                       f"{f0 / FPS:.2f} s", rep] + [f"note: {x}" for x in notes] + ["", text])
 
@@ -194,7 +201,7 @@ def window_prompt(info, frames, start_s, end_s):
 
 
 def make_try(hs, key, model, clip, vae, audio_vae, *, start_s, end_s, change, seed, tail=0,
-             mode="picture", sample=None):
+             mode="picture", box=FULL, sample=None):
     """Draw one attempt and store it. -> report. `sample(info, positive)` replaces the model in tests."""
     from . import latents as _latents  # noqa: PLC0415
     src = _fix.load_source(hs, key)
@@ -206,7 +213,7 @@ def make_try(hs, key, model, clip, vae, audio_vae, *, start_s, end_s, change, se
     take = info.get("take")
     if take:
         return _try_in_take(hs, key, info, pics, model, clip, vae, audio_vae, start_s=start_s,
-                            end_s=end_s, change=change, seed=seed, mode=mode, sample=sample)
+                            end_s=end_s, change=change, seed=seed, mode=mode, box=box, sample=sample)
     images, wav, sr, lat = hs.get(key)
     n, h, w = (int(v) for v in images.shape[:3])
     if tail and float(end_s) > last_second(n, tail) + 1e-6:
@@ -230,7 +237,7 @@ def make_try(hs, key, model, clip, vae, audio_vae, *, start_s, end_s, change, se
                   f"hop {key[:8]}, {a / FPS:.2f}-{b / FPS:.2f} s", change)
     audio = {"waveform": _patch._stereo(wav)[None], "sample_rate": int(sr)}
     img, aud, new, rep = _patch.patch_clip(images, audio, vae, audio_vae, fn, start_s=start_s,
-                                           end_s=end_s, mode=mode, latents=latents)
+                                           end_s=end_s, mode=mode, box=box, latents=latents)
     piece = None
     if latents is not None and "cached hop latent" in rep:
         v1, s1 = list(new["samples"].unbind())[:2]
@@ -242,10 +249,10 @@ def make_try(hs, key, model, clip, vae, audio_vae, *, start_s, end_s, change, se
     head = _fix.save_try(hs, key, (images, before), (img, aud["waveform"]), sr, latent=piece,
                          info={"change": str(change).strip(), "start_s": float(start_s),
                                "end_s": float(end_s), "seed": int(seed), "mode": mode,
-                               **_said(voice, v_off, aud, sr, 0.0)})
-    if tail and head["b"] > n - int(tail):
+                               **_boxed(mode, box), **_said(voice, v_off, aud, sr, 0.0)})
+    if tail and (head["b"] > n - int(tail) or head["e"] / head["sr"] > (n - int(tail)) / FPS + 1e-6):
         _fix.drop(hs, key)
-        raise RuntimeError(f"{TAG}: the redrawn frames reach the next hop's opening; end it earlier")
+        raise RuntimeError(f"{TAG}: the redrawn part reaches the next hop's opening; end it earlier")
     return "\n".join([rep] + [f"note: {x}" for x in notes] + ["", text])
 
 
@@ -286,11 +293,14 @@ class HTCHopFix(io.ComfyNode):
                 io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff),
                 io.Int.Input("tail", default=0, min=0, max=200),
                 io.Combo.Input("mode", options=list(_patch.MODES), default="picture"),
+                # optional: a browser tab from before the box existed does not send them
+                *[io.Float.Input(k, default=d, min=0.0, max=100.0, step=0.01, optional=True)
+                  for k, d in zip(("box_x", "box_y", "box_w", "box_h"), FULL)],
             ], outputs=[])
 
     @classmethod
     def execute(cls, model, clip, vae, audio_vae, key, start_s, end_s, change, seed, tail=0,
-                mode="picture"):
+                mode="picture", box_x=0.0, box_y=0.0, box_w=100.0, box_h=100.0):
         key = str(key or "").strip().lower()
         if not re.fullmatch(r"[0-9a-f]{8,128}", key):
             raise ValueError(f"{TAG}: press Fix it in the Timeline tab; this node does not run by hand")
@@ -302,7 +312,8 @@ class HTCHopFix(io.ComfyNode):
         if hs is None:
             raise ValueError(f"{TAG}: this hop is no longer in the cache. Queue the film again first.")
         rep = make_try(hs, key, model, clip, vae, audio_vae, start_s=start_s, end_s=end_s,
-                       change=change, seed=seed, tail=int(tail), mode=mode)
+                       change=change, seed=seed, tail=int(tail), mode=mode,
+                       box=(box_x, box_y, box_w, box_h))
         return io.NodeOutput(ui={"text": [rep], **draft_video(hs, key)})
 
 
