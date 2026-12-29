@@ -68,6 +68,7 @@ class _HTCH3CacheImpl:
                   "max %d consecutive skips, residual on %s"
                   % (TAG, float(reuse_threshold), float(start_percent),
                      float(end_percent), int(max_steps), device), flush=True)
+        print("[%s] on: held parts keep their own noise level" % TAG, flush=True)
         return (patched,)
 
 

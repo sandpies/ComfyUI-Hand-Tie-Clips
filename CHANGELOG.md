@@ -3,6 +3,14 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
+## Unreleased
+
+- **H3 Cache: parts that are held now get the right noise level.** Later shots of a film that continue from
+  the one before, HTC Patch, Fix a part and films on your own song hold some of the picture or sound still
+  while the rest is drawn. With H3 Cache on, the model was told those held parts were as noisy as the rest.
+- **H3 Cache: queueing a finished film again no longer renders it a second time.**
+- Hops cached with H3 Cache on render once more after this update. Films without H3 Cache are not affected.
+
 ## 5.0.0
 
 Saved workflows load as before. Restart ComfyUI and hard-refresh the browser after updating.

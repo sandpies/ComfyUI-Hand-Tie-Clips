@@ -29,10 +29,16 @@ whole-block-stack residual instead of recomputing it. That is what lets the
 non-turbo base run at a usable speed, which is the entire reason Hand Tie Clips
 can recommend the non-turbo path -- see docs/LEVER_AUDIT.md.
 
-WHY IT REIMPLEMENTS A CORE FORWARD. Core exposes per-block replacements but no
-replacement boundary around the *complete* block stack, and a per-block skip is
-the wrong granularity. ``h3_cache_forward`` is current Core's forward with that
-one missing ``block_loop`` boundary added, installed via
+HOW IT HOOKS IN. Core keeps its whole block stack in ``MiniMaxH3Model._run_blocks``
+(since 2026-11-10), which is the boundary this cache needs: only that method is
+wrapped, and Core's own ``_forward`` does everything around it, held parts
+(``denoise_mask`` / ``audio_denoise_mask``) included.
+
+THE COPY, FOR OLDER CORES ONLY. Before that, Core had no replacement boundary
+around the *complete* block stack, and a per-block skip is the wrong
+granularity. ``h3_cache_forward`` is that older Core's forward with the
+one missing ``block_loop`` boundary added. It does not know the masks, so a
+masked call is handed to Core's own forward, uncached. Both are installed via
 ``ModelPatcher.add_object_patch`` on a **cloned** patcher only -- Core's model
 class is never touched globally and the original bound method returns whenever
 the clone is unpatched.
@@ -55,6 +61,7 @@ and silveroxides' original both handle it. The three restored entries are in
 
 from __future__ import annotations
 
+import functools
 import logging
 import types
 from collections.abc import Callable
@@ -123,6 +130,9 @@ class H3CacheState:
         self.max_steps = max_steps
         self.device = device
         self.verbose = verbose
+        # Hashed into the hop cache key with the settings above. 2 = held parts keep
+        # their own noise label; hops cached before that must not be served.
+        self.forward_version = 2
         self.total_steps = 1
         # Long-lived residual scratch. Allocated on first store and reused in
         # place; never freed from reset()/finish(). Ported from PlagueKind
@@ -164,6 +174,9 @@ class H3CacheState:
                 speedup,
             )
         self.reset()
+        # Back to the unused value: the hop cache key reads this object's plain
+        # numbers, and a leftover step count gave the second queue another key.
+        self.total_steps = 1
 
     @staticmethod
     def _feature_signature(
@@ -446,6 +459,53 @@ def run_h3_blocks(
     return hidden_states
 
 
+def h3_cache_run_blocks(
+    original: Callable[..., torch.Tensor],
+    self: minimax_model.MiniMaxH3Model,
+    h: torch.Tensor,
+    t_emb: torch.Tensor,
+    mod_segments: list[tuple[int, int, Any]],
+    layout: Any,
+    transformer_options: dict[str, Any],
+) -> torch.Tensor:
+    """Core's ``_run_blocks`` behind the model-patchable ``block_loop`` boundary."""
+
+    blocks_replace = transformer_options.get("patches_replace", {}).get("dit", {})
+    if ("block_loop", 0) not in blocks_replace:
+        return original(h, t_emb, mod_segments, layout, transformer_options)
+
+    def block_loop_wrapper(block_args: dict[str, Any]) -> dict[str, torch.Tensor]:
+        return {
+            "img": original(
+                block_args["img"],
+                block_args["t_emb"],
+                block_args["mod_segments"],
+                layout,
+                block_args["transformer_options"],
+            )
+        }
+
+    targets = tuple(
+        (start, end, kind)
+        for start, end, kind in layout.segments
+        if kind in ("audio", "video")
+    )
+    return blocks_replace[("block_loop", 0)](
+        {
+            "img": h,
+            "timestep": transformer_options.get("sigmas"),
+            "t_emb": t_emb,
+            "mod_segments": mod_segments,
+            "layout": layout,
+            "transformer_options": transformer_options,
+            "cache_ranges": tuple((start, end) for start, end, _ in targets),
+            "target_ranges": targets,
+            "block_count": len(self.blocks),
+        },
+        {"original_block": block_loop_wrapper},
+    )["img"]
+
+
 def h3_cache_forward(
     self: minimax_model.MiniMaxH3Model,
     x: list[torch.Tensor],
@@ -455,8 +515,14 @@ def h3_cache_forward(
     minimax_payload: dict[str, Any] | None = None,
     **kwargs: Any,
 ) -> list[torch.Tensor]:
-    """Current Core H3 forward with one model-patchable block-loop boundary."""
+    """Older Core's H3 forward with one model-patchable block-loop boundary."""
 
+    if any(kwargs.get(k) is not None for k in ("denoise_mask", "audio_denoise_mask")):
+        # Held rows need their own noise label, which only Core's forward gives them.
+        return type(self)._forward(
+            self, x, timestep, context, transformer_options,
+            minimax_payload=minimax_payload, **kwargs,
+        )
     del kwargs
     video_x, audio_x = x[0], x[1]
     orig_t, orig_h, orig_w = video_x.shape[2:5]
@@ -706,7 +772,7 @@ def patch_h3_minimax_cache(
     if start_percent > end_percent:
         raise ValueError("Cache start percent must not exceed end percent.")
 
-    # Both upstreams replace ("dit", "block_loop", 0) and object-patch the same
+    # Both upstreams replace ("dit", "block_loop", 0) and object-patch
     # `diffusion_model._forward`, so a second cache on one wire overwrites the
     # first one's replacement while the first one's OUTER_SAMPLE wrapper
     # survives -- leaving an orphaned cache state that begins and finishes
@@ -741,8 +807,20 @@ def patch_h3_minimax_cache(
     )
     if hasattr(patched_model, "model_options"):
         patched_model.model_options[OWNER_KEY] = True
-    bound_forward = types.MethodType(h3_cache_forward, diffusion_model)
-    patched_model.add_object_patch("diffusion_model._forward", bound_forward)
+    if hasattr(minimax_model.MiniMaxH3Model, "_run_blocks"):
+        # Another node's patch on this wire, else Core's own from the class: the live
+        # instance can still carry the hook of an earlier run of this node.
+        original = patched_model.object_patches.get("diffusion_model._run_blocks")
+        if original is None:
+            original = types.MethodType(type(diffusion_model)._run_blocks, diffusion_model)
+        patched_model.add_object_patch(
+            "diffusion_model._run_blocks",
+            types.MethodType(functools.partial(h3_cache_run_blocks, original), diffusion_model),
+        )
+    else:
+        patched_model.add_object_patch(
+            "diffusion_model._forward", types.MethodType(h3_cache_forward, diffusion_model)
+        )
     patched_model.set_model_patch_replace(cache, "dit", "block_loop", 0)
     patched_model.add_wrapper(
         comfy.patcher_extension.WrappersMP.OUTER_SAMPLE,
