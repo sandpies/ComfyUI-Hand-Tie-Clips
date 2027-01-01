@@ -17,7 +17,7 @@
 tools/
 
 # 2.3 MB of documentation screenshots that no code path opens. README.md and
-# pyproject both reference them by absolute media.githubusercontent.com URL, so
+# pyproject both reference them by absolute huggingface.co URL, so
 # the rendered listing is unaffected -- see the .gitattributes note about
 # raw.githubusercontent serving the LFS pointer instead of the image.
 docs/img/

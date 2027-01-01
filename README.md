@@ -23,10 +23,10 @@ An assistant that knows the node · shot cards · reference rail · lossless per
 
 </div>
 
-![The Assistant tab: ask in plain words, get an answer or a card to apply](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-control-centre.png)
+![The Assistant tab: ask in plain words, get an answer or a card to apply](https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/v5-control-centre.png)
 
 <div align="center">
-<img src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-release-notes.png" width="620" alt="V5.0 release notes: rewrote everything, added a bunch of stuff, should work, don't ask questions i'm dumb, also i'm on holiday for a week. Sandpies™ — Enterprise-grade software, questionable customer service.">
+<img src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/v5-release-notes.png" width="620" alt="V5.0 release notes: rewrote everything, added a bunch of stuff, should work, don't ask questions i'm dumb, also i'm on holiday for a week. Sandpies™ — Enterprise-grade software, questionable customer service.">
 </div>
 
 *(The serious version is in the [changelog](CHANGELOG.md).)*
@@ -47,14 +47,12 @@ An assistant that knows the node · shot cards · reference rail · lossless per
   <p><strong>Fix a part: one word changed, <em>watch</em> to <em>locket</em>. The picture is untouched</strong></p>
   <video controls preload="metadata" width="60%" style="max-width:560px; border-radius:8px;" src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/v5-fix-a-word-ab.mp4">
     <source src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/v5-fix-a-word-ab.mp4" type="video/mp4">
-    <source src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-fix-a-word-ab.mp4" type="video/mp4">
   </video>
 </div>
 <div align="center">
   <p><strong>Sand Tie: a 22 s conversation in three hops, no cuts (upscaled afterwards)</strong></p>
   <video controls preload="metadata" width="60%" style="max-width:560px; border-radius:8px;" src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/v5-talk-through-a-join.mp4">
     <source src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/v5-talk-through-a-join.mp4" type="video/mp4">
-    <source src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-talk-through-a-join.mp4" type="video/mp4">
   </video>
 </div>
 
@@ -68,28 +66,24 @@ An assistant that knows the node · shot cards · reference rail · lossless per
   <p><strong>Sand Tie one-take music video: 2:03, no cuts, song locked</strong></p>
   <video controls preload="metadata" width="50%" style="max-width:480px; border-radius:8px;" src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/sand-tie-mv-walk-me-through-the-night.mp4">
     <source src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/sand-tie-mv-walk-me-through-the-night.mp4" type="video/mp4">
-    <source src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/sand-tie-mv-walk-me-through-the-night.mp4" type="video/mp4">
   </video>
 </div>
 <div align="center">
   <p><strong>Music video: 2:14, cut to the song (<code>motion_context</code> with <code>restart</code> cuts)</strong></p>
   <video controls preload="metadata" width="60%" style="max-width:560px; border-radius:8px;" src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/kyo-finale-nukero-mv.mp4">
     <source src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/kyo-finale-nukero-mv.mp4" type="video/mp4">
-    <source src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/kyo-finale-nukero-mv.mp4" type="video/mp4">
   </video>
 </div>
 <div align="center">
   <p><strong>✦ Editorial Ad Studio: a 20 s beat-cut ad</strong></p>
   <video controls preload="metadata" width="50%" style="max-width:480px; border-radius:8px;" src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/editorial-ad-20s.mp4">
     <source src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/editorial-ad-20s.mp4" type="video/mp4">
-    <source src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/editorial-ad-20s.mp4" type="video/mp4">
   </video>
 </div>
 <div align="center">
   <p><strong>Sand Tie: 65 s walking selfie, one take, upsampled</strong></p>
   <video controls preload="metadata" width="30%" style="max-width:300px; border-radius:8px;" src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/sand-tie-walking-selfie-65s.mp4">
     <source src="https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/sand-tie-walking-selfie-65s.mp4" type="video/mp4">
-    <source src="https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/sand-tie-walking-selfie-65s.mp4" type="video/mp4">
   </video>
 </div>
 
@@ -128,7 +122,7 @@ Missing a file? The **⤓ Downloads** tab (or `python htc_fetch.py`) shows what 
 
 ---
 
-![Shot cards beside the Timeline](https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/v5-script.png)
+![Shot cards beside the Timeline](https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/v5-script.png)
 
 The tabs sit in five workspaces (Story & Script, Cast & Refs, Stage & Fix, Run & Audio, Lab & Assets), with four themes in the header.
 

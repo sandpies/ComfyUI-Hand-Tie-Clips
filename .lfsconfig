@@ -1,0 +1,5 @@
+# The pictures and videos in docs/img are only for the pages on GitHub and Hugging
+# Face; the node never reads them. A clone skips them and gets small text files
+# instead. To get them all: git lfs pull -X "" -I "docs/img/**"
+[lfs]
+	fetchexclude = docs/img/**

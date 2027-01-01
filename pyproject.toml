@@ -46,5 +46,5 @@ DisplayName = "Hand Tie Clips"
 # Square, 400x400. The specifications page requires square and <=400x400; the
 # publishing page says "max 800x400", which is looser. 400x400 satisfies both.
 # The wide crop belongs in Banner, which is what the 21:9 slot is for.
-Icon = "https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/icon.png"
-Banner = "https://media.githubusercontent.com/media/sandpies/ComfyUI-Hand-Tie-Clips/main/docs/img/banner.png"
+Icon = "https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/icon.png"
+Banner = "https://huggingface.co/sandpies/ComfyUI-Hand-Tie-Clips/resolve/main/docs/img/banner.png"

@@ -3,9 +3,13 @@
 User-facing. The files named here are in the repository, not in the installed
 pack — the published package excludes them.
 
-## 5.0.0 hotfixes — 2026-12-29
+## 5.0.0 hotfixes — 2026-12-29 and 2027-01-02
 
 No version change. Saved workflows load as before. Restart ComfyUI and hard-refresh the browser after updating.
+
+### Smaller download — 2027-01-02
+- **Installing with `git clone` no longer downloads 230 MB of pictures and videos** that are only shown on the
+  project page. Nothing in the node changed; no restart needed.
 
 ### Hotfix 1 — 2026-12-29
 - **Fix a part: draw a box.** Drag a box in the player and only that area is redrawn between the marks. The
